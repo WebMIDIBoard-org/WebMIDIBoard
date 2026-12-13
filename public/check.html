@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WebMIDIBoard — file:// capability check</title>
+    <title>WebMIDIBoard — capability check</title>
     <style>
       :root { color-scheme: light dark; }
       * { box-sizing: border-box; }
@@ -59,11 +59,11 @@
     </style>
   </head>
   <body>
-    <h1>WebMIDIBoard — <code>file://</code> capability check</h1>
+    <h1>WebMIDIBoard — capability check</h1>
     <p class="lead">
-      Open this file by double-clicking it (no server, no network, no external resources).
-      It reports which browser capabilities work when a page is loaded from a local file, so the
-      maintainer can confirm the single-file <code>WebMIDIBoard.html</code> will work from <code>file://</code>.
+      Open this page by double-clicking it (no server, no network, no external resources), or open
+      it on the deployed site. It reports which browser capabilities — WebMIDI SysEx permission,
+      storage, downloads and the file picker — work from that origin, with no device attached.
     </p>
     <p class="kv muted" id="originLine"></p>
 
