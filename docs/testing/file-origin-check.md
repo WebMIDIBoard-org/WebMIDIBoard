@@ -3,12 +3,14 @@
 The main distribution risk for the app is whether the self-contained
 `WebMIDIBoard.html` works when a user **double-clicks it** to open it from
 `file://` — no Node.js, no local server. This runbook drives the static probe
-page [`tools/file-origin-check.html`](../../tools/file-origin-check.html) in the
+page [`public/check.html`](../../public/check.html) in the
 maintainer's real browsers and records the results.
 
 The probe page is a single static file with inline JS, no external resources,
 and no network access. It cannot be run by an automated agent; it must be opened
-in a real desktop browser by the maintainer.
+in a real desktop browser by the maintainer. It is also served from `public/`
+on the dev server and at `check.html` on the deployed site, where the same
+checks run against the HTTPS origin.
 
 ## Supported browsers
 
@@ -30,7 +32,7 @@ confirm whether that restriction can be relaxed for the single-file build. See
 
 For **each** supported browser (Chrome, Edge, Firefox), repeat these steps:
 
-1. Open `tools/file-origin-check.html` by **double-clicking** it in the OS file
+1. Open `public/check.html` by **double-clicking** it in the OS file
    manager (or drag it into a new browser tab) so it loads from `file://`. Do
    **not** serve it over a local dev server or any other origin.
 2. Under *Environment*, confirm the page shows `protocol: file:`.

@@ -21,6 +21,7 @@ npm run test:watch   # run Vitest in watch mode
 npm run typecheck    # TypeScript typecheck (tsc --noEmit)
 npm run build        # production build (local)
 npm run preview      # preview the production build
+npm run check:dist   # validate the production build for GitHub Pages
 ```
 
 The editor UI is still under construction, so the dev server shows only a placeholder entry until the UI code lands. Documentation and repository infrastructure changes remain an easy way to contribute code. CI lints all Markdown and workflow files and additionally runs the TypeScript typecheck and the Vitest test suite, so any docs change must keep the lints green and any code change must keep typecheck and tests green:
