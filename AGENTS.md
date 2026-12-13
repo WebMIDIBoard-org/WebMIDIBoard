@@ -34,6 +34,7 @@ WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard.
 | Start the dev server (localhost) | `npm run dev` |
 | Build for production (local) | `npm run build` |
 | Preview the production build | `npm run preview` |
+| Validate the production build for GitHub Pages | `npm run check:dist` |
 | Typecheck (`tsc --noEmit`) | `npm run typecheck` |
 | Run tests (`vitest run`) | `npm run test` |
 | Run tests in watch mode | `npm run test:watch` |
