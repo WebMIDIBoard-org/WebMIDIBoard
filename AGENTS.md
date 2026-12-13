@@ -23,6 +23,7 @@ WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard.
 | `.github/ISSUE_TEMPLATE/` | Bug and feature request forms (YAML). |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Pull request template. |
 | `.github/workflows/ci.yml` | CI: Markdown lint, workflow (actionlint) lint, TypeScript typecheck, Vitest tests, and a headless Chrome smoke test of the production build. |
+| `.github/workflows/pages.yml` | GitHub Pages deploy: on pushes to `main` and manual dispatch, builds the site (typecheck, tests, build stamped with the commit SHA, `check:dist`, headless smoke test) and deploys `dist/` to the Pages site via the official `actions/*` Pages actions. |
 | `.markdownlint.json` | markdownlint configuration used by CI and local checks. |
 | `docs/` | Project reference documentation (e.g., hardware capability specifications that guide application design). |
 
