@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import type { HtmlTagDescriptor, Plugin } from 'vite';
 
 // The approved dev dependencies (Vite, TypeScript, Vitest) do not include
 // `@types/node` (it is an optional peer dependency and stays uninstalled), so
@@ -31,7 +32,45 @@ export default defineConfig(({ mode }) => ({
     __APP_VERSION__: JSON.stringify(packageJson.version),
     __APP_COMMIT__: JSON.stringify(process.env.APP_COMMIT ?? 'dev'),
   },
+  plugins: [cspPlugin()],
   server: {
     host: 'localhost',
   },
 }));
+
+/**
+ * Production Content-Security-Policy for the deployed app page (index.html).
+ * `connect-src 'none'` enforces the zero-network design; the `unsafe-inline`
+ * style allowance covers inline style attributes in the UI. Files in `public/`
+ * (e.g. check.html) are copied to `dist/` verbatim, so only index.html gets
+ * the meta.
+ */
+export const CSP_META_CONTENT = [
+  "default-src 'self'",
+  "connect-src 'none'",
+  "img-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
+/**
+ * Injects the CSP meta into the built index.html. Build-only: the dev server
+ * needs websockets for HMR, so dev is unaffected.
+ */
+export function cspPlugin(): Plugin {
+  return {
+    name: 'webmidiboard:csp',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (): HtmlTagDescriptor[] => [
+        {
+          tag: 'meta',
+          attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP_META_CONTENT },
+          injectTo: 'head-prepend',
+        },
+      ],
+    },
+  };
+}
