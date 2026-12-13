@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:dist": "node tools/check-dist.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
