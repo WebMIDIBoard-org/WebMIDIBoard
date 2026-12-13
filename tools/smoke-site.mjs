@@ -2,29 +2,38 @@
 /**
  * Headless smoke test for the GitHub Pages production build (plan step 17).
  *
- * This module serves a built `dist/` directory under the deployment base path
+ * Serves a built `dist/` directory under the deployment base path
  * (`/WebMIDIBoard/` by default, `BASE_PATH` environment variable to override)
- * on a free localhost port using Node's own `http` module. Every request that
- * cannot be routed inside the base path returns 404 and is recorded in a
- * ledger, so after the headless browser runs, "zero recorded 404s" proves the
- * deployed document and every asset it asked for resolve under the base path.
+ * on a free `127.0.0.1` port using Node's own `http` module, runs headless
+ * Chrome against the root URL, and asserts the deployed app actually
+ * initializes:
  *
- * The headless Chrome run and its assertions are wired up in `main()` by the
- * next commit of plan step 17; until then the CLI entry only serves the build
- * for a fixed window and prints what Chrome (or curl) would have hit.
+ *   1. the dumped DOM carries `data-app-ready="true"` on the root element
+ *      (set by `src/main.ts` after initialization);
+ *   2. the dumped document's `<title>` matches the title of `dist/index.html`;
+ *   3. the static server recorded **zero** 404s — every request the browser
+ *      made (document + every asset) resolved under the base path; and
+ *   4. `GET <base>check.html` (the `public/` capability probe) returns 200.
  *
- * Plain Node.js ESM, zero dependencies. Every check is an exported function so
- * the test suite (`test/smoke-site.test.ts`) can drive them with a sample tree
- * and a fake browser without real Chrome or a real build.
+ * The Chrome binary is the runner's preinstalled `google-chrome` (the GitHub
+ * runner image ships it); `CHROME_BIN` overrides it, which lets a local
+ * machine run the same flow. Locally, if no Chrome binary is found, the
+ * script prints a message and exits 0 unless `CI=true`, in which case it
+ * fails. Localhost is used here as a test origin only: WebMIDI SysEx does
+ * not work on `localhost`, and this tool never touches MIDI.
  *
- * Localhost is used here as a test origin only: WebMIDI SysEx does not work on
- * `localhost`, and this tool never touches MIDI.
+ * Plain Node.js ESM, zero dependencies. Every check is an exported function
+ * so the test suite (`test/smoke-site.test.ts`) can drive the whole flow with
+ * a sample tree and a fake runner — no real Chrome, no real build required.
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_BASE, expectedBasePath, normalizeBase } from './check-dist.mjs';
+
+// ── Static server ────────────────────────────────────────────────────────────
 
 /**
  * Content types for the files a built site ships. Module scripts need a
@@ -179,7 +188,201 @@ export async function startStaticServer(rootDir, base = DEFAULT_BASE) {
   };
 }
 
-/** CLI entry (intermediate state of plan step 17): serve `dist/` and wait. */
+// ── Headless Chrome ──────────────────────────────────────────────────────────
+
+/**
+ * The Chrome flags for the smoke run: fresh headless mode, no sandbox or GPU
+ * (runner container), 5 s of virtual time so the module script can load and
+ * execute, and the serialized document on stdout.
+ */
+export function chromeArgs(url) {
+  return [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--virtual-time-budget=5000',
+    '--dump-dom',
+    url,
+  ];
+}
+
+/**
+ * Which Chrome binary to use: the `CHROME_BIN` environment variable (any
+ * headless-capable Chromium build) when set, else `google-chrome` on `PATH`
+ * (the name the GitHub runner image installs).
+ */
+export function findChromeBin(env = process.env) {
+  return env.CHROME_BIN || 'google-chrome';
+}
+
+/** Resolve with `true` when `bin --version` runs successfully. */
+export function hasChrome(bin) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(bin, ['--version'], { stdio: ['ignore', 'ignore', 'ignore'] });
+    } catch {
+      resolve(false);
+      return;
+    }
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+  });
+}
+
+/**
+ * Run headless Chrome against `url` and resolve with the dumped DOM
+ * (`--dump-dom` writes the serialized document to stdout). Rejects when the
+ * binary cannot start, exits non-zero, or exceeds `timeoutMs`.
+ */
+export function runChrome(url, { bin = findChromeBin(), timeoutMs = 60000 } = {}) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawn(bin, chromeArgs(url), { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill('SIGKILL');
+      reject(new Error(`Chrome (${bin}) timed out after ${timeoutMs} ms`));
+    }, timeoutMs);
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(`Chrome (${bin}) could not start: ${error.message}`));
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (code === 0) resolve(stdout);
+      else reject(new Error(`Chrome (${bin}) exited with code ${code}: ${stderr.slice(-400)}`));
+    });
+  });
+}
+
+// ── Assertions ───────────────────────────────────────────────────────────────
+
+/**
+ * The `<title>` content of a dumped document (trimmed), or `null` when there
+ * is no `<title>` element.
+ */
+export function extractTitle(dom) {
+  const match = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(dom);
+  return match ? match[1].trim() : null;
+}
+
+/**
+ * Errors for the `data-app-ready` marker: the root element (default
+ * `id="app"`, matching `src/main.ts`) must exist in the dumped document and
+ * carry `data-app-ready="true"`.
+ */
+export function checkReadyMarker(dom, rootId = 'app') {
+  const openTag = new RegExp(`<[a-zA-Z][a-zA-Z0-9]*\\s[^<>]*\\bid=["']${rootId}["'][^<>]*>`).exec(dom);
+  if (!openTag) {
+    return [`root element <${rootId}> not found in the dumped document`];
+  }
+  if (!/data-app-ready=["']true["']/.test(openTag[0])) {
+    return [
+      `root element <${rootId}> is missing data-app-ready="true" — the entry script did not finish initializing`,
+    ];
+  }
+  return [];
+}
+
+/** Errors unless the dumped document's `<title>` equals `expectedTitle`. */
+export function checkTitle(dom, expectedTitle) {
+  const found = extractTitle(dom);
+  if (found === null) return ['no <title> found in the dumped document'];
+  if (found !== expectedTitle) {
+    return [`title mismatch: expected "${expectedTitle}", found "${found}"`];
+  }
+  return [];
+}
+
+/**
+ * Errors unless the server recorded zero 404s — i.e. the browser's document
+ * and every asset it requested resolved under the base path.
+ */
+export function checkNotFound(site) {
+  if (site.notFound.length === 0) return [];
+  return [`${site.notFound.length} request(s) 404'd: ${site.notFound.join(', ')}`];
+}
+
+/**
+ * GET `url` (global fetch; localhost only) and return errors unless the
+ * response status equals `expected`.
+ */
+export async function checkUrl(url, expected = 200) {
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    return [`${url} is unreachable: ${error.message}`];
+  }
+  if (response.status !== expected) {
+    return [`${url} returned ${response.status} (expected ${expected})`];
+  }
+  return [];
+}
+
+/**
+ * Run the whole smoke flow: serve `distDir` under `base`, load the root URL
+ * with `runner(url) → dumped DOM` (headless Chrome in CI; a fake in tests),
+ * and collect every assertion's errors. Never throws; resolves with
+ * `{ ok, errors, notFound }`.
+ */
+export async function runSmokeTest({ distDir, base = DEFAULT_BASE, runner } = {}) {
+  if (typeof runner !== 'function') {
+    return { ok: false, errors: ['a runner function is required (url) => dumped DOM'], notFound: [] };
+  }
+  const indexPath = join(distDir, 'index.html');
+  if (!existsSync(indexPath)) {
+    return { ok: false, errors: [`missing ${indexPath} — run \`npm run build\` first`], notFound: [] };
+  }
+  const site = await startStaticServer(distDir, base);
+  try {
+    const rootUrl = site.url(site.base);
+    let dumpedDom;
+    try {
+      dumpedDom = await runner(rootUrl);
+    } catch (error) {
+      return { ok: false, errors: [`browser run failed: ${error.message}`], notFound: site.notFound };
+    }
+    const expectedTitle = extractTitle(readFileSync(indexPath, 'utf8'));
+    const errors = [
+      ...checkReadyMarker(dumpedDom),
+      ...(expectedTitle === null ? [] : checkTitle(dumpedDom, expectedTitle)),
+      ...checkNotFound(site),
+      ...(await checkUrl(site.url(`${site.base}check.html`))),
+    ];
+    return { ok: errors.length === 0, errors, notFound: site.notFound };
+  } finally {
+    await site.close();
+  }
+}
+
+// ── CLI ──────────────────────────────────────────────────────────────────────
+
+/**
+ * CLI entry: `node tools/smoke-site.mjs [distDir]`. Requires a built
+ * `index.html`; resolves the Chrome binary; missing Chrome exits 1 in CI
+ * (`CI=true`) and exits 0 with a message locally.
+ */
 export async function main() {
   const distDir = process.argv[2] ?? join(process.cwd(), 'dist');
   const base = expectedBasePath(process.env);
@@ -187,21 +390,34 @@ export async function main() {
     console.error(`smoke-site: ${distDir}/index.html not found — run \`npm run build\` first.`);
     process.exit(1);
   }
-  const waitMs = Number(process.env.SMOKE_WAIT_MS ?? 5000);
-  const site = await startStaticServer(distDir, base);
-  try {
-    console.log(`smoke-site: serving ${distDir} under ${site.base} at ${site.url(site.base)}`);
-    console.log(`smoke-site: waiting ${waitMs} ms for requests (the headless Chrome run lands in the next commit)…`);
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  const chromeBin = findChromeBin(process.env);
+  if (!(await hasChrome(chromeBin))) {
+    if (process.env.CI === 'true') {
+      console.error(
+        `smoke-site: no Chrome binary found (${chromeBin} on PATH; CHROME_BIN to override) — failing because CI=true.`,
+      );
+      process.exit(1);
+    }
     console.log(
-      `smoke-site: done — ${site.notFound.length} 404 request(s) recorded${
-        site.notFound.length === 0 ? '' : `:\n${site.notFound.map((url) => `  - ${url}`).join('\n')}`
-      }`,
+      `smoke-site: no Chrome binary found (${chromeBin} on PATH; set CHROME_BIN to a Chromium build) — skipping the browser run locally.`,
     );
-  } finally {
-    await site.close();
+    return;
   }
-  process.exit(0);
+  console.log(`smoke-site: smoke-testing ${distDir} under ${base} with ${chromeBin}`);
+  const result = await runSmokeTest({
+    distDir,
+    base,
+    runner: (url) => runChrome(url, { bin: chromeBin }),
+  });
+  if (result.ok) {
+    console.log(
+      `smoke-site: OK — data-app-ready set, title matches, zero 404s, check.html 200.`,
+    );
+    return;
+  }
+  console.error(`smoke-site: FAILED — ${result.errors.length} problem(s):`);
+  for (const error of result.errors) console.error(`  - ${error}`);
+  process.exit(1);
 }
 
 // Direct-execution guard (plan step 16 convention): run `main()` only when
