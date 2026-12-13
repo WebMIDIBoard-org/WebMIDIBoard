@@ -17,7 +17,7 @@ npm install    # install the development toolchain (Vite, TypeScript, Vitest —
 npm run dev    # start the local dev server on localhost
 ```
 
-Then open the `http://localhost:5173` URL Vite prints, in Chromium or Firefox. The app is local-only and must be served from `localhost` — never open files from `dist/` via `file://` (the Web MIDI API is not available from the file system). To test a production build, run `npm run build` and then `npm run preview`, which serves the built app on `localhost` under its deployment base path. The production build is configured for the GitHub Pages deployment (base path `/WebMIDIBoard/`), and `npm run check:dist` validates that a built `dist/` is ready for it.
+Then open the `http://localhost:5173` URL Vite prints, in Chromium or Firefox. The app is local-only and must be served from `localhost` — never open files from `dist/` via `file://` (the Web MIDI API is not available from the file system). To test a production build, run `npm run build` and then `npm run preview`, which serves the built app on `localhost` under its deployment base path. The production build is configured for the GitHub Pages deployment (base path `/WebMIDIBoard/`), and `npm run check:dist` validates that a built `dist/` is ready for it. To reproduce the CI `site` job locally, run `npm run build` and then `node tools/smoke-site.mjs`, which serves the built site under its deployment base path and checks it in headless Chrome (it needs a Chrome/Chromium binary; `CHROME_BIN` points at one).
 
 The editor UI and its WebMIDI transport are landing over time; the app currently serves a placeholder entry.
 

@@ -24,12 +24,13 @@ npm run preview      # preview the production build
 npm run check:dist   # validate the production build for GitHub Pages
 ```
 
-The editor UI is still under construction, so the dev server shows only a placeholder entry until the UI code lands. Documentation and repository infrastructure changes remain an easy way to contribute code. CI lints all Markdown and workflow files and additionally runs the TypeScript typecheck and the Vitest test suite, so any docs change must keep the lints green and any code change must keep typecheck and tests green:
+The editor UI is still under construction, so the dev server shows only a placeholder entry until the UI code lands. Documentation and repository infrastructure changes remain an easy way to contribute code. CI lints all Markdown and workflow files, runs the TypeScript typecheck and the Vitest test suite, and smoke tests the production build in headless Chrome, so any docs change must keep the lints green and any code change must keep typecheck, tests, and the smoke test green:
 
 ```sh
 npx markdownlint-cli2 "**/*.md"   # Markdown lint (CI lint job)
 npm run typecheck                 # TypeScript typecheck (CI typecheck job)
 npm test                          # Vitest test suite (CI test job)
+node tools/smoke-site.mjs         # headless Chrome smoke of the built site (CI site job; needs a Chrome binary)
 ```
 
 If you are an AI/LLM coding agent, read [AGENTS.md](AGENTS.md) before making any changes.

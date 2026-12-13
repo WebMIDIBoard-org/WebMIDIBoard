@@ -22,7 +22,7 @@ WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard.
 | `SECURITY.md` | Vulnerability reporting policy. |
 | `.github/ISSUE_TEMPLATE/` | Bug and feature request forms (YAML). |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Pull request template. |
-| `.github/workflows/ci.yml` | CI: Markdown lint, workflow (actionlint) lint, TypeScript typecheck, and Vitest tests. |
+| `.github/workflows/ci.yml` | CI: Markdown lint, workflow (actionlint) lint, TypeScript typecheck, Vitest tests, and a headless Chrome smoke test of the production build. |
 | `.markdownlint.json` | markdownlint configuration used by CI and local checks. |
 | `docs/` | Project reference documentation (e.g., hardware capability specifications that guide application design). |
 
@@ -35,6 +35,7 @@ WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard.
 | Build for production (local) | `npm run build` |
 | Preview the production build | `npm run preview` |
 | Validate the production build for GitHub Pages | `npm run check:dist` |
+| Smoke test the production build in headless Chrome | `node tools/smoke-site.mjs` (needs a built `dist/` and a Chrome binary; `CHROME_BIN` overrides it) |
 | Typecheck (`tsc --noEmit`) | `npm run typecheck` |
 | Run tests (`vitest run`) | `npm run test` |
 | Run tests in watch mode | `npm run test:watch` |
