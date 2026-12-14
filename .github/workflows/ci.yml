@@ -37,6 +37,24 @@ jobs:
           # actionlint auto-detects the nearest .github/workflows directory (repo root in CI).
           "${HOME}/bin/actionlint" --color
 
+  docs:
+    name: Check documentation links and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Zero dependencies (plain Node), so no `npm ci` is needed here.
+      - name: Check docs (check-docs)
+        run: npm run check:docs
+
   typecheck:
     name: TypeScript typecheck
     runs-on: ubuntu-latest
