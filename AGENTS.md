@@ -2,65 +2,95 @@
 
 Instructions for autonomous coding agents (Claude Code, Codex, Copilot, and similar) working in this repository.
 
-## Project overview
+## Project
 
-WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard.
+WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard: a TypeScript + Vite app with a vanilla-DOM UI, zero runtime dependencies, and a Vitest-only test suite. It edits the user's own device over WebMIDI SysEx and is published as a static site on GitHub Pages — <https://seanrutsch.github.io/WebMIDIBoard/> (deployed from `main`); users install nothing. Merging to `main` ships the site.
 
-**Current state: early development.** The repository contains the open source infrastructure, the application toolchain (Vite + TypeScript + Vitest), and a minimal starter entry (`index.html`, `src/main.ts`, `test/smoke.test.ts`). The WebMIDI transport, domain core, and editor UI land in later phases of the build plan; the starter entry is a placeholder served by `npm run dev`.
+The repository today contains the distribution infrastructure (toolchain, GitHub Pages build and deploy, production-build validation, headless smoke test) plus a minimal starter entry (`index.html`, `src/main.ts`, `src/version.ts`). The device domain core and editor UI are the intended modules listed in the [repository layout](#repository-layout) section below.
 
-## Repository layout
+## Hard rules
 
-| Path | Purpose |
-| --- | --- |
-| `README.md` | Project overview, browser support, entry point for newcomers. |
-| `CONTRIBUTING.md` | Human contribution workflow: setup, PRs, commits, style. |
-| `AGENTS.md` | This file: canonical guidance for AI/LLM agents. |
-| `CLAUDE.md` | Pointer to this file for Claude Code (keep it a pointer only). |
-| `CHANGELOG.md` | Keep a Changelog style log. Add user-visible changes under `[Unreleased]`. |
-| `CODE_OF_CONDUCT.md` | Contributor Covenant v2.1 (do not modify). |
-| `LICENSE` | Full GNU GPL v3 text (do not modify, do not "shorten"). See licensing rules below. |
-| `SECURITY.md` | Vulnerability reporting policy. |
-| `.github/ISSUE_TEMPLATE/` | Bug and feature request forms (YAML). |
-| `.github/PULL_REQUEST_TEMPLATE.md` | Pull request template. |
-| `.github/workflows/ci.yml` | CI: Markdown lint, workflow (actionlint) lint, TypeScript typecheck, Vitest tests, and a headless Chrome smoke test of the production build. |
-| `.github/workflows/pages.yml` | GitHub Pages deploy: on pushes to `main` and manual dispatch, builds the site (typecheck, tests, build stamped with the commit SHA, `check:dist`, headless smoke test) and deploys `dist/` to the Pages site via the official `actions/*` Pages actions. |
-| `.markdownlint.json` | markdownlint configuration used by CI and local checks. |
-| `docs/` | Project reference documentation (e.g., hardware capability specifications that guide application design). |
+1. **GPL v3.** Never edit `LICENSE`. It is the full GNU GPL v3 text and this is copyleft: anything added to this repository is GPL v3. If a task implies non-GPL-compatible code or a license change, stop and ask the maintainer.
+2. **Zero runtime dependencies.** The only approved dependencies are the dev-only toolchain: Vite, TypeScript, Vitest. No new npm package or third-party GitHub Action without explicit maintainer approval; CI sticks to the official `actions/*` set. `markdownlint-cli2` runs via `npx`, not as a project dependency.
+3. **Pages-safe code.** The app is served from the `/WebMIDIBoard/` base on GitHub Pages:
+   - build asset URLs from `import.meta.env.BASE_URL` or relative paths — never absolute `/...` URLs;
+   - make no network requests at runtime — the production build embeds a CSP meta tag with `connect-src 'none'`; no external CDNs, fonts, or analytics;
+   - wrap browser storage access (localStorage, IndexedDB) in try/catch; the app must work with storage unavailable;
+   - keep `data-app-ready="true"` on the `#app` root element after init — the CI smoke test asserts on it.
+
+## MIDI testing reality
+
+WebMIDI SysEx does not work from `localhost` or `file://` — only from a secure HTTPS origin. So:
+
+- all MIDI behavior is tested in-repo against the `FakeTransport` (intended `src/transport` module) and captured replay logs — never against a real device in unit tests or CI;
+- `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on the deployed site, which means merging to `main` first;
+- `public/check.html` is a hosted capability probe (runbook: `docs/testing/file-origin-check.md`) that reports what the current browser origin permits — use it to diagnose origin and device issues on the deployed site.
 
 ## Commands
 
 | Task | Command |
 | --- | --- |
 | Install dependencies | `npm install` |
-| Start the dev server (localhost) | `npm run dev` |
-| Build for production (local) | `npm run build` |
+| Dev server (localhost) | `npm run dev` |
+| Production build | `npm run build` |
+| Validate the production build for GitHub Pages (base path, CSP meta, asset URLs) | `npm run check:dist` |
 | Preview the production build | `npm run preview` |
-| Validate the production build for GitHub Pages | `npm run check:dist` |
-| Smoke test the production build in headless Chrome | `node tools/smoke-site.mjs` (needs a built `dist/` and a Chrome binary; `CHROME_BIN` overrides it) |
 | Typecheck (`tsc --noEmit`) | `npm run typecheck` |
 | Run tests (`vitest run`) | `npm run test` |
-| Run tests in watch mode | `npm run test:watch` |
+| Test watch mode | `npm run test:watch` |
+| Smoke test the built site in headless Chrome | `node tools/smoke-site.mjs` (needs `dist/` and a Chrome binary; `CHROME_BIN` overrides it) |
 | Lint all Markdown (must pass before committing) | `npx markdownlint-cli2 "**/*.md"` |
-| Lint workflow files (if you touch `.github/workflows/`) | `actionlint` (installed via Homebrew: `brew install actionlint`; CI does this automatically) |
+| Lint workflow files (if you touch `.github/workflows/`) | `actionlint` (CI runs it; install locally via Homebrew) |
 
-The toolchain is Vite + TypeScript + Vitest as **dev-only dependencies** — those three are the only approved npm dependencies (`docs/plan-decisions.md`); there are no runtime dependencies, and `markdownlint-cli2` runs via `npx`, not as a project dependency. Keep `CONTRIBUTING.md` in sync with this table.
+CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, tests, build, `check:dist`, and the headless smoke test. `.github/workflows/pages.yml` does the same on pushes to `main` (and manual dispatch), then deploys `dist/` to the Pages site.
 
-## Hard rules
+## Repository layout
 
-1. **Never commit directly to `main`.** Always work on a branch and open (or prepare) a pull request.
-2. **Do not modify `LICENSE`.** It is the full GNU GPL v3 text. This is a copyleft license: any application code added to this repository will be GPL v3. If a task implies mixing in non-GPL-compatible code or changing the license, stop and ask the maintainer.
-3. **Do not scaffold application code or add dependencies** (package.json, framework, build tooling) unless the maintainer explicitly asks for it in the current task. If asked vaguely ("set up the project"), confirm the intended stack first; a reasonable default is modern TypeScript + Vite, but do not assume.
-4. **Do not add third-party GitHub Actions or npm dependencies** without explicit maintainer approval; prefer the existing CI and official `actions/*` actions.
-5. **Keep documentation in sync.** If you change the setup, workflow, or repository structure, update `README.md`, `CONTRIBUTING.md`, and this file together.
-6. **Update the changelog** for user-visible behavior changes: add an entry under `[Unreleased]` in `CHANGELOG.md` (Keep a Changelog sections: Added, Changed, Fixed, ...).
-7. **Use Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, ...) and small, focused commits.
-8. **Keep Markdown lint-clean** (run the lint command before finishing) and use plain Markdown in PR descriptions — no raw angle-bracket tags.
-9. **Do not commit secrets, credentials, or personal data.** Never add real device names or user info to tests, docs, or examples.
+### Existing
 
-## Definition of done
+| Path | Purpose |
+| --- | --- |
+| `src/main.ts` | Entry: mounts the `#app` root and sets `data-app-ready` (placeholder UI today). |
+| `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
+| `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
+| `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |
+| `tools/check-dist.mjs` | Production-build validator: Pages base path, CSP meta, absolute-URL refusal. |
+| `tools/smoke-site.mjs` | Headless-Chrome smoke runner for the built site. |
+| `docs/memory-layout.md` | Normative device memory layout and encodings — the source of truth for device facts. |
+| `docs/editing-capabilities.md` | What the device can do on its own panel: the design guidance for the editor. |
+| `docs/testing/file-origin-check.md` | Runbook for the `public/check.html` capability probe. |
+| `public/check.html` | Hosted capability probe page (origin, WebMIDI SysEx, storage, downloads). |
+| `test/` | Vitest suites for the toolchain: `smoke`, `version`, `csp`, `check-dist`, `smoke-site`. |
 
-- [ ] Change is minimal and focused on a single concern; diff is easy to review.
-- [ ] `npx markdownlint-cli2 "**/*.md"` passes; workflow files pass actionlint if touched; `npm run typecheck` and `npm test` pass if code is touched.
-- [ ] `README.md` / `CONTRIBUTING.md` / this file updated if the setup or workflow changed.
-- [ ] `CHANGELOG.md` `[Unreleased]` updated if the change is user-visible.
-- [ ] Pull request opened against `main`, referencing related issues, with a short summary and how the change was tested.
+### Intended
+
+Do not assume these modules exist:
+
+- `src/schema` — typed device data model · `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/sysex` — message framing and reassembly · `src/transport` — WebMIDI access, `FakeTransport`, replay logs · `src/sync` — full device reads · `src/cache` — local mirror of device memory · `src/ui` — schema-generated forms · `test/fixtures` — capture-derived test vectors.
+
+### Root
+
+`README.md` (newcomer entry point) · `CONTRIBUTING.md` (human workflow) · `CLAUDE.md` (pointer to this file — keep it a pointer) · `CHANGELOG.md` (Keep a Changelog) · `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md` · `.github/` (issue and PR templates, CI and Pages workflows) · `tsconfig.json`, `vite.config.ts`, `package.json` (`private`, ESM).
+
+## Device and evidence conventions
+
+- Device facts carry a source tag: `hw` (observed on a real unit), `src` (Kurzweil firmware source), `doc` (published documentation). Precedence: **`hw` > `src` > `doc`** — when sources disagree, the higher one wins.
+- `docs/memory-layout.md` is the normative device layout; application code must follow it. When hardware or firmware shows the doc wrong, fix the doc in the same change and add a `Discrepancy:` note in the section concerned.
+- The Kurzweil firmware lives in the separate read-only reference repository `seanrutsch/MIDIBoard_Source`: mine it with `grep -n` and line ranges (never whole files), and never modify or commit from it.
+
+## Hardware safety
+
+Do not assume access to a MIDIBOARD unit — the maintainer has one, agents generally do not. When a unit is attached and being exercised:
+
+- never write to the device without first taking a full backup and validating it;
+- direct test writes at the scratch slot only;
+- stop and report on any unexpected device reply — do not retry blindly;
+- treat all device memory as user data: never paste it into commits, tests, docs, or logs.
+
+## Workflow
+
+- Work on a `work/...` branch and open a pull request against `main`; never commit or push directly to `main` — a merge deploys the site.
+- Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, ...) with one purpose per commit, kept small and reviewable; content, doc fixes, and `CHANGELOG.md` updates go in separate commits.
+- Update `README.md`, `CONTRIBUTING.md`, this file, and `CHANGELOG.md` (`[Unreleased]`) together whenever commands or behavior change.
+- Done = the checks pass: `npm run typecheck`, `npm test`, `npx markdownlint-cli2 "**/*.md"` (and `actionlint` if workflow files were touched); PR bodies use plain Markdown — no raw angle-bracket tags.
+- Do not commit secrets, credentials, or personal data (real device names, user settings).
