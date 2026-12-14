@@ -71,3 +71,26 @@ Do not assume these modules exist:
 ### Root
 
 `README.md` (newcomer entry point) · `CONTRIBUTING.md` (human workflow) · `CLAUDE.md` (pointer to this file — keep it a pointer) · `CHANGELOG.md` (Keep a Changelog) · `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md` · `.github/` (issue and PR templates, CI and Pages workflows) · `tsconfig.json`, `vite.config.ts`, `package.json` (`private`, ESM).
+
+## Device and evidence conventions
+
+- Device facts carry a source tag: `hw` (observed on a real unit), `src` (Kurzweil firmware source), `doc` (published documentation). Precedence: **`hw` > `src` > `doc`** — when sources disagree, the higher one wins.
+- `docs/memory-layout.md` is the normative device layout; application code must follow it. When hardware or firmware shows the doc wrong, fix the doc in the same change and add a `Discrepancy:` note in the section concerned.
+- The Kurzweil firmware lives in the separate read-only reference repository `seanrutsch/MIDIBoard_Source`: mine it with `grep -n` and line ranges (never whole files), and never modify or commit from it.
+
+## Hardware safety
+
+Do not assume access to a MIDIBOARD unit — the maintainer has one, agents generally do not. When a unit is attached and being exercised:
+
+- never write to the device without first taking a full backup and validating it;
+- direct test writes at the scratch slot only;
+- stop and report on any unexpected device reply — do not retry blindly;
+- treat all device memory as user data: never paste it into commits, tests, docs, or logs.
+
+## Workflow
+
+- Work on a `work/...` branch and open a pull request against `main`; never commit or push directly to `main` — a merge deploys the site.
+- Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, ...) with one purpose per commit, kept small and reviewable; content, doc fixes, and `CHANGELOG.md` updates go in separate commits.
+- Update `README.md`, `CONTRIBUTING.md`, this file, and `CHANGELOG.md` (`[Unreleased]`) together whenever commands or behavior change.
+- Done = the checks pass: `npm run typecheck`, `npm test`, `npx markdownlint-cli2 "**/*.md"` (and `actionlint` if workflow files were touched); PR bodies use plain Markdown — no raw angle-bracket tags.
+- Do not commit secrets, credentials, or personal data (real device names, user settings).
