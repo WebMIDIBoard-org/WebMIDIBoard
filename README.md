@@ -1,39 +1,55 @@
 # WebMIDIBoard
 
-WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard, built on the [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API).
+WebMIDIBoard is a free, open source editor for the Kurzweil MIDIBoard that runs entirely in your web browser. It reads and writes your unit's settings over MIDI System Exclusive (SysEx) messages, sent through a standard USB-MIDI interface.
 
-> **Status: early development.** The repository holds the open source foundation, the development toolchain (Vite + TypeScript + Vitest), and a placeholder entry page; the editor UI and its WebMIDI transport land as the project is built.
+It supports the Kurzweil MIDIBoard running **software v3.0**.
+
+## Quick start
+
+WebMIDIBoard is a website, not a program: there is nothing to install.
+
+1. Open <https://seanrutsch.github.io/WebMIDIBoard/> in a current **Chrome** or **Edge** (any Chromium-based browser), or **Firefox**. You must open the site from this exact HTTPS address — WebMIDI SysEx does not work from any other origin.
+2. When the browser shows its MIDI permission prompt — the page asking for access to your MIDI devices, including system-exclusive (SysEx) messages — choose **Allow** (or OK) to grant access; the browser then remembers the decision for this site.
+
+## Connect your MIDIBoard
+
+Connect a standard 5-pin DIN MIDI cable in each direction:
+
+- **MIDI interface OUT → MIDIBoard MIDI IN**
+- **MIDIBoard MIDI OUT → MIDI interface IN**
+
+You can leave the unit's physical **Memory Protect** switch ON for read-only use; it does not stop the app from reading the unit.
+
+## Safety
+
+WebMIDIBoard treats the unit's memory as precious and follows two rules:
+
+- **Back up before any write.** Take a full backup of the unit's memory before allowing the app to write anything to it.
+- **v2.x dumps are refused.** Full memory dumps taken from a unit running v2.x firmware are detected and will not be written back to the unit; there is deliberately no cross-version import.
 
 ## Browser support
 
-The Web MIDI API is supported by Chromium-based browsers (Chrome, Edge) and by Firefox on desktop. Safari does not support it, so use Chromium or Firefox to use or test the app.
+WebMIDIBoard needs the [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API) running in a secure (HTTPS) context, so:
 
-## Running locally
+- **Chromium-based browsers** (Chrome, Edge, and others) — supported on desktop.
+- **Firefox** — supported on desktop.
+- **Safari** — not supported; Safari does not implement Web MIDI at all.
 
-You need a recent Node.js (22.12+, 24, or 26+; a current LTS is recommended) and a Chromium or Firefox desktop browser (see [Browser support](#browser-support)).
+Open the app from the HTTPS site address in the [Quick start](#quick-start), not from a downloaded copy or any local file.
 
-```sh
-npm install    # install the development toolchain (Vite, TypeScript, Vitest — dev-only)
-npm run dev    # start the local dev server on localhost
-```
+## Privacy
 
-Then open the `http://localhost:5173` URL Vite prints, in Chromium or Firefox. The app is local-only and must be served from `localhost` — never open files from `dist/` via `file://` (the Web MIDI API is not available from the file system). To test a production build, run `npm run build` and then `npm run preview`, which serves the built app on `localhost` under its deployment base path. The production build is configured for the GitHub Pages deployment (base path `/WebMIDIBoard/`), and `npm run check:dist` validates that a built `dist/` is ready for it. To reproduce the CI `site` job locally, run `npm run build` and then `node tools/smoke-site.mjs`, which serves the built site under its deployment base path and checks it in headless Chrome (it needs a Chrome/Chromium binary; `CHROME_BIN` points at one).
+Everything runs locally in your browser. The page makes no network requests of its own and sends no data anywhere — your unit's settings travel only over the MIDI cable, between your browser and the MIDIBoard. The production build enforces this with a strict Content Security Policy that forbids the page from connecting to any network origin.
 
-The editor UI and its WebMIDI transport are landing over time; the app currently serves a placeholder entry.
+## Status
 
-## Hardware
+WebMIDIBoard is in early development. The site is live and the project's foundation is in place — the build toolchain, the GitHub Pages deployment, production-build validation, and a device memory layout documented from the Kurzweil's own firmware source — but the editor itself is still under construction: the deployed page currently shows a placeholder, and you cannot yet connect a MIDIBoard or edit it. The [Quick start](#quick-start) above describes the experience as those features land.
 
-WebMIDIBoard talks to a Kurzweil MIDIBoard through your MIDI interface over WebMIDI SysEx:
+Please report problems and request features in the [issue tracker](https://github.com/seanrutsch/WebMIDIBoard/issues).
 
-- Wire the MIDI interface to the unit: **interface OUT → unit MIDI IN, unit MIDI OUT → interface IN**.
-- Start the app ([Running locally](#running-locally)) and connect the MIDIBoard; when the browser asks, **accept its permission prompt** to grant the page MIDI/SysEx access.
-- **Read-only sessions are safe with the unit's physical Memory Protect switch ON.** (Writes are gated by that switch per `docs/editing-capabilities.md` §6.2; the app is designed to verify every write by read-back because a protected write may be silently uncommitted with no wire-visible error.)
+## Building from source
 
-Recorded hardware sessions and raw captures land in `docs/hardware-sessions/`.
-
-## Contributing
-
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to get involved.
+WebMIDIBoard is open source. To build it, run the tests, or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 If you are an AI/LLM coding agent working in this repository, read [AGENTS.md](AGENTS.md) first and follow it for all changes.
 
