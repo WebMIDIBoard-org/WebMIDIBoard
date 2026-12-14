@@ -6,7 +6,7 @@ Instructions for autonomous coding agents (Claude Code, Codex, Copilot, and simi
 
 WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard: a TypeScript + Vite app with a vanilla-DOM UI, zero runtime dependencies, and a Vitest-only test suite. It edits the user's own device over WebMIDI SysEx and is published as a static site on GitHub Pages — <https://seanrutsch.github.io/WebMIDIBoard/> (deployed from `main`); users install nothing. Merging to `main` ships the site.
 
-The repository today contains the distribution infrastructure (toolchain, GitHub Pages build and deploy, production-build validation, headless smoke test) plus a minimal starter entry (`index.html`, `src/main.ts`, `src/version.ts`). The device domain core and editor UI are the intended modules listed in the repository layout section below.
+The repository today contains the distribution infrastructure (toolchain, GitHub Pages build and deploy, production-build validation, headless smoke test) plus a minimal starter entry (`index.html`, `src/main.ts`, `src/version.ts`). The device domain core and editor UI are the intended modules listed in the [repository layout](#repository-layout) section below.
 
 ## Hard rules
 
@@ -25,3 +25,49 @@ WebMIDI SysEx does not work from `localhost` or `file://` — only from a secure
 - all MIDI behavior is tested in-repo against the `FakeTransport` (intended `src/transport` module) and captured replay logs — never against a real device in unit tests or CI;
 - `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on the deployed site, which means merging to `main` first;
 - `public/check.html` is a hosted capability probe (runbook: `docs/testing/file-origin-check.md`) that reports what the current browser origin permits — use it to diagnose origin and device issues on the deployed site.
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Install dependencies | `npm install` |
+| Dev server (localhost) | `npm run dev` |
+| Production build | `npm run build` |
+| Validate the production build for GitHub Pages (base path, CSP meta, asset URLs) | `npm run check:dist` |
+| Preview the production build | `npm run preview` |
+| Typecheck (`tsc --noEmit`) | `npm run typecheck` |
+| Run tests (`vitest run`) | `npm run test` |
+| Test watch mode | `npm run test:watch` |
+| Smoke test the built site in headless Chrome | `node tools/smoke-site.mjs` (needs `dist/` and a Chrome binary; `CHROME_BIN` overrides it) |
+| Lint all Markdown (must pass before committing) | `npx markdownlint-cli2 "**/*.md"` |
+| Lint workflow files (if you touch `.github/workflows/`) | `actionlint` (CI runs it; install locally via Homebrew) |
+
+CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, tests, build, `check:dist`, and the headless smoke test. `.github/workflows/pages.yml` does the same on pushes to `main` (and manual dispatch), then deploys `dist/` to the Pages site.
+
+## Repository layout
+
+### Existing
+
+| Path | Purpose |
+| --- | --- |
+| `src/main.ts` | Entry: mounts the `#app` root and sets `data-app-ready` (placeholder UI today). |
+| `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
+| `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
+| `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |
+| `tools/check-dist.mjs` | Production-build validator: Pages base path, CSP meta, absolute-URL refusal. |
+| `tools/smoke-site.mjs` | Headless-Chrome smoke runner for the built site. |
+| `docs/memory-layout.md` | Normative device memory layout and encodings — the source of truth for device facts. |
+| `docs/editing-capabilities.md` | What the device can do on its own panel: the design guidance for the editor. |
+| `docs/testing/file-origin-check.md` | Runbook for the `public/check.html` capability probe. |
+| `public/check.html` | Hosted capability probe page (origin, WebMIDI SysEx, storage, downloads). |
+| `test/` | Vitest suites for the toolchain: `smoke`, `version`, `csp`, `check-dist`, `smoke-site`. |
+
+### Intended
+
+Do not assume these modules exist:
+
+- `src/schema` — typed device data model · `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/sysex` — message framing and reassembly · `src/transport` — WebMIDI access, `FakeTransport`, replay logs · `src/sync` — full device reads · `src/cache` — local mirror of device memory · `src/ui` — schema-generated forms · `test/fixtures` — capture-derived test vectors.
+
+### Root
+
+`README.md` (newcomer entry point) · `CONTRIBUTING.md` (human workflow) · `CLAUDE.md` (pointer to this file — keep it a pointer) · `CHANGELOG.md` (Keep a Changelog) · `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md` · `.github/` (issue and PR templates, CI and Pages workflows) · `tsconfig.json`, `vite.config.ts`, `package.json` (`private`, ESM).
