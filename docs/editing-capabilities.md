@@ -1,5 +1,13 @@
 # Kurzweil MIDIBoard — Onboard Editing Capabilities
 
+> **Purpose.** Catalog the device's complete onboard editing capabilities as design
+> guidance for the WebMIDIBoard editor.
+> **Audience.** Maintainers and the authors of the web app's editing features; not
+> end users.
+> **Status.** Normative reference. Derived from the MIDIBoard v3.0 user manual
+> (`doc`) and cross-checked against the v3.0 firmware source (`src`); the firmware
+> wins where the two disagree, and each discrepancy is noted in place.
+
 This document catalogs the complete onboard editing capabilities of the original Kurzweil
 MIDIBoard, in **design guidance for scaffolding WebMIDIBoard**: what objects exist in
 the device's memory, how they are edited on the original panel, every parameter with its
