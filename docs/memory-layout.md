@@ -1,5 +1,14 @@
 # MIDIBoard memory layout
 
+> **Purpose.** The normative byte-level map of the device's battery-backed setup
+> memory — region and records, per-field offsets and sizes, value encodings, the dump
+> checksum, and SysEx framing. The source of truth for device facts; `src/` must
+> follow it.
+> **Audience.** Application code authors and maintainers; not end users.
+> **Status.** Normative. Every fact carries an evidence tag — `hw` (none yet), `src`
+> (v3.0 firmware), `doc` (manuals) — with `hw` > `src` > `doc` precedence. Facts on
+> the write path remain unverified until they are confirmed on hardware.
+
 Byte-level map of the MIDIBoard's battery-backed setup memory, derived from the v3.0
 firmware source: local clone of `seanrutsch/MIDIBoard_Source`, commit
 `2989d478d835519c086bbd2be20bcbd3896b9875` (v3.0). Offsets are relative to the region

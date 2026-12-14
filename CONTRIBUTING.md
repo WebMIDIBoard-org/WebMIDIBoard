@@ -62,7 +62,7 @@ WebMIDI SysEx only works from a secure HTTPS origin, so any testing with a real 
 
 Before you plug anything in:
 
-1. Open the deployed site and run the capability probe: <https://seanrutsch.github.io/WebMIDIBoard/check.html> (runbook: [`docs/testing/file-origin-check.md`](docs/testing/file-origin-check.md)) — it confirms that your browser and origin support WebMIDI SysEx and local storage.
+1. Open the deployed site and run the capability probe: <https://seanrutsch.github.io/WebMIDIBoard/check.html> (runbook: [`docs/testing/origin-check.md`](docs/testing/origin-check.md)) — it confirms that your browser and origin support WebMIDI SysEx and local storage.
 2. **Back up the unit's full memory first, and validate that backup before writing anything.**
 3. Direct any test writes at the scratch item only — never overwrite setups or other user data you care about.
 4. Treat the unit's contents as personal data: never paste them into issues, pull requests, or commits.
