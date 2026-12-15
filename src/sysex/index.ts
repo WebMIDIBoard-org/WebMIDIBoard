@@ -1,7 +1,8 @@
 // Public surface of the `sysex` module: the pure, device-independent parsing
-// and encoding of the MIDIBoard's Setup-memory SysEx bulk dump. Re-exported for
-// a single import site; the re-exports below are the stable contracts that
-// later steps (reassembly, write-back) build on.
+// and encoding of the MIDIBoard's Setup-memory SysEx messages (bulk dump,
+// Read) and the write-side geometry they share. Re-exported for a single
+// import site; the re-exports below are the stable contracts that later
+// steps (reassembly, write-back) build on.
 
 export { packNibbles, unpackNibbles } from './nibbles';
 export {
@@ -27,3 +28,5 @@ export {
   decodeBulkDump,
 } from './dump';
 export type { BulkDump, DumpClass } from './dump';
+export { REGION_START, REGION_END, REGION_LIMIT, REGION_SIZE, clampAddress } from './region';
+export { MSG_READ, buildRead } from './read';
