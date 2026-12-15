@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SysexReassembler } from '../src/sysex/reassembler';
+import {
+  MAX_DEVICE_GAP_MS,
+  MAX_DEVICE_SYSEX_SIZE,
+  SysexReassembler,
+} from '../src/sysex/reassembler';
 import { buildRead } from '../src/sysex/read';
 import { buildWrite } from '../src/sysex/write';
 
@@ -107,5 +111,128 @@ describe('reset', () => {
     const reassembler = new SysexReassembler();
     reassembler.reset();
     expect(reassembler.push(read14)).toEqual([read14]);
+  });
+});
+
+describe('push — real-time bytes (F8-FF)', () => {
+  // Real-time bytes may legally appear anywhere in MIDI; the firmware
+  // routes them to a separate queue, and a WebMIDI port may deliver
+  // them in-band inside a SysEx stream — they are skipped, not framing.
+  const allRealTime = [0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff];
+
+  it('skips a real-time run spliced between chunks of one message', () => {
+    const reassembler = new SysexReassembler();
+    expect(reassembler.push(read14.slice(0, 5))).toEqual([]);
+    expect(reassembler.push(allRealTime)).toEqual([]);
+    expect(reassembler.pending).toBe(5);
+    expect(reassembler.push(read14.slice(5))).toEqual([read14]);
+  });
+
+  it('skips real-time bytes inside a message in one chunk', () => {
+    const reassembler = new SysexReassembler();
+    const spliced = new Uint8Array(read14.length + allRealTime.length);
+    spliced.set(read14.slice(0, 8));
+    spliced.set(allRealTime, 8);
+    spliced.set(read14.slice(8), 8 + allRealTime.length);
+    expect(reassembler.push(spliced)).toEqual([read14]);
+  });
+
+  it('skips real-time bytes between messages', () => {
+    const reassembler = new SysexReassembler();
+    const chunk = new Uint8Array(read14.length * 2 + allRealTime.length);
+    chunk.set(read14);
+    chunk.set(allRealTime, read14.length);
+    chunk.set(read14, read14.length + allRealTime.length);
+    expect(reassembler.push(chunk)).toEqual([read14, read14]);
+  });
+
+  it('does not let real-time bytes hold an expired message open', () => {
+    // The device's gap timer only ticks on the SysEx stream, so a
+    // flowing clock stream cannot keep a stalled dump alive.
+    let clock = 0;
+    const reassembler = new SysexReassembler({ timeoutMs: 100, now: () => clock });
+    reassembler.push(read14.slice(0, 5), 0);
+    for (const t of [150, 160, 170, 300, 400]) {
+      expect(reassembler.push(allRealTime, t)).toEqual([]);
+    }
+    // the expired half is dead, not waiting for a stalled stream
+    expect(reassembler.pending).toBe(0);
+  });
+});
+
+describe('gap timeout', () => {
+  it('defaults to the device 30 s MAXWAIT limit', () => {
+    expect(MAX_DEVICE_GAP_MS).toBe(30_000);
+  });
+
+  it('drops an expired half-message on the next SysEx byte', () => {
+    let clock = 0;
+    const reassembler = new SysexReassembler({ timeoutMs: 100, now: () => clock });
+    reassembler.push(read14.slice(0, 8), 0);
+    clock = 200; // 200 ms of silence > 100 ms limit
+    expect(reassembler.push(read14.slice(8))).toEqual([]); // half dropped
+    // a fresh message still reassembles
+    expect(reassembler.push(read14)).toEqual([read14]);
+  });
+
+  it('does not drop a message whose gaps stay under the limit', () => {
+    let clock = 0;
+    const reassembler = new SysexReassembler({ timeoutMs: 100, now: () => clock });
+    reassembler.push(read14.slice(0, 5), 0);
+    reassembler.push(read14.slice(5, 10), 90); // 90 ms gap: under the limit
+    expect(reassembler.push(read14.slice(10), 180)).toEqual([read14]);
+  });
+
+  it('sweep() kills a stalled message from a caller timer', () => {
+    let clock = 0;
+    const reassembler = new SysexReassembler({ timeoutMs: 100, now: () => clock });
+    reassembler.push(read14.slice(0, 8), 0);
+    expect(reassembler.sweep(50)).toBe(false);
+    clock = 150;
+    expect(reassembler.sweep()).toBe(true);
+    expect(reassembler.pending).toBe(0);
+    expect(reassembler.sweep(151)).toBe(false);
+  });
+
+  it('timeoutMs 0 disables the timeout', () => {
+    let clock = 0;
+    const reassembler = new SysexReassembler({ timeoutMs: 0, now: () => clock });
+    reassembler.push(read14.slice(0, 8), 0);
+    clock = 1_000_000; // an hour of silence
+    expect(reassembler.pending).toBe(8);
+    expect(reassembler.push(read14.slice(8))).toEqual([read14]);
+  });
+});
+
+describe('size guard', () => {
+  it('defaults to the largest SysEx the device can carry (14 + 2×65,535)', () => {
+    expect(MAX_DEVICE_SYSEX_SIZE).toBe(131_084);
+  });
+
+  it('aborts a message that would exceed maxSize', () => {
+    const reassembler = new SysexReassembler({ maxSize: 20 });
+    // the 14-byte message fits…
+    expect(reassembler.push(read14)).toEqual([read14]);
+    // …but the 526-byte write never can: aborted, no completion
+    expect(reassembler.push(write526)).toEqual([]);
+    expect(reassembler.pending).toBe(0);
+  });
+
+  it('accepts a message of exactly maxSize', () => {
+    const reassembler = new SysexReassembler({ maxSize: read14.length });
+    expect(reassembler.push(read14)).toEqual([read14]);
+  });
+
+  it('aborts at the guard mid-chunk; a following message must refit', () => {
+    const reassembler = new SysexReassembler({ maxSize: 10 });
+    const chunk = new Uint8Array(read14.length * 2);
+    chunk.set(read14);
+    chunk.set(read14, read14.length);
+    // each 14-byte message grows to 10 bytes, then the guard fires
+    expect(reassembler.push(chunk)).toEqual([]);
+    expect(reassembler.pending).toBe(0);
+    // and the same message still cannot complete below its true size
+    expect(reassembler.push(read14.slice(0, 9))).toEqual([]);
+    expect(reassembler.push(read14.slice(9))).toEqual([]);
   });
 });
