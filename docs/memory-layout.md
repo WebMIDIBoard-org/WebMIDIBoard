@@ -2167,11 +2167,12 @@ Write can name **1–65,535 bytes** of data. The firmware performs **no
 maximum-count check** — any 1–`$FFFF` value is accepted, `0` skips the data —
 so "any continuous run of 1–65,535 bytes in one message" (doc §6.4) is a pure
 consequence of the field width. `src`+`doc` Wire sizes: a Write of N bytes is
-13 + 2N bytes; a Read of N bytes elicits a 14 + 2N reply (§4.1.2) — at
-N = 65,535 that is 131,083 / 131,084 bytes in one SysEx. The whole-region
-8192-byte transfer is 16,397 (Write) / 16,398 (Read reply) — far inside that
-ceiling, so *size* is never the binding limit; the practical bounds are the
-two below.
+14 + 2N bytes (§4.1.3) — 5 header + 8 address/count + 2N data + 1 EOX — and a
+Read of N bytes elicits a reply of the same 14 + 2N bytes (Write-framed,
+§4.1.2) — at N = 65,535 that is 131,084 bytes in one SysEx. The whole-region
+8192-byte transfer is 16,398 bytes each way (Write and Read reply) — far
+inside that ceiling, so *size* is never the binding limit; the practical
+bounds are the two below.
 
 **Receive buffers.** All received MIDI — every SysEx data byte included — is
 queued in a **32-byte ring, `MDIQ0`** (`MIDIBORD.A:296`), which the firmware
@@ -2234,8 +2235,8 @@ Write is legal (16-bit count; no receive-side size bound). Chunking is a
 | every Write touching `$20xx`–`$3Fxx` pays the ~0.2 s whole-region Ack, independent of size (doc) | the price of chunking: 16 chunks ≈ 3.2 s of Ack time for a full-region save, vs 0.2 s un-chunked — bounded either way |
 | the app's safety net is Ack + read-back verify (§4.1.5); Reads are device-paced (~85% of baud, §4.1.2) | verifying a 512-byte chunk is a 1038-byte reply — tens of ms of device time; the whole region could instead be verified in one 8192-byte Read (one ~0.6 s reply, one parse) since the device paces its own output |
 
-**Recommendation: 512 bytes per Write message** — a 1037-byte SysEx
-(13 framing + 1024 nibbles), 16 messages for the whole 8192-byte region.
+**Recommendation: 512 bytes per Write message** — a 1038-byte SysEx
+(14 framing + 1024 nibbles), 16 messages for the whole 8192-byte region.
 Rationale: the worst-case stale window is 6.25% of the region; every chunk
 completes in ~33 ms at full rate, so no realistic WebMIDI pacing can leave it
 mid-stream for 30 s; and the per-message overhead stays ~3.2 s of Ack time
