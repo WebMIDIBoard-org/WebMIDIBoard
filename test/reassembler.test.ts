@@ -236,3 +236,95 @@ describe('size guard', () => {
     expect(reassembler.push(read14.slice(9))).toEqual([]);
   });
 });
+
+describe('adversarial splits', () => {
+  const realTimeEverywhere = new Uint8Array(8).map((_, i) => 0xf8 + i);
+
+  it('reassembles at every one of the 14-byte Read\'s byte boundaries', () => {
+    for (let cut = 0; cut <= read14.length; cut++) {
+      const reassembler = new SysexReassembler();
+      const a = reassembler.push(read14.slice(0, cut));
+      const b = reassembler.push(read14.slice(cut));
+      expect([...a, ...b], `cut at ${cut}`).toEqual([read14]);
+    }
+  });
+
+  it('reassembles the 526-byte Write at every byte boundary', () => {
+    for (let cut = 0; cut <= write526.length; cut++) {
+      const reassembler = new SysexReassembler();
+      const a = reassembler.push(write526.slice(0, cut));
+      const b = reassembler.push(write526.slice(cut));
+      expect([...a, ...b], `cut at ${cut}`).toEqual([write526]);
+    }
+  });
+
+  it('reassembles the Write fed one byte per push', () => {
+    const reassembler = new SysexReassembler();
+    const out: Uint8Array[] = [];
+    for (const byte of write526) out.push(...reassembler.push([byte]));
+    expect(out).toEqual([write526]);
+  });
+
+  it('splits the Read byte by byte across chunks of 1 and 2', () => {
+    for (const step of [1, 2]) {
+      const reassembler = new SysexReassembler();
+      const out: Uint8Array[] = [];
+      for (let i = 0; i < read14.length; i += step)
+        out.push(...reassembler.push(read14.slice(i, i + step)));
+      expect(out, `step ${step}`).toEqual([read14]);
+    }
+  });
+
+  it('returns both messages for a concatenated chunk cut at every boundary', () => {
+    const pair = new Uint8Array(read14.length + write526.length);
+    pair.set(read14);
+    pair.set(write526, read14.length);
+    for (let cut = 0; cut <= pair.length; cut++) {
+      const reassembler = new SysexReassembler();
+      const a = reassembler.push(pair.slice(0, cut));
+      const b = reassembler.push(pair.slice(cut));
+      expect([...a, ...b], `cut at ${cut}`).toEqual([read14, write526]);
+    }
+  });
+
+  it('survives a real-time byte spliced at every position of the Write', () => {
+    for (let pos = 0; pos <= write526.length; pos++) {
+      const spliced = new Uint8Array(write526.length + 1);
+      spliced.set(write526.slice(0, pos));
+      spliced[pos] = 0xf8 + (pos % 8);
+      spliced.set(write526.slice(pos), pos + 1);
+      const reassembler = new SysexReassembler();
+      expect(reassembler.push(spliced), `real-time at ${pos}`).toEqual([write526]);
+    }
+  });
+
+  it('survives a real-time run interleaved at every boundary of the Write', () => {
+    for (let cut = 0; cut <= write526.length; cut++) {
+      const reassembler = new SysexReassembler();
+      const a = reassembler.push(write526.slice(0, cut));
+      const mid = reassembler.push(realTimeEverywhere);
+      const b = reassembler.push(write526.slice(cut));
+      expect([...a, ...mid, ...b], `real-time run at ${cut}`).toEqual([write526]);
+    }
+  });
+
+  it('keeps the half alive under a fast stream: 1-byte chunks with 1 ms stamps', () => {
+    // Default 30 s gap limit vs. per-byte timestamps well inside it.
+    const reassembler = new SysexReassembler();
+    const out: Uint8Array[] = [];
+    for (let i = 0; i < write526.length; i++)
+      out.push(...reassembler.push([write526[i]], 1000 + i));
+    expect(out).toEqual([write526]);
+  });
+
+  it('drops one half, then reassembles the next of three concatenated messages', () => {
+    const triple = new Uint8Array(read14.length * 3);
+    triple.set(read14);
+    triple.set(read14, read14.length);
+    triple.set(read14, read14.length * 2);
+    // kill the middle message with a channel status, mid-byte
+    triple[read14.length + 6] = 0x90; // a Note On where a data byte was
+    const reassembler = new SysexReassembler();
+    expect(reassembler.push(triple)).toEqual([read14, read14]);
+  });
+});
