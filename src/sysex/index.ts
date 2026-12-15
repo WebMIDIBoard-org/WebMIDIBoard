@@ -35,3 +35,4 @@ export { ACK_SIZE, ERROR_MEMORY_PROTECT, MSG_ACK, parseAck } from './ack';
 export type { Ack } from './ack';
 export { DEFAULT_WRITE_CHUNK_SIZE, planWrites } from './plan';
 export type { WriteChunk, PlanOptions } from './plan';
+export { SysexReassembler } from './reassembler';
