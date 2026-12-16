@@ -20,14 +20,25 @@
 // `globalThis`) and `PortMemory`: a bare Node test environment has neither
 // WebMIDI API nor localStorage, so tests pass fakes.
 //
-// Once both a selected input and output port are open the transport settles
-// `ready` — tentatively: a later checkpoint confirms the output really is a
-// MIDIBoard with a probe before trusting it.
+// Once both a selected input and output port are open the transport probes:
+// a tiny Read the board must answer with a Kurzweil `07` / product `4D`
+// reply, which confirms the device and reports its unit ID before the state
+// settles `ready`. Port plug/unplug is tracked on `access.onstatechange`
+// (`device-lost`, re-probe on re-plug).
 
 import type { MidiTransport, MidiTransportState } from './interface';
 import { TransportStateError } from './interface';
 import { SysexReassembler, MAX_DEVICE_GAP_MS } from '../sysex/reassembler';
 import type { SysexReassemblerOptions } from '../sysex/reassembler';
+import {
+  EOX,
+  HEADER_SIZE,
+  MANUFACTURER_ID,
+  MSG_WRITE,
+  PRODUCT_ID,
+  SOX,
+  buildRead,
+} from '../sysex';
 import { localStoragePortMemory } from './port-memory';
 import type { PortMemory, PortSelection } from './port-memory';
 
@@ -61,6 +72,45 @@ export interface MidiPortInfo {
   connection: MIDIPortConnectionState;
 }
 
+/**
+ * The address the probe reads: the board's own MP2 byte (`$201F`,
+ * memory-layout §4.1.3's worked example). A Read is not destructive, and one
+ * byte is the smallest meaningful ask.
+ */
+const PROBE_ADDRESS = 0x201f;
+
+/** Default probe patience; see `startProbe`. */
+const DEFAULT_PROBE_TIMEOUT_MS = 2000;
+
+/**
+ * The exact request the probe sends, prebuilt: 14 bytes — `F0 07 00 4D 06`
+ * + the address/count nibbles + `F7`. Unit `$00` is the wildcard that
+ * matches any device (memory-layout §4.1.1), so the probe reaches the board
+ * whatever its MP2 is.
+ */
+const PROBE_REQUEST = buildRead(PROBE_ADDRESS, 1, 0x00);
+
+/**
+ * Does a completed message match the board's reply to the probe? The board
+ * answers a Read with a *Write-framed* message that echoes the request's
+ * address/count nibbles (memory-layout §4.1.2): `F0 07 <unit> 4D 05` +
+ * eight nibbles + two data nibbles + `F7` — 16 bytes. The header's unit ID
+ * (byte 3) is the board's current MP2 — the confirmed unit ID. Returns it,
+ * or `null` when the message is not the reply.
+ */
+function matchProbeReply(message: Uint8Array): number | null {
+  if (message.length !== HEADER_SIZE + 8 + 2 + 1) return null;
+  if (message[0] !== SOX) return null;
+  if (message[1] !== MANUFACTURER_ID) return null; // $07 — Kurzweil
+  if (message[2] & 0x80) return null; // unit IDs are $00–$7F
+  if (message[3] !== PRODUCT_ID) return null; // $4D — MIDIBoard
+  if (message[4] !== MSG_WRITE) return null; // a read reply is Write-framed
+  for (let i = 0; i < 8; i += 1) {
+    if (message[HEADER_SIZE + i] !== PROBE_REQUEST[HEADER_SIZE + i]) return null;
+  }
+  return message[HEADER_SIZE + 8 + 2] === EOX ? message[2] : null;
+}
+
 export interface WebMidiTransportOptions {
   /** Host environment; defaults to `globalThis`. */
   environment?: WebMidiEnvironment;
@@ -71,6 +121,12 @@ export interface WebMidiTransportOptions {
   portMemory?: PortMemory;
   /** Passthrough to `SysexReassembler` (gap timeout, size guard). */
   reassembly?: SysexReassemblerOptions;
+  /**
+   * How long to wait for the probe's reply before giving up (back to
+   * `awaiting-ports`). The board answers in milliseconds; 2 s covers a busy
+   * interface.
+   */
+  probeTimeoutMs?: number;
 }
 
 /** `globalThis` viewed as a `WebMidiEnvironment`. */
@@ -100,14 +156,19 @@ export class WebMidiTransport implements MidiTransport {
   private output: MIDIOutput | null = null;
   private current: MidiTransportState;
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
+  private probeTimer: ReturnType<typeof setTimeout> | null = null;
+  private confirmedUnitId: number | null = null;
+  private readonly probeTimeoutMs: number;
   private messageListeners = new Set<(message: Uint8Array) => void>();
   private stateListeners = new Set<(state: MidiTransportState) => void>();
+  private portListeners = new Set<() => void>();
 
   constructor(options: WebMidiTransportOptions = {}) {
     this.env = options.environment ?? hostEnvironment();
     this.portMemory = options.portMemory ?? localStoragePortMemory();
     this.reassembly = options.reassembly ?? {};
     this.reassembler = new SysexReassembler(this.reassembly);
+    this.probeTimeoutMs = options.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
     this.current = this.classifyEnvironment();
   }
 
@@ -136,7 +197,11 @@ export class WebMidiTransport implements MidiTransport {
   }
 
   send(bytes: ArrayLike<number>): void {
-    if (this.current !== 'ready') throw new TransportStateError(this.current, 'send');
+    // `probing` counts: the output is open, and the probe only ever sends its
+    // own request, so user traffic and the probe share the port safely.
+    if (this.current !== 'ready' && this.current !== 'probing') {
+      throw new TransportStateError(this.current, 'send');
+    }
     const output = this.output;
     if (!output || output.connection !== 'open') {
       throw new TransportStateError(this.current, 'send');
@@ -203,14 +268,38 @@ export class WebMidiTransport implements MidiTransport {
     };
   }
 
+  /**
+   * The confirmed unit ID: the board's current Master Parameter 2, read from
+   * header byte 3 of the probe reply. `null` until a probe confirms the
+   * selected output; later steps address messages with it.
+   */
+  get unitId(): number | null {
+    return this.confirmedUnitId;
+  }
+
+  /**
+   * Subscribe to any WebMIDI port change (a port added, removed, or its
+   * connection state flipped). The pickers use this to re-list.
+   * @returns an unsubscribe function.
+   */
+  onPorts(callback: () => void): () => void {
+    this.portListeners.add(callback);
+    return () => {
+      this.portListeners.delete(callback);
+    };
+  }
+
   close(): void {
     if (this.current === 'closed') return;
     this.stopSweep();
+    this.stopProbe();
     if (this.input) this.input.onmidimessage = null;
     if (this.input) this.input.close().catch(() => { /* the port is already gone */ });
     if (this.output) this.output.close().catch(() => { /* the port is already gone */ });
     this.input = null;
     this.output = null;
+    this.confirmedUnitId = null;
+    if (this.access) this.access.onstatechange = null;
     this.access = null; // a request still in flight settles into nothing
     this.reassembler.reset();
     this.setState('closed');
@@ -226,13 +315,14 @@ export class WebMidiTransport implements MidiTransport {
   private onAccessGranted(access: MIDIAccess): void {
     if (this.current === 'closed') return; // closed while the prompt was open
     this.access = access;
+    access.onstatechange = (event) => this.onPortStateChange(event);
     if (!access.sysexEnabled) {
       // Granted, but without SysEx this app cannot do anything with it.
       this.setState('denied');
       return;
     }
     this.setState('awaiting-ports');
-    // Re-apply the remembered choice (a later checkpoint probes from here).
+    // Re-apply the remembered choice; both ports open settles into the probe.
     this.restoreSelection();
   }
 
@@ -262,14 +352,18 @@ export class WebMidiTransport implements MidiTransport {
   }
 
   private guardSelection(action: string): void {
+    // Selection stays legal while `probing`: the probe is a brief
+    // confirmation, and a user re-aiming the ports mid-flight is fine —
+    // the settlement re-probes.
     const allowed =
       this.current === 'awaiting-ports' ||
       this.current === 'ready' ||
-      this.current === 'device-lost';
+      this.current === 'device-lost' ||
+      this.current === 'probing';
     if (!allowed) throw new TransportStateError(this.current, action);
   }
 
-  /** Adopt a chosen input port: swap the attachment, open if pending, remember, settle. */
+  /** Adopt a chosen input port: swap the attachment, open if not open, remember, settle. */
   private adoptInput(port: MIDIInput): void {
     if (this.input === port) {
       this.rememberSelection();
@@ -279,12 +373,12 @@ export class WebMidiTransport implements MidiTransport {
     this.detachInput();
     this.input = port;
     this.attachInput();
-    this.openIfPending(port);
+    this.openIfNotOpen(port);
     this.rememberSelection();
     this.settle();
   }
 
-  /** Adopt a chosen output port; a closed port stays closed until re-plugged. */
+  /** Adopt a chosen output port; a closed (unplugged) port is opened anyway. */
   private adoptOutput(port: MIDIOutput): void {
     if (this.output === port) {
       this.rememberSelection();
@@ -292,13 +386,19 @@ export class WebMidiTransport implements MidiTransport {
       return;
     }
     this.output = port;
-    this.openIfPending(port);
+    this.openIfNotOpen(port);
     this.rememberSelection();
     this.settle();
   }
 
-  private openIfPending(port: MIDIPort): void {
-    if (port.connection !== 'pending') return;
+  /**
+   * Open a selected port that is not open yet (`pending` or `closed`).
+   * Fire-and-forget: a `closed` port may be a device that is unplugged;
+   * WebMIDI settles the `open()` when the connection lands, and the
+   * `onstatechange` handler settles the state when it does.
+   */
+  private openIfNotOpen(port: MIDIPort): void {
+    if (port.connection === 'open') return;
     try {
       port.open().catch(() => { /* closed again before the open landed */ });
     } catch {
@@ -347,12 +447,18 @@ export class WebMidiTransport implements MidiTransport {
   }
 
   /**
-   * Re-derive the state after a selection change. "Both ports open" is taken
-   * at face value for now — a later checkpoint confirms it with a probe.
+   * Re-derive the state after a selection or plug event. Both ports open →
+   * confirm the device with a probe. A port gone while `ready`/`probing` →
+   * `awaiting-ports` (a full loss of the *selected* device is `device-lost`,
+   * reported by the `onstatechange` handler, not here).
    */
   private settle(): void {
-    if (this.bothPortsOpen()) this.setState('ready');
-    else this.setState(this.current === 'ready' ? 'awaiting-ports' : this.current);
+    if (this.bothPortsOpen()) {
+      this.startProbe();
+    } else if (this.current === 'ready' || this.current === 'probing') {
+      this.stopProbe();
+      this.setState('awaiting-ports');
+    }
   }
 
   private attachInput(): void {
@@ -362,7 +468,16 @@ export class WebMidiTransport implements MidiTransport {
     input.onmidimessage = (event) => {
       const data = event.data;
       if (!data) return; // null data: guard, nothing to reassemble
-      for (const message of this.reassembler.push(data)) this.emitMessage(message);
+      for (const message of this.reassembler.push(data)) {
+        if (this.current === 'probing') {
+          const unit = matchProbeReply(message);
+          if (unit !== null) {
+            this.onProbeConfirmed(unit);
+            continue; // the reply is the probe's own: consumed, not forwarded
+          }
+        }
+        this.emitMessage(message);
+      }
     };
     this.startSweep();
   }
@@ -393,6 +508,64 @@ export class WebMidiTransport implements MidiTransport {
     if (this.sweepTimer === null) return;
     clearInterval(this.sweepTimer);
     this.sweepTimer = null;
+  }
+
+  /**
+   * Confirm the selected output is really a MIDIBoard (the step 26 probe):
+   * send a one-byte Read of the board's MP2 byte (`$201F`) addressed to unit
+   * `$00` — the wildcard that matches any device (memory-layout §4.1.1).
+   * A board answers with a Write-framed reply whose header carries its unit
+   * ID; `matchProbeReply` checks it and records it as `unitId`. No answer
+   * within `probeTimeoutMs` → back to `awaiting-ports`.
+   */
+  private startProbe(): void {
+    if (!this.bothPortsOpen()) return;
+    const output = this.output;
+    if (!output) return;
+    this.stopProbe();
+    this.setState('probing');
+    output.send(Array.from(PROBE_REQUEST));
+    this.probeTimer = setTimeout(() => this.onProbeTimeout(), this.probeTimeoutMs);
+  }
+
+  private stopProbe(): void {
+    if (this.probeTimer === null) return;
+    clearTimeout(this.probeTimer);
+    this.probeTimer = null;
+  }
+
+  private onProbeConfirmed(unitId: number): void {
+    this.stopProbe();
+    this.confirmedUnitId = unitId;
+    if (this.current === 'probing') this.setState('ready');
+  }
+
+  private onProbeTimeout(): void {
+    this.probeTimer = null;
+    if (this.current === 'probing') this.setState('awaiting-ports');
+  }
+
+  /**
+   * WebMIDI port plug/unplug. Every change signals `onPorts` (the pickers
+   * re-list). A *selected* port closing loses the device — cancel any
+   * in-flight probe (its reply can no longer arrive) and report
+   * `device-lost`; it re-opening settles again (both open → re-probe).
+   */
+  private onPortStateChange(event: MIDIConnectionEvent): void {
+    if (this.access === null) return; // closed mid-event
+    for (const callback of [...this.portListeners]) callback();
+    const port = event.port;
+    if (port === null) return;
+    const isSelected =
+      (this.input !== null && port.id === this.input.id) ||
+      (this.output !== null && port.id === this.output.id);
+    if (!isSelected) return;
+    if (port.connection === 'closed') {
+      this.stopProbe();
+      this.setState('device-lost');
+    } else if (port.connection === 'open') {
+      this.settle();
+    }
   }
 
   private setState(next: MidiTransportState): void {

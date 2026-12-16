@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { WebMidiTransport } from '../src/transport/webmidi';
 import type { WebMidiEnvironment } from '../src/transport/webmidi';
 import { TransportStateError } from '../src/transport/interface';
@@ -22,8 +22,16 @@ interface FakeAccessOptions {
   outputs?: Array<MIDIInput | MIDIOutput>;
 }
 
-/** A fake `MIDIAccess`: just enough surface for the transport (and tests). */
-function fakeAccess(options: FakeAccessOptions = {}): MIDIAccess {
+/**
+ * A fake `MIDIAccess`: just enough surface for the transport, plus
+ * `fireStateChange` — the test-side hook for the access-level
+ * `onstatechange` event WebMIDI fires on any port plug/unplug.
+ */
+type FakeAccess = MIDIAccess & {
+  fireStateChange(port: MIDIInput | MIDIOutput | null): void;
+};
+
+function fakeAccess(options: FakeAccessOptions = {}): FakeAccess {
   let onstatechange: ((ev: MIDIConnectionEvent) => any) | null = null;
   const access = {
     inputs: new Map<string, MIDIInput>(
@@ -39,7 +47,10 @@ function fakeAccess(options: FakeAccessOptions = {}): MIDIAccess {
     set onstatechange(handler: ((ev: MIDIConnectionEvent) => any) | null) {
       onstatechange = handler;
     },
-  } as unknown as MIDIAccess;
+    fireStateChange(port: MIDIInput | MIDIOutput | null) {
+      onstatechange?.({ port } as unknown as MIDIConnectionEvent);
+    },
+  } as unknown as FakeAccess;
   return access;
 }
 
@@ -50,19 +61,38 @@ function fakeEnvironment(
   return { navigator: requestMIDIAccess ? { requestMIDIAccess } : null, isSecureContext };
 }
 
-/** A `requestMIDIAccess` that records calls and settles per script. */
+/**
+ * A `requestMIDIAccess` that records calls and settles per script.
+ * `fireStateChange` forwards to the last access it minted, so tests can
+ * fire the access-level `onstatechange` event after (re)connecting.
+ */
 function fakeRequestMIDIAccess(
   settle: 'granted' | 'denied' | 'never',
   options: FakeAccessOptions = {},
-): { fn: (options?: MIDIOptions) => Promise<MIDIAccess>; calls: number } {
+): {
+  fn: (options?: MIDIOptions) => Promise<MIDIAccess>;
+  calls: number;
+  fireStateChange(port: MIDIInput | MIDIOutput | null): void;
+} {
   let calls = 0;
+  let access: FakeAccess | null = null;
   const fn: (options?: MIDIOptions) => Promise<MIDIAccess> = () => {
     calls++;
     if (settle === 'never') return new Promise<MIDIAccess>(() => {}); // hang
-    const access = fakeAccess(options);
-    return settle === 'granted' ? Promise.resolve(access) : Promise.reject(new Error('denied'));
+    access = fakeAccess(options);
+    return settle === 'granted'
+      ? Promise.resolve(access)
+      : Promise.reject(new Error('denied'));
   };
-  return { fn, get calls() { return calls; } };
+  return {
+    fn,
+    get calls() {
+      return calls;
+    },
+    fireStateChange(port: MIDIInput | MIDIOutput | null) {
+      access?.fireStateChange(port); // a fire before the grant is a no-op
+    },
+  };
 }
 
 describe('constructor — environment states', () => {
@@ -236,12 +266,10 @@ function fakePort(
   sent: number[][];
   opened: boolean;
   fireMessage(data: Uint8Array | null): void;
-  firePortStateChange(): void;
   setConnection(state: MIDIPortConnectionState): void;
 } {
   let connection = overrides.connection ?? 'open';
   let onmidimessage: ((ev: MIDIMessageEvent) => any) | null = null;
-  let onstatechange: ((ev: MIDIConnectionEvent) => any) | null = null;
   const sent: number[][] = [];
   let opened = false;
   const base = {
@@ -266,12 +294,6 @@ function fakePort(
     set onmidimessage(handler: ((ev: MIDIMessageEvent) => any) | null) {
       onmidimessage = handler;
     },
-    get onstatechange() {
-      return onstatechange;
-    },
-    set onstatechange(handler: ((ev: MIDIConnectionEvent) => any) | null) {
-      onstatechange = handler;
-    },
     send(data: Iterable<number>) {
       sent.push(Array.from(data));
     },
@@ -285,9 +307,6 @@ function fakePort(
     },
     fireMessage(data: Uint8Array | null) {
       onmidimessage?.({ data } as unknown as MIDIMessageEvent);
-    },
-    firePortStateChange() {
-      onstatechange?.({ port } as unknown as MIDIConnectionEvent);
     },
     setConnection(state: MIDIPortConnectionState) {
       connection = state;
@@ -318,6 +337,26 @@ const throwingPortMemory: PortMemory = {
     throw new Error('storage blocked');
   },
 };
+
+/**
+ * The board's reply to the probe request (memory-layout §4.1.2): the
+ * Write-framed header with `unit`, the request's echoed address/count
+ * nibbles, two data nibbles, EOX — 16 bytes.
+ */
+function probeReply(unit: number, data = 0x32): Uint8Array {
+  const request = buildRead(0x201f, 1, 0x00);
+  const out = new Uint8Array(16);
+  out[0] = 0xf0;
+  out[1] = 0x07;
+  out[2] = unit;
+  out[3] = 0x4d;
+  out[4] = 0x05;
+  out.set(request.subarray(5, 13), 5);
+  out[13] = (data >> 4) & 0x0f;
+  out[14] = data & 0x0f;
+  out[15] = 0xf7;
+  return out;
+}
 
 describe('port listing', () => {
   it('lists input and output ports unfiltered after a grant', async () => {
@@ -370,7 +409,7 @@ describe('port selection', () => {
     t.close();
   });
 
-  it('settles ready once both selected ports are open, then accepts send()', async () => {
+  it('probes when both selected ports are open, settles ready on the reply, then accepts send()', async () => {
     const a = fakePort('in-1');
     const b = fakePort('out-1');
     const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
@@ -384,13 +423,16 @@ describe('port selection', () => {
     t.selectInput('in-1');
     expect(t.state).toBe('awaiting-ports');
     t.selectOutput('out-1');
-    expect(seen).toEqual(['requesting', 'awaiting-ports', 'ready']);
+    expect(t.state).toBe('probing');
+    a.fireMessage(probeReply(0x32));
+    expect(seen).toEqual(['requesting', 'awaiting-ports', 'probing', 'ready']);
     t.send([0xf0, 0x07, 0x32, 0x4d, 0x7f, 0xf7]);
-    expect(b.sent).toEqual([[0xf0, 0x07, 0x32, 0x4d, 0x7f, 0xf7]]);
+    expect(b.sent[0]).toEqual(Array.from(buildRead(0x201f, 1, 0x00)));
+    expect(b.sent[1]).toEqual([0xf0, 0x07, 0x32, 0x4d, 0x7f, 0xf7]);
     t.close();
   });
 
-  it('opens a pending port on selection and settles ready', async () => {
+  it('opens a pending port on selection and settles ready after the probe', async () => {
     const a = fakePort('in-1', { connection: 'pending' });
     const b = fakePort('out-1');
     const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
@@ -402,6 +444,8 @@ describe('port selection', () => {
     t.selectInput('in-1');
     t.selectOutput('out-1');
     expect(a.opened).toBe(true);
+    expect(t.state).toBe('probing');
+    a.fireMessage(probeReply(0x32));
     expect(t.state).toBe('ready');
     t.close();
   });
@@ -456,9 +500,11 @@ describe('port selection', () => {
     a.fireMessage(Uint8Array.from([0xf0, 0x07, 0x32, 0x4d]));
     expect(received).toHaveLength(0);
     t.selectInput('in-2');
-    expect(t.state).toBe('ready');
+    expect(t.state).toBe('probing');
     a.fireMessage(Uint8Array.from([0x7f, 0xf7])); // the old port is detached: a no-op
     expect(received).toHaveLength(0); // ... and the half-dump did not carry over
+    b.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
     b.fireMessage(Uint8Array.from([0xf0, 0x07, 0x32, 0x4d, 0x7f, 0xf7]));
     expect(received).toHaveLength(1);
     expect(received[0]).toEqual(new Uint8Array([0xf0, 0x07, 0x32, 0x4d, 0x7f, 0xf7]));
@@ -483,7 +529,7 @@ describe('port persistence', () => {
     t.close();
   });
 
-  it('re-applies a remembered choice on connect and settles ready', async () => {
+  it('re-applies a remembered choice on connect and settles ready after the probe', async () => {
     const a = fakePort('in-1');
     const b = fakePort('out-1');
     const memory = fakePortMemory({ inputId: 'in-1', outputId: 'out-1' });
@@ -492,10 +538,12 @@ describe('port persistence', () => {
     const seen: MidiTransportState[] = [];
     t.onState((s) => seen.push(s));
     await t.connect();
+    expect(t.state).toBe('probing');
+    a.fireMessage(probeReply(0x32));
     expect(t.state).toBe('ready');
     expect(t.selectedInputId).toBe('in-1');
     expect(t.selectedOutputId).toBe('out-1');
-    expect(seen).toEqual(['requesting', 'awaiting-ports', 'ready']);
+    expect(seen).toEqual(['requesting', 'awaiting-ports', 'probing', 'ready']);
     t.close();
   });
 
@@ -525,6 +573,7 @@ describe('port persistence', () => {
       t.selectInput('in-1');
       t.selectOutput('out-1');
     }).not.toThrow();
+    a.fireMessage(probeReply(0x32));
     expect(t.state).toBe('ready');
     t.close();
   });
@@ -567,6 +616,206 @@ describe('incoming reassembly', () => {
     t.onMessage((m) => received.push(m));
     expect(() => a.fireMessage(null)).not.toThrow();
     expect(received).toHaveLength(0);
+    t.close();
+  });
+});
+
+describe('probe', () => {
+  it('sends a one-byte Read of $201F addressed to any unit', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: fakePortMemory(),
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    expect(t.state).toBe('probing');
+    expect(b.sent[0]).toEqual(Array.from(buildRead(0x201f, 1, 0x00)));
+    a.fireMessage(probeReply(0x32));
+    t.close();
+  });
+
+  it('confirms from the reply header and reports the unit ID', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: fakePortMemory(),
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    const received: Uint8Array[] = [];
+    t.onMessage((m) => received.push(m));
+    expect(t.unitId).toBeNull();
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    expect(t.unitId).toBe(0x32);
+    expect(received).toHaveLength(0); // the reply is the probe's own: consumed
+    t.close();
+  });
+
+  it('times out to awaiting-ports when the board does not answer', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: fakePortMemory(),
+      probeTimeoutMs: 50,
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    expect(t.state).toBe('probing');
+    await vi.waitFor(() => expect(t.state).toBe('awaiting-ports'));
+    expect(t.unitId).toBeNull();
+    t.close();
+  });
+
+  it('ignores an echoed request (MIDI merge) and a reply from another product', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: fakePortMemory(),
+      probeTimeoutMs: 50,
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    const received: Uint8Array[] = [];
+    t.onMessage((m) => received.push(m));
+    a.fireMessage(buildRead(0x201f, 1, 0x00)); // the request merged back: not a reply
+    expect(t.state).toBe('probing');
+    expect(received).toHaveLength(1); // ...but still forwarded as ordinary traffic
+    const foreign = probeReply(0x10);
+    foreign[3] = 0x42; // a different product ID (kept under $80: the reassembler
+    // terminates a SysEx at high status bytes, so a $9C product could never arrive whole)
+    a.fireMessage(foreign);
+    expect(t.state).toBe('probing');
+    expect(received).toHaveLength(2);
+    await vi.waitFor(() => expect(t.state).toBe('awaiting-ports'));
+    t.close();
+  });
+});
+
+describe('port plug and unplug (onstatechange)', () => {
+  it('reports device-lost when a selected port unplug', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const request = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(request.fn),
+      portMemory: fakePortMemory(),
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    b.setConnection('closed');
+    request.fireStateChange(b.port);
+    expect(t.state).toBe('device-lost');
+    t.close();
+  });
+
+  it('cancels an in-flight probe on unplug (device-lost, not a timeout)', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const request = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(request.fn),
+      portMemory: fakePortMemory(),
+      probeTimeoutMs: 50,
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    expect(t.state).toBe('probing');
+    a.setConnection('closed');
+    request.fireStateChange(a.port);
+    expect(t.state).toBe('device-lost');
+    await new Promise((r) => setTimeout(r, 100)); // past the probe timeout
+    expect(t.state).toBe('device-lost'); // ...and stays there: the probe was cancelled
+    t.close();
+  });
+
+  it('re-plugs, probes again, and returns to ready', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const request = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(request.fn),
+      portMemory: fakePortMemory(),
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    b.setConnection('closed');
+    request.fireStateChange(b.port);
+    expect(t.state).toBe('device-lost');
+    b.setConnection('open');
+    request.fireStateChange(b.port);
+    expect(t.state).toBe('probing');
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    expect(t.unitId).toBe(0x32);
+    t.close();
+  });
+
+  it('fires onPorts for a non-selected port without touching the state', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const d = fakePort('in-9');
+    const request = fakeRequestMIDIAccess('granted', {
+      inputs: [a.port, d.port],
+      outputs: [b.port],
+    });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(request.fn),
+      portMemory: fakePortMemory(),
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    let portEvents = 0;
+    const off = t.onPorts(() => portEvents += 1);
+    d.setConnection('closed');
+    request.fireStateChange(d.port);
+    expect(portEvents).toBe(1);
+    expect(t.state).toBe('ready');
+    expect(b.sent).toHaveLength(1); // the probe request only — no re-probe
+    off();
+    request.fireStateChange(d.port);
+    expect(portEvents).toBe(1); // unsubscribed
+    t.close();
+  });
+
+  it('selecting a closed (unplugged) port opens it and probes once it lands', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1', { connection: 'closed' });
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: fakePortMemory(),
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1'); // closed: opened by the transport; lands open in the fake
+    expect(b.opened).toBe(true);
+    expect(t.state).toBe('probing');
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
     t.close();
   });
 });
