@@ -1,0 +1,9 @@
+// Public surface of the `transport` module: one live connection between the
+// app and a MIDIBoard (plan step 26). Grows with the module as later steps
+// add their pieces; re-exported for a single import site, the way
+// `sysex/index.ts` does.
+
+export type { MidiTransport, MidiTransportState } from './interface';
+export { TransportStateError } from './interface';
+export type { MockExchange } from './mock';
+export { MockTransport } from './mock';
