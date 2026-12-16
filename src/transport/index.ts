@@ -7,5 +7,11 @@ export type { MidiTransport, MidiTransportState } from './interface';
 export { TransportStateError } from './interface';
 export type { MockExchange } from './mock';
 export { MockTransport } from './mock';
-export type { WebMidiEnvironment, WebMidiTransportOptions } from './webmidi';
+export type {
+  MidiPortInfo,
+  WebMidiEnvironment,
+  WebMidiTransportOptions,
+} from './webmidi';
 export { WebMidiTransport } from './webmidi';
+export type { PortMemory, PortSelection } from './port-memory';
+export { PORT_MEMORY_KEY, localStoragePortMemory } from './port-memory';
