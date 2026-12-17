@@ -17,3 +17,5 @@ export {
   V2X_KMSI_OFFSET,
   V3_KMSI_OFFSET,
 } from './read-all';
+export type { DeviceSessionOptions, DeviceSessionState } from './session';
+export { DeviceSession } from './session';
