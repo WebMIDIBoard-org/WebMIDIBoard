@@ -5,13 +5,21 @@ import {
   CHECKSUM_COVERED,
   CHECKSUM_OFFSET,
   computeNvrsumRange,
+  encodeBulkDump,
   REGION_SIZE,
   REGION_START,
+  V2X_SIZE,
 } from '../src/sysex';
 import {
   DEFAULT_READ_CHUNK_SIZE,
   DeviceSession,
   type DeviceSessionState,
+  SyncChecksumError,
+  SyncDisconnectError,
+  SyncError,
+  SyncTimeoutError,
+  SyncV2xError,
+  V2X_KMSI_OFFSET,
   V3_KMSI_OFFSET,
 } from '../src/sync';
 import {
@@ -143,5 +151,105 @@ describe('DeviceSession', () => {
 
     expect(session.state).toBe('disconnected');
     expect(transport.state).toBe('closed');
+  });
+});
+
+describe('DeviceSession errors', () => {
+  it('rejects with SyncTimeoutError when a chunk reply times out', async () => {
+    // Only script the first chunk; second chunk will time out.
+    const region = makeValidRegion();
+    const transport = new MockTransport(scriptRegionReads(region, 4096).slice(0, 1));
+    const session = new DeviceSession(transport, {
+      chunkSize: 4096,
+      timeoutMs: 25,
+    });
+
+    const err = await session.connect().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SyncTimeoutError);
+    expect((err as SyncTimeoutError).code).toBe('timeout');
+    expect(session.state).toBe('error');
+    expect(session.lastError).toBe(err);
+    expect(session.raw).toBeNull();
+  });
+
+  it('rejects with SyncChecksumError when NVRCSUM does not match', async () => {
+    const corrupted = makeValidRegion(3);
+    corrupted[CHECKSUM_OFFSET] ^= 0xff; // corrupt stored checksum
+    const transport = new MockTransport(scriptRegionReads(corrupted, 4096));
+    const session = new DeviceSession(transport, { chunkSize: 4096 });
+
+    const err = await session.connect().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SyncChecksumError);
+    expect((err as SyncChecksumError).code).toBe('checksum');
+    expect(session.state).toBe('error');
+    expect(session.raw).toBeNull();
+  });
+
+  it('detects a v2.x memory image and rejects with a clear SyncV2xError', async () => {
+    const v2Region = new Uint8Array(REGION_SIZE);
+    // v2.x places "KMSI" at offset 3992 ($0F98) instead of 8110 ($1FAE)
+    v2Region.set([0x4b, 0x4d, 0x53, 0x49], V2X_KMSI_OFFSET);
+    const transport = new MockTransport(scriptRegionReads(v2Region, 4096));
+    const session = new DeviceSession(transport, { chunkSize: 4096 });
+
+    const err = await session.connect().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SyncV2xError);
+    expect((err as SyncV2xError).code).toBe('v2x');
+    expect((err as SyncV2xError).message).toContain('v2.x');
+    expect(session.state).toBe('error');
+  });
+
+  it('detects a v2.x bulk dump message received during read', async () => {
+    const v2Dump = encodeBulkDump(new Uint8Array(V2X_SIZE), 0x00);
+    const transport = new MockTransport([
+      {
+        request: buildRead(REGION_START, 4096, 0x00),
+        replies: [v2Dump],
+      },
+    ]);
+    const session = new DeviceSession(transport, { chunkSize: 4096 });
+
+    const err = await session.connect().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SyncV2xError);
+    expect((err as SyncV2xError).code).toBe('v2x');
+    expect(session.state).toBe('error');
+  });
+
+  it('rejects immediately with SyncDisconnectError on mid-read disconnect', async () => {
+    const region = makeValidRegion();
+    const firstChunk = scriptRegionReads(region, 4096)[0];
+    const transport = new MockTransport([firstChunk]);
+    const session = new DeviceSession(transport, {
+      chunkSize: 4096,
+      timeoutMs: 5000,
+    });
+
+    const connectPromise = session.connect();
+    // Wait for first chunk to finish and second request to be sent, then close.
+    await new Promise((r) => setTimeout(r, 10));
+    transport.close();
+
+    const err = await connectPromise.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SyncDisconnectError);
+    expect((err as SyncDisconnectError).code).toBe('disconnected');
+    expect(session.state).toBe('disconnected');
+  });
+
+  it('rejects refresh() when disconnected or already syncing', async () => {
+    const region = makeValidRegion();
+    const transport = new MockTransport(scriptRegionReads(region, 4096));
+    const session = new DeviceSession(transport, { chunkSize: 4096 });
+
+    transport.close();
+    await expect(session.refresh()).rejects.toBeInstanceOf(SyncDisconnectError);
+
+    const liveTransport = new MockTransport([
+      ...scriptRegionReads(region, 4096),
+      ...scriptRegionReads(region, 4096),
+    ]);
+    const liveSession = new DeviceSession(liveTransport, { chunkSize: 4096 });
+    const p1 = liveSession.connect();
+    await expect(liveSession.refresh()).rejects.toBeInstanceOf(SyncError);
+    await p1;
   });
 });
