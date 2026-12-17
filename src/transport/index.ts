@@ -15,3 +15,14 @@ export type {
 export { WebMidiTransport } from './webmidi';
 export type { PortMemory, PortSelection } from './port-memory';
 export { PORT_MEMORY_KEY, localStoragePortMemory } from './port-memory';
+export type { SessionLogEntry } from './session-log';
+export {
+  bytesToHex,
+  formatSessionLog,
+  hexToBytes,
+  parseSessionLog,
+} from './session-log';
+export type { RecordTransportOptions, RecordedTransport } from './record';
+export { recordTransport } from './record';
+export type { ReplayTransportOptions } from './replay';
+export { ReplayMismatchError, ReplayTransport } from './replay';
