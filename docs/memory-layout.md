@@ -6,12 +6,12 @@
 > follow it.
 > **Audience.** Application code authors and maintainers; not end users.
 > **Status.** Normative. Every fact carries an evidence tag — `hw` (none yet), `src`
-> (v3.0 firmware), `doc` (manuals) — with `hw` > `src` > `doc` precedence. Facts on
+> (v3.01 firmware), `doc` (manuals) — with `hw` > `src` > `doc` precedence. Facts on
 > the write path remain unverified until they are confirmed on hardware.
 
-Byte-level map of the MIDIBoard's battery-backed setup memory, derived from the v3.0
+Byte-level map of the MIDIBoard's battery-backed setup memory, derived from the v3.01
 firmware source: local clone of `seanrutsch/MIDIBoard_Source`, commit
-`2989d478d835519c086bbd2be20bcbd3896b9875` (v3.0). Offsets are relative to the region
+`2989d478d835519c086bbd2be20bcbd3896b9875` (v3.01). Offsets are relative to the region
 base `$2000` unless labeled "absolute" ($2000 + offset).
 
 Every fact carries one evidence tag (plan index, "Evidence levels"):
@@ -19,7 +19,7 @@ Every fact carries one evidence tag (plan index, "Evidence levels"):
 | Tag | Meaning here |
 | --- | --- |
 | `hw` | Confirmed on a real unit (none yet) |
-| `src` | Derived from the v3.0 firmware source at the commit above (file + label cited per row) |
+| `src` | Derived from the v3.01 firmware source at the commit above (file + label cited per row) |
 | `doc` | Stated only in `docs/editing-capabilities.md` or the manuals |
 
 Firmware source overrides docs; discrepancies are logged in §1.7. Section 1 (this step)
@@ -35,7 +35,7 @@ SysEx framing are owned by plan steps 03–10 (§2, §3 and §4 below).
 | Region base (`NVRAM`) | `$2000` (long logic board, the shipped variant) | `src`+`doc` | `MIDIBORD.A:407`; doc §2.1 "8192-byte, battery-backed" |
 | Region size / end | 8192 bytes, `$2000`–$3FFF inclusive | `src`+`doc` | `MB_IOSUBS.A:MIDUMP,MILOAD`; doc §2.1 |
 | Firmware end marker (`ENVRAM`) | `$3FFD`, exclusive — assembler overflow guard and NVRAM self-test bound | `src` | `MIDIBORD.A:408`; `.IFGT *,ENVRAM` in `MB_STORAGE.A`; `MB_DIAGS.A:NVRWTST` |
-| Short logic board variant | same layout at base `$4000`, `ENVRAM` `$5FFD`; not shipped (`SHORT = 0`) | `src` | `MIDIBORD.A:218,404-405` |
+| Short logic board variant | same layout at base `$4000`, `ENVRAM` `$5FFD`; not shipped (`SHORT = 0`) | `src` | `MIDIBORD.A:219,404-405` |
 | v3.x SysEx dump/load | transfers the full 8192 bytes from `NVRAM`; v3 load verified by "exactly NVRAM+8192 written" | `src` | `MB_IOSUBS.A:MIDUMP,MILOAD:176` (framing is step 05) |
 | Legacy v2.x SysEx load path | 4096 bytes from `NVRAM`, converted in-firmware to v3.x | `src` | `MB_IOSUBS.A:MLOAD3:188` (refused by the app, step 01 decisions) |
 | Legacy cassette dump/reload | 8190 bytes from `NVRAM` (63 records × 130, up to `$3FFD`) | `src` | comment in `MB_STORAGE.A`; `MIDIBORD.A:CRECSIZ` (reference only) |
@@ -221,7 +221,7 @@ Worked examples (absolute offsets):
   the app will read/write; `ENVRAM` is a conservative firmware boundary. Both are
   recorded in §1.1; not a contradiction.
 - **A bad SysEx load shows `"CH SM BAD"`, not numeric `06 err`.** doc §6.4/§7 describe
-  a checksum-mismatched load as displaying `06 err`; the v3.0 firmware instead flashes
+  a checksum-mismatched load as displaying `06 err`; the v3.01 firmware instead flashes
   the text message `"CH SM BAD"` (`MCSMBAD`, `MB_DISPSUBS.A:496`) and then prompts a
   factory restore (`RESTOR`). Numeric code `06` is displayed only by the power-up
   self-test (`MB_DIAGS.A:149-153`). Same failure, same recovery — the manual is
@@ -369,7 +369,7 @@ boundary. Tag `src`.
 **Discrepancy (feeds §5 audit, step 13).** Three stale comments — `MB_STORAGE.A:103`
 (ARTEMPO), `MB_EDIT.A:740`, `MB_ARPPEG.A:64` — say tempo is "displayed as 1-16,
 40-406". The live `ECODTPO`/`DCODTPO` tables (1–14 sources; 40–999 displayed) and
-doc §4.1 contradict them; the code tables win (they are what v3.0 executes). Tag
+doc §4.1 contradict them; the code tables win (they are what v3.01 executes). Tag
 `src`.
 
 ### 2.2 Simple setup parameters (P20/P21/P22/P30)
@@ -737,15 +737,15 @@ examined (§2.4.1 is updated in place; see §2.4.2 for the resulting transforms)
 | 13 | `MASTRS` save + `MSTRVAL` — `MB_EDIT.A:1528–1680` | Master (write + validate) | done — both master params are **raw/identity**: power-up recall `MOV MRSCHAN,RSCCHAN` / `MOV MSYSXID,SYSEXID` as-is (`MB_INIT.A:101-102`), save is the inverse plain `MOV`; only non-identity behavior is write-path editor normalization of P1: keypad entry 17–99 is **clamped to 99** (`MSTRVAL` `LDA #99`) and decrement-stepping from 98 jumps to 16 (`MASTRVD`) — legal stored values are 0–16 or 99, P2 is raw 0–127 (`BPL`). No storage transform; defaults 0/0 (doc §4.3) |
 | — | **Batch 6 — Edit-flow record I/O** (`MB_EDIT.A`) | — | — |
 | 14 | `INEOSV0–3` instrument save — `MB_EDIT.A:368–412` | Instrument (write, 32-byte copy of INSTR0) | done — **raw identity**: save loop copies all 32 bytes of `INSTR0` verbatim (`LDA INSTR0,Y; STA (U0),Y`, `LDY #INSTRE-INSTRS-1`, `BPL` loop) to the NVRAM address from `SETIADR`, then checksum; no transform anywhere in the write path — the working buffer already holds panel units (rows 9–10) |
-| 15 | `SUEOAD`/`SUEODL*` setup item add/delete — `MB_EDIT.A:530–720` | Setup item refs (write, direct byte edit) | done — **raw identity**: the 8 item bytes store panel numbers verbatim (main 1–89, auxiliary bit-7 = 129–217, 0 = null slot). Add: scan for duplicate (err 42), write number as-is into first zero slot (full → err 43); delete: `STA #0` the found slot (err 45 if it would leave zero instruments, err 44 if not present); save-under-name: raw 17-byte copy loop. No value transform |
+| 15 | `SUEOAD`/`SUEODL*` setup item add/delete — `MB_EDIT.A:530–720` | Setup item refs (write, direct byte edit) | done — **raw identity**: the 8 item bytes store panel numbers verbatim (main instruments 1–89 / lists 90–99, auxiliary bit-7 = 129–217 / 218–227, 0 = null slot). Add: scan for duplicate (err 42), write number as-is into first zero slot (full → err 43); delete: `STA #0` the found slot (err 45 if it would leave zero instruments, err 44 if not present); save-under-name: raw 17-byte copy loop. No value transform |
 | 16 | `MLEDIT`/`MLEEDT*` + `VALLVAL` list edit/save — `MB_EDIT.A:1013–1290` | List (read into MLIST0, write back, direct) | done — **raw identity** in both directions: entry copies all 30 bytes NVRAM → `MLIST0` as-is, save (`MLEEDT6`) is the inverse copy + checksum; edited values stored verbatim (P3–P30 entered in hex, any of 256 values valid). Only non-identity: write-path clamp on P2 channel modifier — `VALLVAL` rewrites 17–98 → **99** (= arpeggiator note-list marker, doc §4.5), P1 is 0–28, decrement-stepping from 99 jumps to 16. Same clamp shape as master MP1 (§2.4.17) |
 | — | **Batch 7 — Bulk and restore** | — | — |
 | 17 | `MIDUMP` — `MB_IOSUBS.A:94–155` | Whole region (read, SysEx out) | done — **raw identity in memory space**: streams every byte of NVRAM verbatim (`LDA (U3); SENDNBB; INC U3` from `NVRAM` to `ENVRAM`) under the dump header, EOX at end; each byte serialized as two nibble groups on the wire (`SENDNBB`) — transport framing only, values unchanged (wire layout is step 08's domain) |
 | 18 | `MILOAD` (+`MLOAD3`) — `MB_IOSUBS.A:156–246` | Whole region (write, SysEx in; v3.x raw) | done — **raw identity** for 3.x files: the recognized dump's data bytes are assembled back into NVRAM byte-for-byte (`MIMERGE`, MLSTATE state machine), then checksum-verified. Legacy: a 2.x file (ends at NVRAM+4096) triggers `NVRCVRT`, an in-place v2→v3 record-format migration (step 08's domain) — the only non-identity path, and v3 firmware loads of v2 files |
-| 19 | `RESTOR`/`RESTOR1–C` factory restore — `MB_DIAGS.A:1060–1185` | All records (write, ROM copy) | done — **raw identity**: sequential byte copies from the factory ROM patterns to NVRAM — banks (`SBANK→BANKS`), master 2 bytes (`SMASTER→MASTERS`), setups `FASETUP/FLSETUP→SETUPS` (18 B each), instruments `FAINSTR/FLINSTR→INSTRS` (32 B each, both groups), lists `FLISTS/FLLIST→MLISTS` (30 B each) + "KMSI" marker, then checksum. No value transforms anywhere; FILL patterns supply the defaults |
+| 19 | `RESTOR`/`RESTOR1–C` factory restore — `MB_DIAGS.A:1060–1185` | All records (write, ROM copy) | done — **raw identity**: sequential byte copies from the factory ROM patterns to NVRAM — banks (`SBANK→BANKS`), master 2 bytes (`SMASTER→MASTERS`), setups `FASETUP/FLSETUP→SETUPS` (18 B each), instruments `FAINSTR/FLINSTR→INSTRS` (32 B each, both groups), lists `FALISTS/FLLIST→MLISTS` (30 B each) + "KMSI" marker, then checksum. No value transforms anywhere; FILL patterns supply the defaults |
 | — | **Batch 8 — Remaining stores** | — | — |
 | 20 | `AIMSAV*` immediate-access save — `MB_IMMEDACC.A:305–420` | Setup (via MVTOSU) + list (note-list capture) | done — save = `MVTOSU` record packer (re-uses the setup encoding of rows 3–4: P1/P2 split ±21 etc.) + `NVRCKSG`; optional INS/CH path selects a list number (`INSIN`, error 46 if not a list) then calls `ARCAPTR` — no new transforms, capture format in §2.4.24 |
-| 21 | `ARCAPTR` arp note-list capture — `MB_ARPPEG.A:1678–~1740` | List (write, note-list variant §1.5) | done — writes the list record in NVRAM directly (U0 = `SETLADR`): P1 = note count as-is, **P2 = $63 (99) hardcoded marker**, P19 = most-recent velocity as-is, keys stored as captured MIDI numbers (internal arp key + 21 bias), P20–P27 = velocity nibble pairs (4-bit quantize of the 8-bit velocity, MSB/LSB alternating), then `NVRCKSG`. Non-identity: the −21 key bias (internal arp scale) and nibble packing; doc §4.5 matches |
+| 21 | `ARCAPTR` arp note-list capture — `MB_ARPPEG.A:1678–1725` | List (write, note-list variant §1.5) | done — writes the list record in NVRAM directly (U0 = `SETLADR`): P1 = note count as-is, **P2 = $63 (99) hardcoded marker**, P19 = most-recent velocity as-is, keys stored as captured MIDI numbers (internal arp key + 21 bias), P20–P27 = velocity nibble pairs (4-bit quantize of the 8-bit velocity, MSB/LSB alternating), then `NVRCKSG`. Non-identity: the −21 key bias (internal arp scale) and nibble packing; doc §4.5 matches |
 | 22 | `CASSDMP`/`CASSRES*` cassette — `MB_CASSETTE.A:60–417` | Whole region (legacy cassette; app out of scope) | done — **raw in memory space**: streams NVRAM byte-for-byte, each byte EOR'd with a transport ex-OR mask (`CASSEXM`) + per-record checksums; load applies the inverse XOR, verifies each record in a buffer, then writes verbatim to `NVRAM + (n−1)×size`, full 63-record bitmap, then whole-region checksum (+v2→v3 `NVRCVRT` if needed). Legacy hardware path — out of scope for the web app; mask/checksum are transport details (step 08) |
 
 #### 2.4.2 Setup — split points P1/P2 (`SLOSPLT`/`SHISPLT`, setup +8/+9)
@@ -760,7 +760,7 @@ panel layer only — `MVTOSU`/`MVFRSU` copy splits verbatim between record and V
 | Stored range | 0–87 (= panel 21–108, MIDI note numbers C3…G8); stored = **panel − 21** | `src`+`doc` | `SVLS00` (`SB #21`); `SVALCAT` "(21-108 …)"; doc §4.1 P1/P2 "21–108" |
 | Panel↔stored | panel = stored + 21 (`SVLG00`); stored = panel − 21 (`SVLS00`) — the only non-identity setup transform besides latch src / gliss flag / option | `src`+`doc` | `MB_LDSTSUBS.A:826-831`, `916-921`; doc §4.1 |
 | Validation | 0–87 in key units after the −21; plus mutual overlap check: P1 must be ≤ current right split, P2 ≥ left split (overlap returns `56 err`) | `src`+`doc` | `SVLV00/02` (`MB_LDSTSUBS.A:722-743`); doc §4.1 P2 "must be ≥ P1, else 56 err" |
-| Factory cross-check | FASETUP Setup 1 splits $1B/$3F = key numbers 27/63 → panel 48 (C3) / 84 (C6), the documented defaults | `src`+`doc` | `MB_SETUPS.A:42`; doc §4.1 defaults 48/84 |
+| Factory cross-check | FASETUP Setup 1 splits $1B/$3F = key numbers 27/63 → panel 48 (C3) / 84 (C6), the documented defaults | `src`+`doc` | `MB_SETUPS.A:36-37`; doc §4.1 defaults 48/84 |
 
 Conversion both ways is a constant offset of 21 (the scan-sequence key number of
 middle C, `60 − 39`): `panel = stored + 21`, `stored = panel − 21`.
@@ -784,7 +784,7 @@ nibble, retrigger = low nibble of `SNSSRTG`.
 | Stored range | 4-bit fields, values 0–10 — **raw, panel = stored** (a nibble can hold 0–15; the validator caps at 10) | `src`+`doc` | `SVLV04` (`CMP #11`); doc §4.1 P10–P14 "0, or 1–10" |
 | Panel↔stored | identity in all three layers: `SVLG04`/`SVLS04` read/write the working value as-is; `MVTOSU`/`MVFRSU` pack/unpack the nibble with no scaling (`MVTOWRK` is a plain store) | `src`+`doc` | `MB_LDSTSUBS.A:831`, `921`; `MB_TOUCHC.A:28`; §2.4 rows 1–2 |
 | Panel semantics | 0 = follow the physical slider position; 1 (fully down) – 10 (fully up) = fixed setting, slider input ignored | `src`+`doc` | doc §4.1 P10 "Meaning" column |
-| Factory cross-check | FASETUP Setup 1 `SATKREL` = $00, `STOUPRS` = $00 → all 0 (factory default) | `src`+`doc` | `MB_SETUPS.A:42`; doc §4.1 defaults 0 |
+| Factory cross-check | FASETUP Setup 1 `SATKREL` = $00, `STOUPRS` = $00 → all 0 (factory default) | `src`+`doc` | `MB_SETUPS.A:38-39`; doc §4.1 defaults 0 |
 
 Conversion both ways is the identity: `panel = field; field = panel` (0–10 in a 4-bit nibble).
 
@@ -803,7 +803,7 @@ Conversion both ways is the identity: `panel = field; field = panel` (0–10 in 
 | P23 panel semantics | 0 as played; 1/5 up-down; 2/6 up then down… (doc P23 table); odd = no end-note repeats, even = repeats | `src`+`doc` | doc §4.1 P23 table |
 | P24 stored form | 0/1 **as a bit flag**: VRAM keeps it in bit 7 (`ARGLISS`), record bit 7 of `SNSAGAS`; the editor rolls bit 0 ⇄ bit 7 | `src`+`doc` | `SVLS14` (`LSR A; ROR A`); `SVLG14` (two rolls + mask) |
 | P24 validation | 0/1 in display units (fail above 1) | `src`+`doc` | `SVLV14`; doc §4.1 P24 "0–1" |
-| Factory cross-check | FASETUP Setup 1 `SNSAGAS` = $0C → play order 0, gliss off (documented defaults) | `src`+`doc` | `MB_SETUPS.A:42`; doc §4.1 defaults 0/0 |
+| Factory cross-check | FASETUP Setup 1 `SNSAGAS` = $0C → play order 0, gliss off (documented defaults) | `src`+`doc` | `MB_SETUPS.A:41`; doc §4.1 defaults 0/0 |
 
 P23 conversion is the identity: `panel = field; field = panel` (0–7 in a 3-bit
 field). P24 conversion is a bit-position move only: `panel = flag; field =
@@ -828,7 +828,7 @@ value exactly; the split is a packing detail of the record.
 | Stored range | signed −12…+12 — **raw two's complement, panel = stored** (no offset); negatives are entered in complement form | `src`+`doc` | `SVLG16`/`SVLS16` as-is; doc §4.1 P25 "−12…+12, negatives via complement entry" |
 | Panel↔stored | `panel = ARSHIFT` (two's complement); record: sign bit from bit 7, magnitude `ABS(ARSHIFT)` (`MVTOSU`), rebuilt on read (`MVFRSU`) | `src`+`doc` | `MB_LDSTSUBS.A:862`, `955-957`; rows 1–2 |
 | Validation | accept if 0…+12 or −1…−12 (two's-complement compares) | `src`+`doc` | `SVLV16` (`CMP #13` / `CMP #-12`) |
-| Factory cross-check | FASETUP Setup 1: sign bit clear, magnitude $0C → +12 (doc notes factory Setup 1 uses +12; default is 0) | `src`+`doc` | `MB_SETUPS.A:42`; doc §4.1 P25 |
+| Factory cross-check | FASETUP Setup 1: sign bit clear, magnitude $0C → +12 (doc notes factory Setup 1 uses +12; default is 0) | `src`+`doc` | `MB_SETUPS.A:40-41`; doc §4.1 P25 |
 
 Conversion both ways is the identity on the signed value: `panel = stored` (two's
 complement byte; max magnitude 12 fits the 4-bit field with room to spare).
@@ -849,7 +849,7 @@ bits 5–7 = velocity source. Both are **raw** in every layer.
 | Field location | P27 duration = `SDURVEL` bits 0–4 (5-bit, holds 0–31); P28 velocity source = bits 5–7 (3-bit, holds 0–7) | `src` | `MB_STORAGE.A:503`; §1.5 |
 | P27 stored range | 0–19 — **raw, panel = stored** (validator caps the 5-bit field at 19) | `src`+`doc` | `SVLG20`/`SVLS20`; `SVLV20` (`CMP #20`); doc §4.1 P27 "0, 1–9, 10–19" |
 | P28 stored range | 0–7 — **raw, panel = stored** (`ARNTVEL` is the 3-bit field itself) | `src`+`doc` | `SVLG12`/`SVLS12`; `SVLV12` (`CMP #8`); doc §4.1 P28 "0–7" |
-| Factory cross-check | FASETUP Setup 1 `SDURVEL` = $27 → duration 7 (1 beat), velocity source 1 (as played when latched) — documented defaults | `src`+`doc` | `MB_SETUPS.A:46`; doc §4.1 defaults 7/1 |
+| Factory cross-check | FASETUP Setup 1 `SDURVEL` = $27 → duration 7 (1 beat), velocity source 1 (as played when latched) — documented defaults | `src`+`doc` | `MB_SETUPS.A:44`; doc §4.1 defaults 7/1 |
 
 Conversion both ways is the identity for both fields (byte = velocity source << 5 \|
 duration).
@@ -868,7 +868,7 @@ duration).
 | Stored range | **firmware validator accepts 1–88** (`BEQ fail` on zero, `CMP #89`) — raw byte | `src` | `SVLV22`, `MB_LDSTSUBS.A:786-790` |
 | Discrepancy | doc §4.1 P29 says "0–88" but the firmware rejects 0 — the documented lower bound is unreachable from any editor path; correct doc to **1–88** | `src` over `doc` | `SVLV22`; doc §4.1 P29 (to be corrected) |
 | Panel↔stored | identity in all three layers: `SVLG22`/`SVLS22` as-is; record byte verbatim | `src`+`doc` | `MB_LDSTSUBS.A:874`, `969-975` |
-| Factory cross-check | FASETUP Setup 1 `SSHFLMT` = $0C → 12 (documented default) | `src`+`doc` | `MB_SETUPS.A:42`; doc §4.1 default 12 |
+| Factory cross-check | FASETUP Setup 1 `SSHFLMT` = $0C → 12 (documented default) | `src`+`doc` | `MB_SETUPS.A:45`; doc §4.1 default 12 |
 
 Conversion both ways is the identity: `panel = stored; stored = panel` (1–88 in a 7-bit field).
 
@@ -924,8 +924,8 @@ value, signed two's complement. P2's −1 appears only on the MIDI wire at send 
 
 | Fact | Value | Tag | Firmware ref / doc ref |
 | --- | --- | --- | --- |
-| P2 field | `IPROG` (instrument +1) — verbatim byte in record and active block; validator allows 0, caps at 128 (`CMP #129`) | `src`+`doc` | `MB_STORAGE.A:528`; `VALV02`; doc §4.2 P2 "0, or 1–128" default 0 |
-| P3 field | `ITRANSP` (instrument +2) — verbatim signed byte; validator −99…+99 (`CMP #100` / `CMP #-99`) | `src`+`doc` | `MB_STORAGE.A:529`; `VALV04`; doc §4.2 P3 "−99…+99, negatives via complement entry" |
+| P2 field | `IPROG` (instrument +1) — verbatim byte in record and active block; validator allows 0, caps at 128 (`CMP #129`) | `src`+`doc` | `MB_STORAGE.A:529`; `VALV02`; doc §4.2 P2 "0, or 1–128" default 0 |
+| P3 field | `ITRANSP` (instrument +2) — verbatim signed byte; validator −99…+99 (`CMP #100` / `CMP #-99`) | `src`+`doc` | `MB_STORAGE.A:530`; `VALV04`; doc §4.2 P3 "−99…+99, negatives via complement entry" |
 | Display level | identity: `VALG02`/`VALS02` as-is; `VALG04` `SB #21` / `VALS04` `AD #21` (cancels MVTOAI's bias — row 3) | `src`+`doc` | `MB_LDSTSUBS.A:176-190`, `238-245` |
 | Factory cross-check | FAINSTR instrument 1: `IPROG` = 0, `ITRANSP` = 0 (documented defaults) | `src`+`doc` | `MB_SETUPS.A:203-204`; doc §4.2 defaults 0/0 |
 
@@ -1017,13 +1017,13 @@ only 0 or 127.
 
 | Fact | Value | Tag | Firmware ref / doc ref |
 | --- | --- | --- | --- |
-| Button modes P21/25/29/33 | 0 = momentary / 1 = toggle ↔ bit 7 of the button's off-value byte (`IBOFVAL` b0–b3, row 3 packs from these); display via `ABFLGS2` masks | `src`+`doc` | `MB_STORAGE.A:544`; `VALG06C`/`VALS06D`, `MB_LDSTSUBS.A:198-215`, `352-375`; doc §4.2 P21 "0 = momentary, 1 = toggle" |
+| Button modes P21/25/29/33 | 0 = momentary / 1 = toggle ↔ bit 7 of the button's off-value byte (`IBOFVAL+0..+3`, row 3 packs from these); display via `ABFLGS2` masks | `src`+`doc` | `MB_STORAGE.A:544`; `VALG06C`/`VALS06D`, `MB_LDSTSUBS.A:198-215`, `352-375`; doc §4.2 P21 "0 = momentary, 1 = toggle" |
 | Button destinations P22/26/30/34 | raw 0–128 (`AB1DEST` low 7 bits… full byte; validator `CMP #129`, so sequencer commands 126–128 included) | `src`+`doc` | `MB_STORAGE.A:543`; `VALV10`, `MB_LDSTSUBS.A:98-102`; doc §4.2 P22 "0, 1–128 (incl. sequencer commands)" |
 | Button values P23/24…P35/36 | raw 0–127 (7-bit) in `IBONVAL`/`IBOFVAL`; validator: 0–127 for continuous dests, **only 0 or 127** when the destination is a sequencer command (≥126) | `src`+`doc` | `MB_STORAGE.A:544-545`; `VALV12`, `MB_LDSTSUBS.A:106-135`; doc §4.2 P23/P24 "0–127" |
 | Pedal destinations P37/P40 | raw 0–128 (`ARPDEST`; discrete validator `CMP #129`); doc offsets rule applies at send time (§5.3), not in storage | `src`+`doc` | `VALG10A`/`VALS10A`; doc §4.2 P37 "65 (=MIDI#64)", P40 "67 (corrected from manual)" |
 | Pedal values P38–P42 | raw 0–127 in `IRPVONP`/`IRPVOFP`, `ILPVONV`/`ILPVOFV` (7 bits; bit 7 = map MSB/LSB, §2.4.15); same 0/127-only rule for sequencer dests | `src`+`doc` | `VALG14`/`VALS14`; doc §4.2 P38–P42 "0–127" |
 | Wheel/slider/pedal primary dests P14–P20 + secondaries P43/P44 | raw, verbatim (§2.3): editor get/store are identity; validator caps at **125** (`CMP #126`) — Kurzweil-proprietary 122–125 included, but 126–128 rejected by the firmware (doc §4.2 lists "122–128" for P14 — **discrepancy, src over doc**) | `src` over `doc` | `VALV08`; §2.3; doc §4.2 P14/P43/P44 range cell |
-| Factory cross-check | FAINSTR instrument 1: button 1 off byte $7F (momentary, value 127), on byte $58 (value 88) — doc defaults; button 4 off byte $80 (toggle ✓ doc P33 default); pedals dests $41/$43 (P37 = 65, P40 = 67 ✓), on/off $7F/$00 (127/0 ✓) | `src`+`doc` | `MB_SETUPS.A:218-231`; doc §4.2 defaults |
+| Factory cross-check | FAINSTR instrument 1: button 1 off byte $7F (momentary, value 127), on byte $58 (value 88) — doc defaults; button 4 off byte $80 (toggle ✓ doc P33 default); pedals dests $41/$43 (P37 = 65, P40 = 67 ✓), on/off $7F/$00 (127/0 ✓) | `src`+`doc` | `MB_SETUPS.A:216-224`; doc §4.2 defaults |
 
 Conversion both ways is the identity for every value and destination in this group:
 `panel = stored; stored = panel`. The button **modes** are the single-bit flags
@@ -1107,7 +1107,7 @@ transforms on their way in), so the write to NVRAM applies none.
 
 | Fact | Value | Tag | Firmware ref / doc ref |
 | --- | --- | --- | --- |
-| Save loop | 32-byte verbatim copy `INSTR0 → (U0),Y` (`LDY #INSTRE-INSTRS-1`, `DEY; BPL`) to the destination computed by `SETIADR`; then `NVRCKSG` regenerates the non-vol RAM checksum | `src` | `MB_EDIT.A:387-401`; §2.4.16 |
+| Save loop | 32-byte verbatim copy `INSTR0 → (U0),Y` (`LDY #INSTRE-INSTRS-1`, `DEY; BPL`) to the destination computed by `SETIADR`; then `NVRCKSG` regenerates the non-vol RAM checksum | `src` | `MB_EDIT.A:382-386`; §2.4.16 |
 | Transform content | none — identity on all 32 bytes, every time (save-in-place and save-under-number share the loop) | `src`+`doc` | doc §4.2 (all 48 fields at their record locations, rows 3–10) |
 
 Conversion both ways: identity on all 32 bytes (`stored = working`); the display-
@@ -1116,7 +1116,7 @@ unit conversions of rows 9–10 already happened when values were edited.
 #### 2.4.19 Setup item add / delete / save-under-name (`SUEOAD`/`SUEODL*`/`SUEOSU`)
 
 Setup item slots (record +0..+7, §1.4/§1.5) hold **panel numbers verbatim**: main
-instruments 1–89, auxiliary with bit 7 set (129–217), and 0 as the null marker.
+instruments 1–89 and MIDI lists 90–99, auxiliary with bit 7 set (129–217 and 218–227), and 0 as the null marker.
 Every operation below writes numbers as-is; nothing converts.
 
 | Fact | Value | Tag | Firmware ref / doc ref |
@@ -1124,7 +1124,7 @@ Every operation below writes numbers as-is; nothing converts.
 | Item byte encoding | panel number verbatim; bit 7 = auxiliary group (display shows "A" prefix); 0 = empty slot | `src`+`doc` | doc §1.4, §4.6; `MB_EDIT.A:530-720` |
 | Add (`SUEOAD`) | scan slots 7→0 for a duplicate (error 42), find first zero slot, write the number verbatim; no null left (full) → error 43 | `src`+`doc` | doc §4.6 errors; `MB_EDIT.A:597-634` |
 | Delete (`SUEODL`) | scan slots 0→7 for the number, then `STA #0` that slot; guard: must leave ≥ 1 instrument else error 45, not-found → error 44 | `src`+`doc` | doc §4.6 errors; `MB_EDIT.A:551-592` |
-| Save-under-name (`SUEOSU`) | raw 17-byte copy of the setup record to the destination address (`LDY #16; BPL` loop) + checksum — note 17 bytes vs the 18-byte stride of §1.2/§1.6 (the last byte is out of the edit's reach, step-02 §1.7) | `src`+`doc` | doc §1.7; `MB_EDIT.A:693-708` |
+| Save-under-name (`SUEOSU`) | raw 17-byte copy of the setup record to the destination address (`LDY #16; BPL` loop) + checksum — note 17 bytes vs the 18-byte stride of §1.2/§1.6 (the last byte is out of the edit's reach, step-02 §1.7) | `src`+`doc` | doc §1.7; `MB_EDIT.A:691-696` |
 
 Conversion both ways: identity on every item byte. The only value change in these
 flows is delete → 0, which is the documented null marker (§1.4), not a transform.
@@ -1142,7 +1142,7 @@ note-list marker (doc §4.5).
 | Value write | `MLEVLC`: the validated value is stored verbatim into `MLIST0` (`STA MLIST0,X`, X = param−1); P1/P2 entered decimal, **P3–P30 in hex** (display-only formatting) | `src`+`doc` | doc §4.4 "00H–FFH"; `MB_EDIT.A:1180-1256` |
 | Validation P1 | byte count 0–28 (`CMP #29`) — raw, matches doc | `src`+`doc` | doc §4.4 P1 "0–28"; `MB_EDIT.A:1239-1256` (`VALLVAL`) |
 | Validation P2 | channel modifier: < 17 accepted as-is; **17–98 clamped to 99** (`LDA #99`); ≥ 100 rejected; decrement-stepping from 99 jumps straight to 16 (`MASTRVD`-pattern in `MLEVLD`) | `src`+`doc` | doc §4.4 P2 ("entries 17–99 clamp to 99 — confirmed in firmware") |
-| The 99 marker | a P2 stored value of 99 flags the record as an arpeggiator note list — `MLCHAN` comment: "0-16; 99=ARPEGGIATOR NOTE LIST" | `src`+`doc` | `MB_STORAGE.A:514`; doc §4.5 |
+| The 99 marker | a P2 stored value of 99 flags the record as an arpeggiator note list — `MLCHAN` comment: "0-16; 99=ARPEGGIATOR NOTE LIST" | `src`+`doc` | `MB_STORAGE.A:515`; doc §4.5 |
 | Validation P3–P30 | all 256 values valid — raw message bytes, no transform, no range | `src`+`doc` | doc §4.4 P3–P30; `VALLVAL` (`BGE VALLVL1`) |
 
 Conversion both ways: recall and save are identity on all 30 bytes. The write path
@@ -1182,7 +1182,7 @@ to NVRAM, in this order; no value transform exists anywhere in the flow.
 | Fact | Value | Tag | Firmware ref / doc ref |
 | --- | --- | --- | --- |
 | Pre-flight | user confirm ("rE St or E?"), write-protect check, NVRAM read/write test (error 7 on failure) | `src`+`doc` | doc §6 persistence / factory-restore flow |
-| Copy sequence | banks `SBANK→BANKS` (3×10 B); master params `SMASTER→MASTERS` (2 B); setups from `FASETUP`, past the specific ones from `FLSETUP` (18 B each); instruments from `FAINSTR`, then `FLINSTR` (32 B each, both groups); lists from `FLISTS`, then `FLLIST` (30 B each); "KMSI" marker 4 B; finally `NVRCKSG` | `src`+`doc` | doc §1.2/§1.3 (sizes/groups); step 02; `MB_SETUPS.A` factory data |
+| Copy sequence | banks `SBANK→BANKS` (3×10 B); master params `SMASTER→MASTERS` (2 B); setups from `FASETUP`, past the specific ones from `FLSETUP` (18 B each); instruments from `FAINSTR`, then `FLINSTR` (32 B each, both groups); lists from `FALISTS`, then `FLLIST` (30 B each); "KMSI" marker 4 B; finally `NVRCKSG` | `src`+`doc` | doc §1.2/§1.3 (sizes/groups); step 02; `MB_SETUPS.A` factory data |
 | FILL patterns | after the specifically-defined records, `FLSETUP`/`FLINSTR`/`FLLIST` supply default records for the rest — same fill patterns as power-up init, so restore ≡ fresh factory state | `src`+`doc` | step 11 (factory fixtures); `MB_SETUPS.A` |
 
 Conversion both ways: identity on every byte (ROM pattern → NVRAM); afterwards the
@@ -1212,11 +1212,11 @@ velocities are quantized from 8 bits to nibbles.
 
 | Fact | Value | Tag | Firmware ref / doc ref |
 | --- | --- | --- | --- |
-| P1 note count | `ARNLCNT` as-is (0–16) — number of latched notes captured | `src`+`doc` | doc §4.5 P1; `MB_ARPPEG.A:1683-1687` |
-| P2 format flag | `$63` (99) hardcoded — the arp note-list marker; any other value makes it a plain list | `src`+`doc` | doc §4.5 P2 "must remain 99"; `MB_ARPPEG.A:1687-1689` |
-| P3–P18 keys | each active latched note: internal key ID **+ 21** = captured MIDI note, stored verbatim; unused slots keep `$00` (bytes pre-zeroed) | `src`+`doc` | doc §4.5 P3–18; `MB_ARPPEG.A:1697-1708` |
-| P19 most-recent velocity | `ARMRVEL` as-is (8-bit) — relevant only when setup P28 = 2 | `src`+`doc` | doc §4.5 P19; `MB_ARPPEG.A:1692-1695` |
-| P20–P27 velocity pairs | per active note, 8-bit `ARNLVEL` → 4 bits: even-indexed notes (0-origin) in the high nibble, odd-indexed in the low — doc §4.5's "left = odd (1,3,5…), right = even" is the same pairing 1-origin-numbered | `src`+`doc` | doc §4.5 P20–27; `MB_ARPPEG.A:1710-1730` |
+| P1 note count | `ARNLCNT` as-is (0–16) — number of latched notes captured | `src`+`doc` | doc §4.5 P1; `MB_ARPPEG.A:1679-1680` |
+| P2 format flag | `$63` (99) hardcoded — the arp note-list marker; any other value makes it a plain list | `src`+`doc` | doc §4.5 P2 "must remain 99"; `MB_ARPPEG.A:1682-1683` |
+| P3–P18 keys | each active latched note: internal key ID **+ 21** = captured MIDI note, stored verbatim; unused slots keep `$00` (bytes pre-zeroed) | `src`+`doc` | doc §4.5 P3–18; `MB_ARPPEG.A:1693-1703` |
+| P19 most-recent velocity | `ARMRVEL` as-is (8-bit) — relevant only when setup P28 = 2 | `src`+`doc` | doc §4.5 P19; `MB_ARPPEG.A:1689-1691` |
+| P20–P27 velocity pairs | per active note, 8-bit `ARNLVEL` → 4 bits: even-indexed notes (0-origin) in the high nibble, odd-indexed in the low — doc §4.5's "left = odd (1,3,5…), right = even" is the same pairing 1-origin-numbered | `src`+`doc` | doc §4.5 P20–27; `MB_ARPPEG.A:1705-1723` |
 | Checksum | `NVRCKSG` regenerated at the end of capture | `src` | step 07 (checksum) |
 
 Conversion both ways: key byte ↔ captured MIDI note is identity at panel level; the
@@ -1493,7 +1493,7 @@ loop over bytes 0–8113 and compares the 16-bit result against bytes
 
 Verification is `NVRCKSC` (`MB_MISCSUBS.A:535-549`): regenerate via `NVRCKG0`, then
 a 16-bit compare of the generated checksum against the stored `NVRCSUM`
-(`CMPW`); it returns **carry set = match, carry clear = mismatch**. The v3.0
+(`CMPW`); it returns **carry set = match, carry clear = mismatch**. The v3.01
 firmware invokes it in two live places (plus the legacy cassette path):
 
 | Trigger | Preconditions / trigger point | On match | On mismatch — the "06-err" equivalent | Tag | Refs |
@@ -1505,7 +1505,7 @@ firmware invokes it in two live places (plus the legacy cassette path):
 Behavior notes for the app UI:
 
 - The manual's phrasing (doc §6.4/§7: a load with a bad checksum "displays `06
-  err`") is the manual's shorthand for this same fail-and-restore sequence; the v3.0
+  err`") is the manual's shorthand for this same fail-and-restore sequence; the v3.01
   firmware shows a text message, not numeric code 6 — logged in §1.7. Either way the
   *recovery* is the same: the factory-restore prompt below.
 - `RESTOR` (`MB_DIAGS.A:1076-1165`) is the single recovery path for every checksum
@@ -1783,7 +1783,7 @@ line-precise `src` refs.
 ## 4. SysEx wire protocol (steps 09–10)
 
 Byte-level map of the MIDI messages exchanged between a computer and the
-MIDIBoard, derived from the v3.0 firmware source (commit `2989d47`) and the
+MIDIBoard, derived from the v3.01 firmware source (commit `2989d47`) and the
 manual's Appendix 2 as reproduced in `docs/editing-capabilities.md` §6.4
 ("Verified"). Device-side facts are tagged `src`, manual-only claims `doc`;
 firmware beats docs, and discrepancies are logged where found (§4.1.5).
