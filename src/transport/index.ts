@@ -24,3 +24,5 @@ export {
 } from './session-log';
 export type { RecordTransportOptions, RecordedTransport } from './record';
 export { recordTransport } from './record';
+export type { ReplayTransportOptions } from './replay';
+export { ReplayMismatchError, ReplayTransport } from './replay';
