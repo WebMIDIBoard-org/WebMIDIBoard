@@ -22,3 +22,5 @@ export {
   hexToBytes,
   parseSessionLog,
 } from './session-log';
+export type { RecordTransportOptions, RecordedTransport } from './record';
+export { recordTransport } from './record';
