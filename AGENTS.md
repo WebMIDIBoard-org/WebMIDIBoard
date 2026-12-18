@@ -50,7 +50,11 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.ts` | Entry: mounts the `#app` root and sets `data-app-ready` (placeholder UI today). |
+| `src/main.ts` | Entry: mounts the read-only capture page (the dev mock board behind `?mock`) at the `#app` root and sets `data-app-ready`. |
+| `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
+| `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
+| `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes). |
+| `src/ui/diagnostics/capture/` | Read-only hardware capture page (the only existing UI): connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, read-×3 stability check; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
 | `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |
@@ -60,13 +64,13 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `docs/editing-capabilities.md` | What the device can do on its own panel: the design guidance for the editor. |
 | `docs/testing/origin-check.md` | Runbook for the `public/check.html` capability probe. |
 | `public/check.html` | Hosted capability probe page (origin, WebMIDI SysEx, storage, downloads). |
-| `test/` | Vitest suites for the toolchain: `smoke`, `version`, `csp`, `check-dist`, `smoke-site`. |
+| `test/` | Vitest suites: the toolchain (`smoke`, `version`, `csp`, `check-dist`, `check-docs`, `smoke-site`) plus one suite per `src/` module. |
 
 ### Intended
 
 Do not assume these modules exist:
 
-- `src/schema` — typed device data model · `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/sysex` — message framing and reassembly · `src/transport` — WebMIDI access, `FakeTransport`, replay logs · `src/sync` — full device reads · `src/cache` — local mirror of device memory · `src/ui` — schema-generated forms · `test/fixtures` — capture-derived test vectors.
+- `src/schema` — typed device data model · `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor's schema-generated forms (`src/ui/diagnostics/` already exists as the read-only capture page; the shell step, plan 63, restructures the UI) · `test/fixtures` — capture-derived test vectors.
 
 ### Root
 

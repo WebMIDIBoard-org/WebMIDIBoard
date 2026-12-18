@@ -43,7 +43,7 @@ Everything runs locally in your browser. The page makes no network requests of i
 
 ## Status
 
-WebMIDIBoard is in early development. The site is live and the project's foundation is in place — the build toolchain, the GitHub Pages deployment, production-build validation, and a device memory layout documented from the Kurzweil's own firmware source — but the editor itself is still under construction: the deployed page currently shows a placeholder, and you cannot yet connect a MIDIBoard or edit it. The [Quick start](#quick-start) above describes the experience as those features land.
+WebMIDIBoard is in early development. The site is live and the project's foundation is in place — the build toolchain, the GitHub Pages deployment, production-build validation, and a device memory layout documented from the Kurzweil's own firmware source — but the editor itself is still under construction: the deployed page is a read-only capture tool — it can connect to a MIDIBoard, read the unit's 8192-byte Setup memory, save the read as a file (raw bytes, SysEx bulk dump, or session log), and check that repeated reads agree — but it cannot edit anything yet. The [Quick start](#quick-start) above describes the experience as those features land.
 
 Please report problems and request features in the [issue tracker](https://github.com/seanrutsch/WebMIDIBoard/issues).
 

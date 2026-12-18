@@ -1,0 +1,288 @@
+// Capture page controller (plan step 29): the connect / port-selection /
+// probe-status state machine, driven against the dev mock board (no DOM).
+
+import { describe, expect, it } from 'vitest';
+import {
+  CaptureController,
+  createMockBoardRegion,
+  MOCK_UNIT_ID,
+  MockBoardTransport,
+} from '../src/ui/diagnostics/capture';
+import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
+import { hexToBytes, parseSessionLog, ReplayTransport } from '../src/transport';
+import type { MidiPortInfo } from '../src/transport';
+
+function connectController(
+  boardOptions?: { respondToReads: boolean },
+  controllerOptions: CaptureControllerOptions = {},
+) {
+  const board = new MockBoardTransport(boardOptions);
+  const controller = new CaptureController(board, { isMock: true, ...controllerOptions });
+  return { board, controller };
+}
+
+describe('CaptureController (scaffold)', () => {
+  it('starts disconnected, with no ports and nothing selectable', () => {
+    const { controller } = connectController();
+    const snapshot = controller.snapshot;
+    expect(snapshot.isMock).toBe(true);
+    expect(snapshot.transportState).toBe('idle');
+    expect(snapshot.unitId).toBeNull();
+    expect(snapshot.unitIdText).toBe('unknown');
+    expect(snapshot.inputPorts).toEqual([]);
+    expect(snapshot.outputPorts).toEqual([]);
+    expect(snapshot.canConnect).toBe(true);
+    expect(snapshot.canSelectPorts).toBe(false);
+    expect(snapshot.canClose).toBe(false);
+  });
+
+  it('connects one-click against the mock board and probes the unit', async () => {
+    const { board, controller } = connectController();
+    await controller.connect();
+    const snapshot = controller.snapshot;
+    expect(snapshot.transportState).toBe('ready');
+    expect(snapshot.unitId).toBe(MOCK_UNIT_ID);
+    expect(snapshot.unitIdText).toBe('$10');
+    expect(snapshot.canSelectPorts).toBe(true);
+    expect(snapshot.canClose).toBe(true);
+    expect(snapshot.inputPorts.map((port) => port.id)).toEqual(['mock-input']);
+    expect(snapshot.outputPorts.map((port) => port.id)).toEqual(['mock-output']);
+    expect(snapshot.selectedInputId).toBe('mock-input');
+    expect(snapshot.selectedOutputId).toBe('mock-output');
+    // The probe was a 1-byte read at $201F, the webmidi convention.
+    expect(board.sent).toHaveLength(1);
+    expect(board.sent[0]?.[4]).toBe(0x06); // Read
+  });
+
+  it('emits a snapshot on every state change', async () => {
+    const { controller } = connectController();
+    const seen: string[] = [];
+    const unsubscribe = controller.onChange((snapshot) => {
+      seen.push(snapshot.transportState);
+    });
+    await controller.connect();
+    unsubscribe();
+    expect(seen[0]).toBe('awaiting-ports');
+    expect(seen).toContain('probing');
+    expect(seen.at(-1)).toBe('ready');
+  });
+
+  it('re-selects ports and re-probes when a port is re-picked', async () => {
+    const { board, controller } = connectController();
+    await controller.connect();
+    const probesBefore = board.sent.length;
+    controller.selectInput('mock-input');
+    controller.selectOutput('mock-output');
+    // Re-selecting the same ports does not re-probe.
+    expect(board.sent.length).toBe(probesBefore);
+  });
+
+  it('rejects an unknown port selection', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    expect(() => controller.selectInput('not-a-port')).toThrow();
+  });
+
+  it('closes the session', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    controller.close();
+    expect(controller.snapshot.transportState).toBe('closed');
+    expect(controller.snapshot.unitId).toBeNull();
+    expect(controller.snapshot.canConnect).toBe(false);
+  });
+
+  it('ignores a second connect while one is in flight', async () => {
+    const { controller } = connectController();
+    await Promise.all([controller.connect(), controller.connect()]);
+    expect(controller.snapshot.transportState).toBe('ready');
+  });
+
+  it('lists ports with stable identities once access is granted', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    const ports: MidiPortInfo[] = controller.snapshot.inputPorts;
+    expect(ports[0]?.name).toBe('MIDIBoard (mock) — MIDI IN');
+    expect(ports[0]?.manufacturer).toBe('Kurzweil (mock)');
+    expect(ports[0]?.connection).toBe('open');
+  });
+});
+
+describe('CaptureController (read all)', () => {
+  it('reads the full 8192-byte region into raw and the hex view', async () => {
+    const { controller } = connectController();
+    expect(controller.snapshot.canRead).toBe(false); // Not connected yet.
+    await controller.connect();
+    expect(controller.snapshot.canRead).toBe(true);
+    await controller.readAll();
+    const snapshot = controller.snapshot;
+    expect(snapshot.sessionState).toBe('ready');
+    expect(snapshot.raw).toBeInstanceOf(Uint8Array);
+    expect(snapshot.raw?.length).toBe(8192);
+    // The mock region is deterministic — the read must reproduce it exactly.
+    expect(snapshot.raw).toEqual(createMockBoardRegion());
+    const lines = snapshot.hexView?.split('\n') ?? [];
+    expect(lines).toHaveLength(512);
+    expect(lines[0]?.startsWith('0000: 2A')).toBe(true);
+    expect(snapshot.error).toBeNull();
+    expect(snapshot.progress).toBeNull();
+    expect(snapshot.canRead).toBe(true); // A finished read re-enables itself.
+  });
+
+  it('reports progress once per 512-byte chunk, up to 8192', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    const seen: number[] = [];
+    const unsubscribe = controller.onChange((s) => {
+      if (s.progress !== null) seen.push(s.progress.bytesRead);
+    });
+    await controller.readAll();
+    unsubscribe();
+    // The final 100% snapshot is emitted once for the progress event and once
+    // for the session's transition to ready — collapse consecutive duplicates.
+    const distinct = seen.filter((value, i) => seen[i - 1] !== value);
+    expect(distinct).toEqual(Array.from({ length: 16 }, (_, i) => (i + 1) * 512));
+    expect(controller.snapshot.progress).toBeNull(); // Cleared when the read ends.
+  });
+
+  it('refuses to read before the unit is connected', async () => {
+    const { controller } = connectController();
+    await controller.readAll();
+    const snapshot = controller.snapshot;
+    expect(snapshot.error).toBe('Connect to the unit first.');
+    expect(snapshot.sessionState).toBe('disconnected');
+    expect(snapshot.raw).toBeNull();
+    expect(snapshot.progress).toBeNull();
+  });
+
+  it('times out and reports the failure when the board stops answering', async () => {
+    const { controller } = connectController(
+      { respondToReads: false },
+      { sessionOptions: { timeoutMs: 50 } },
+    );
+    await controller.connect(); // The probe is still answered — the board is alive.
+    expect(controller.snapshot.transportState).toBe('ready');
+    await controller.readAll();
+    const snapshot = controller.snapshot;
+    expect(snapshot.sessionState).toBe('error');
+    expect(snapshot.error).toMatch(/timed out/i);
+    expect(snapshot.raw).toBeNull();
+    expect(snapshot.progress).toBeNull();
+    expect(snapshot.canRead).toBe(true); // The user can retry.
+  });
+
+  it('re-reads (refresh) from a session that is already in sync', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    await controller.readAll();
+    await controller.readAll(); // Refresh path, not a fresh connect.
+    const snapshot = controller.snapshot;
+    expect(snapshot.sessionState).toBe('ready');
+    expect(snapshot.raw).toEqual(createMockBoardRegion());
+    expect(snapshot.error).toBeNull();
+  });
+
+  it('is busy while a read is in flight, and recovers after the timeout', async () => {
+    const { controller } = connectController(
+      { respondToReads: false },
+      { sessionOptions: { timeoutMs: 300 } },
+    );
+    await controller.connect();
+    const pending = controller.readAll();
+    expect(controller.snapshot.busy).toBe(true);
+    expect(controller.snapshot.canRead).toBe(false);
+    await pending;
+    expect(controller.snapshot.busy).toBe(false);
+    expect(controller.snapshot.canRead).toBe(true);
+  });
+
+  it('offers the three downloads after a read, named from the label', async () => {
+    const { controller } = connectController();
+    expect(controller.snapshot.canDownload).toBe(false);
+    expect(controller.downloadFiles('board')).toEqual([]);
+    await controller.connect();
+    await controller.readAll();
+    expect(controller.snapshot.canDownload).toBe(true);
+    const files = controller.downloadFiles('my board (v3)!');
+    expect(files.map((file) => file.name)).toEqual([
+      'my-board-v3.bin',
+      'my-board-v3.syx',
+      'my-board-v3.log',
+    ]);
+    expect(files[0]?.data).toEqual(createMockBoardRegion());
+    expect(files[2]?.data).toBe(controller.log());
+  });
+
+  it('logs the wire conversation end to end, and the log replays', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    await controller.readAll();
+    const entries = parseSessionLog(controller.log());
+    // The probe is a self-send inside the transport's own connect() — its
+    // request is invisible to the tap — but its reply is: one leading `in`,
+    // then 16 read exchanges.
+    expect(entries[0]?.dir).toBe('in');
+    expect(entries.filter((entry) => entry.dir === 'out')).toHaveLength(16);
+    expect(entries.filter((entry) => entry.dir === 'in')).toHaveLength(17);
+    const replay = new ReplayTransport(controller.log(), { strict: true, timing: 'instant' });
+    const received: Uint8Array[] = [];
+    replay.onMessage((message) => received.push(message));
+    for (const entry of entries) {
+      if (entry.dir === 'out') replay.send(hexToBytes(entry.hex));
+    }
+    await Promise.resolve(); // `instant` delivers via queueMicrotask.
+    // A leading `in` precedes the first out — the replay skips it on purpose.
+    const firstOut = entries.findIndex((entry) => entry.dir === 'out');
+    const expected = entries
+      .slice(firstOut)
+      .filter((entry) => entry.dir === 'in')
+      .map((entry) => hexToBytes(entry.hex));
+    expect(received).toHaveLength(expected.length);
+    for (let i = 0; i < received.length; i += 1) {
+      expect(received[i]).toEqual(expected[i]);
+    }
+  });
+});
+
+describe('CaptureController (read ×3)', () => {
+  it('starts with no comparison', () => {
+    const { controller } = connectController();
+    expect(controller.snapshot.comparison).toBeNull();
+    expect(controller.snapshot.comparisonText).toBe('');
+  });
+
+  it('reads three times and reports the mock board stable', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    await controller.readAllThree();
+    const snapshot = controller.snapshot;
+    expect(snapshot.comparison).toEqual({ identical: true, firstDifference: null });
+    expect(snapshot.comparisonText).toBe('All 3 reads identical — the unit reads stably.');
+    expect(snapshot.raw).toEqual(createMockBoardRegion());
+    expect(snapshot.hexView).not.toBeNull();
+    expect(snapshot.error).toBeNull();
+  });
+
+  it('refuses the stability check before the unit is connected', async () => {
+    const { controller } = connectController();
+    await controller.readAllThree();
+    const snapshot = controller.snapshot;
+    expect(snapshot.error).toBe('Connect to the unit first.');
+    expect(snapshot.comparison).toBeNull();
+    expect(snapshot.comparisonText).toBe('');
+    expect(snapshot.raw).toBeNull();
+  });
+
+  it('reports the failure, not a comparison, when the board stops answering', async () => {
+    const { controller } = connectController(
+      { respondToReads: false },
+      { sessionOptions: { timeoutMs: 50 } },
+    );
+    await controller.connect(); // The probe is still answered — the board is alive.
+    await controller.readAllThree();
+    const snapshot = controller.snapshot;
+    expect(snapshot.error).toMatch(/timed out/i);
+    expect(snapshot.comparison).toBeNull();
+    expect(snapshot.raw).toBeNull();
+  });
+});

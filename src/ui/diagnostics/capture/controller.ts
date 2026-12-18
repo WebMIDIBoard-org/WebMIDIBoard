@@ -1,0 +1,321 @@
+// Capture page controller (plan step 29): the state machine between the page
+// DOM and the MIDI world — transport connect, port selection, and probe
+// status. DOM-free: it exposes a plain `snapshot` the view renders plus an
+// `onChange` subscription, so the whole state machine is testable without a
+// browser.
+//
+// Read-only by construction: the controller's surface (and the page's, which
+// mirrors it) has no write path.
+
+import type { DeviceSessionOptions, DeviceSessionState } from '../../../sync';
+import { DeviceSession } from '../../../sync';
+import type {
+  MidiPortInfo,
+  MidiTransport,
+  MidiTransportState,
+  RecordedTransport,
+} from '../../../transport';
+import { recordTransport } from '../../../transport';
+import { type CaptureFile, buildCaptureFiles } from './downloads';
+import {
+  comparisonReport,
+  compareReads,
+  formatHexView,
+  progressText,
+  sessionStatusText,
+  transportStatusText,
+  unitIdText,
+  type ReadComparison,
+} from './view-model';
+
+/**
+ * The WebMIDI-shaped control surface the page drives. A deployed page passes
+ * the `WebMidiTransport`; local `?mock` passes the dev `MockBoardTransport`,
+ * which implements the same surface. The members beyond the plain
+ * `MidiTransport` (`connect`, the port methods, `unitId`) are the WebMIDI
+ * additions both implementations expose.
+ */
+export interface CaptureTransport extends MidiTransport {
+  connect(): Promise<void>;
+  /** The probed SysEx unit ID — `null` until a probe has confirmed it. */
+  readonly unitId: number | null;
+  readonly selectedInputId: string | null;
+  readonly selectedOutputId: string | null;
+  listInputPorts(): MidiPortInfo[];
+  listOutputPorts(): MidiPortInfo[];
+  selectInput(id: string): void;
+  selectOutput(id: string): void;
+  onPorts(callback: () => void): () => void;
+}
+
+/** Everything the view needs to render, in one plain object. */
+export interface CaptureSnapshot {
+  /** `true` when running against the dev mock board (`?mock`). */
+  readonly isMock: boolean;
+  readonly transportState: MidiTransportState;
+  readonly transportStatus: string;
+  readonly unitId: number | null;
+  readonly unitIdText: string;
+  readonly inputPorts: MidiPortInfo[];
+  readonly outputPorts: MidiPortInfo[];
+  readonly selectedInputId: string | null;
+  readonly selectedOutputId: string | null;
+  /** An operation is in flight; the view disables its buttons. */
+  readonly busy: boolean;
+  readonly canConnect: boolean;
+  readonly canSelectPorts: boolean;
+  readonly canRead: boolean;
+  readonly canDownload: boolean;
+  readonly canClose: boolean;
+  readonly sessionState: DeviceSessionState;
+  readonly sessionStatus: string;
+  /** The most recent failure (read guard or sync error); `null` when healthy. */
+  readonly error: string | null;
+  /** The in-flight read progress, or `null` when no read is running. */
+  readonly progress: CaptureProgress | null;
+  /** The most recent full read — `null` until a read has succeeded. */
+  readonly raw: Uint8Array | null;
+  /** The hex view of `raw` (formatted rows); `null` with no read yet. */
+  readonly hexView: string | null;
+  /** The last Read ×3 comparison, or `null` until one has completed. */
+  readonly comparison: ReadComparison | null;
+  /** The one-line stability report; empty until a comparison exists. */
+  readonly comparisonText: string;
+}
+
+export interface CaptureProgress {
+  readonly bytesRead: number;
+  readonly totalBytes: number;
+  readonly text: string;
+}
+
+export interface CaptureControllerOptions {
+  /** `true` when the transport is the dev mock board (the badge). */
+  readonly isMock?: boolean;
+  /**
+   * Pass-through {@link DeviceSessionOptions} (e.g. `chunkSize`,
+   * `timeoutMs`) for the read session. `onProgress` is set by the controller
+   * and is not read from here.
+   */
+  readonly sessionOptions?: DeviceSessionOptions;
+}
+
+export class CaptureController {
+  private readonly transport: CaptureTransport;
+  /** Wire tap in front of the read session, so the `.log` records it all. */
+  private readonly recorder: RecordedTransport;
+  private readonly session: DeviceSession;
+  private readonly isMock: boolean;
+  private busy = false;
+  private lastRaw: Uint8Array | null = null;
+  private lastReads: Uint8Array[] = [];
+  private comparison: ReadComparison | null = null;
+  private lastError: string | null = null;
+  private progress: CaptureProgress | null = null;
+  private readonly listeners = new Set<(snapshot: CaptureSnapshot) => void>();
+  private readonly unsubs: Array<() => void> = [];
+
+  constructor(transport: CaptureTransport, options: CaptureControllerOptions = {}) {
+    this.transport = transport;
+    this.isMock = options.isMock ?? false;
+    this.recorder = recordTransport(transport);
+    this.session = new DeviceSession(this.recorder, {
+      ...options.sessionOptions,
+      onProgress: (bytesRead, totalBytes) => {
+        this.progress = {
+          bytesRead,
+          totalBytes,
+          text: progressText(bytesRead, totalBytes),
+        };
+        this.emit();
+      },
+    });
+    this.unsubs.push(
+      this.transport.onState(() => this.emit()),
+      this.transport.onPorts(() => this.emit()),
+      this.session.onState(() => this.emit()),
+    );
+  }
+
+  get snapshot(): CaptureSnapshot {
+    const state = this.transport.state;
+    const sessionActive =
+      state === 'awaiting-ports' ||
+      state === 'probing' ||
+      state === 'ready' ||
+      state === 'device-lost';
+    return {
+      isMock: this.isMock,
+      transportState: state,
+      transportStatus: transportStatusText(state, this.transport.unitId),
+      unitId: this.transport.unitId,
+      unitIdText: unitIdText(this.transport.unitId),
+      inputPorts: this.transport.listInputPorts(),
+      outputPorts: this.transport.listOutputPorts(),
+      selectedInputId: this.transport.selectedInputId,
+      selectedOutputId: this.transport.selectedOutputId,
+      busy: this.busy,
+      canConnect: state === 'idle' || state === 'denied',
+      canSelectPorts: !this.busy && sessionActive,
+      canRead: !this.busy && state === 'ready',
+      canDownload: this.lastRaw !== null && !this.busy,
+      canClose: !this.busy && sessionActive,
+      sessionState: this.session.state,
+      sessionStatus: sessionStatusText(this.session.state, this.lastError),
+      error: this.lastError,
+      progress: this.progress,
+      raw: this.lastRaw,
+      hexView: this.lastRaw ? formatHexView(this.lastRaw) : null,
+      comparison: this.comparison,
+      comparisonText: this.comparison ? comparisonReport(this.lastReads) : '',
+    };
+  }
+
+  /**
+   * Ask the browser for MIDI access (if needed), select the unit's ports, and
+   * probe it. Safe to call whenever the transport will accept it; the
+   * transport's `connect` is a no-op once access is granted.
+   */
+  async connect(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await this.transport.connect();
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  selectInput(id: string): void {
+    this.transport.selectInput(id);
+    this.emit();
+  }
+
+  selectOutput(id: string): void {
+    this.transport.selectOutput(id);
+    this.emit();
+  }
+
+  /**
+   * Read the unit's full 8192-byte Setup memory (one Read-Memory request per
+   * chunk; the session verifies the marker and checksum of the assembled
+   * region). The most successful read becomes the snapshot's `raw`/`hexView`.
+   * Failures surface in `error`; the method never throws.
+   */
+  async readAll(): Promise<void> {
+    if (this.busy) return;
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit first.';
+      this.emit();
+      return;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.progress = null;
+    this.emit();
+    try {
+      const bytes =
+        this.session.state === 'ready'
+          ? await this.session.refresh()
+          : await this.session.connect();
+      this.lastRaw = bytes;
+      this.lastError = null;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
+  /**
+   * Reads the full region three times back-to-back and compares the reads
+   * (the stability check). The newest read becomes `raw`/`hexView`; the
+   * comparison drives the report line. Failures surface in `error`; the
+   * method never throws.
+   */
+  async readAllThree(): Promise<void> {
+    if (this.busy) return;
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit first.';
+      this.emit();
+      return;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.progress = null;
+    this.comparison = null;
+    this.emit();
+    try {
+      const reads: Uint8Array[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        const bytes =
+          i === 0 && this.session.state !== 'ready'
+            ? await this.session.connect()
+            : await this.session.refresh();
+        reads.push(Uint8Array.from(bytes)); // Copy — the session reuses its buffer.
+      }
+      this.lastReads = reads;
+      this.lastRaw = reads.at(-1) ?? this.lastRaw;
+      this.comparison = compareReads(reads);
+      this.lastError = null;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+      this.comparison = null;
+    } finally {
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
+  /** Re-emit the current snapshot (the view calls this after a rejected user action). */
+  refresh(): void {
+    this.emit();
+  }
+
+  /** Close the session and the transport. The page offers this once a session is active. */
+  close(): void {
+    this.session.close();
+    this.transport.close();
+    for (const unsubscribe of this.unsubs.splice(0)) unsubscribe();
+    this.busy = false;
+    this.emit();
+  }
+
+  /** The recorded wire-level session log (JSON Lines) — everything since the page loaded. */
+  log(): string {
+    return this.recorder.formatLog();
+  }
+
+  /**
+   * The three capture downloads for the most recent read (`.bin`, `.syx`,
+   * `.log`), named from `label`. Empty until a read has succeeded.
+   */
+  downloadFiles(label: string): CaptureFile[] {
+    if (this.lastRaw === null) return [];
+    return buildCaptureFiles(
+      this.lastRaw,
+      this.transport.unitId ?? 0x00,
+      this.recorder.formatLog(),
+      label,
+    );
+  }
+
+  /** Subscribe to snapshot changes; returns the unsubscribe. */
+  onChange(
+    callback: (snapshot: CaptureSnapshot) => void,
+  ): () => void {
+    this.listeners.add(callback);
+    return () => {
+      this.listeners.delete(callback);
+    };
+  }
+
+  private emit(): void {
+    const snapshot = this.snapshot;
+    for (const callback of [...this.listeners]) callback(snapshot);
+  }
+}
