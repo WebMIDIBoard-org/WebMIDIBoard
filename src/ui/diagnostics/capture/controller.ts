@@ -13,7 +13,10 @@ import type {
   MidiPortInfo,
   MidiTransport,
   MidiTransportState,
+  RecordedTransport,
 } from '../../../transport';
+import { recordTransport } from '../../../transport';
+import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   formatHexView,
   progressText,
@@ -59,6 +62,7 @@ export interface CaptureSnapshot {
   readonly canConnect: boolean;
   readonly canSelectPorts: boolean;
   readonly canRead: boolean;
+  readonly canDownload: boolean;
   readonly canClose: boolean;
   readonly sessionState: DeviceSessionState;
   readonly sessionStatus: string;
@@ -91,6 +95,8 @@ export interface CaptureControllerOptions {
 
 export class CaptureController {
   private readonly transport: CaptureTransport;
+  /** Wire tap in front of the read session, so the `.log` records it all. */
+  private readonly recorder: RecordedTransport;
   private readonly session: DeviceSession;
   private readonly isMock: boolean;
   private busy = false;
@@ -103,7 +109,8 @@ export class CaptureController {
   constructor(transport: CaptureTransport, options: CaptureControllerOptions = {}) {
     this.transport = transport;
     this.isMock = options.isMock ?? false;
-    this.session = new DeviceSession(transport, {
+    this.recorder = recordTransport(transport);
+    this.session = new DeviceSession(this.recorder, {
       ...options.sessionOptions,
       onProgress: (bytesRead, totalBytes) => {
         this.progress = {
@@ -142,6 +149,7 @@ export class CaptureController {
       canConnect: state === 'idle' || state === 'denied',
       canSelectPorts: !this.busy && sessionActive,
       canRead: !this.busy && state === 'ready',
+      canDownload: this.lastRaw !== null && !this.busy,
       canClose: !this.busy && sessionActive,
       sessionState: this.session.state,
       sessionStatus: sessionStatusText(this.session.state, this.lastError),
@@ -225,9 +233,23 @@ export class CaptureController {
     this.emit();
   }
 
-  /** The recorded wire-level session log (JSON Lines) — empty until traffic flows. */
+  /** The recorded wire-level session log (JSON Lines) — everything since the page loaded. */
   log(): string {
-    return '';
+    return this.recorder.formatLog();
+  }
+
+  /**
+   * The three capture downloads for the most recent read (`.bin`, `.syx`,
+   * `.log`), named from `label`. Empty until a read has succeeded.
+   */
+  downloadFiles(label: string): CaptureFile[] {
+    if (this.lastRaw === null) return [];
+    return buildCaptureFiles(
+      this.lastRaw,
+      this.transport.unitId ?? 0x00,
+      this.recorder.formatLog(),
+      label,
+    );
   }
 
   /** Subscribe to snapshot changes; returns the unsubscribe. */

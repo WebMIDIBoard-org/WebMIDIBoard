@@ -15,7 +15,11 @@ export type {
 } from './controller';
 export { MockBoardTransport, MOCK_UNIT_ID, createMockBoardRegion } from './mock-board';
 export type { MockBoardOptions } from './mock-board';
+export { buildCaptureFiles } from './downloads';
+export type { CaptureFile } from './downloads';
 export {
+  captureFileBase,
+  fileNameFor,
   formatHexView,
   progressText,
   sessionStatusText,

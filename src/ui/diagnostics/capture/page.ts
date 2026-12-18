@@ -9,6 +9,7 @@ import {
   type CaptureTransport,
   CaptureController,
 } from './controller';
+import type { CaptureFile } from './downloads';
 
 export interface CapturePageOptions {
   /** `true` when the page runs against the dev mock board (`?mock`). */
@@ -51,6 +52,18 @@ export function createCapturePage(
   });
   const closeButton = element('button', { text: 'Disconnect' });
   const readButton = element('button', { text: 'Read all' });
+  const labelInput = element('input', {
+    attrs: {
+      id: 'capture-label',
+      type: 'text',
+      placeholder: 'my-board-v3',
+      maxlength: '64',
+    },
+  });
+  const binButton = element('button', { text: 'Download .bin' });
+  const syxButton = element('button', { text: 'Download .syx' });
+  const logButton = element('button', { text: 'Download .log' });
+  const downloadButtons = [binButton, syxButton, logButton];
   const progressLine = element('p', { className: 'capture-status' });
   const sessionStatus = element('p', { className: 'capture-status' });
   const hexPre = element('pre', { attrs: { id: 'capture-hex' } });
@@ -65,7 +78,12 @@ export function createCapturePage(
     connectButton,
   );
   const readRow = element('div', { className: 'capture-row' });
-  readRow.append(readButton);
+  readRow.append(
+    labelFor('File label', 'capture-label'),
+    labelInput,
+    readButton,
+    ...downloadButtons,
+  );
 
   el.append(
     style(),
@@ -106,6 +124,7 @@ export function createCapturePage(
     connectButton.disabled = !snapshot.canConnect || snapshot.busy;
     closeButton.disabled = !snapshot.canClose;
     readButton.disabled = !snapshot.canRead || snapshot.busy;
+    for (const button of downloadButtons) button.disabled = !snapshot.canDownload;
     progressLine.textContent = snapshot.progress?.text ?? '';
     sessionStatus.textContent = snapshot.sessionStatus;
     if (snapshot.raw !== lastHexRaw) {
@@ -149,11 +168,36 @@ export function createCapturePage(
   readButton.addEventListener('click', () => {
     void controller.readAll();
   });
+  const downloadFile = (extension: string): void => {
+    const file = controller
+      .downloadFiles(labelInput.value)
+      .find((candidate) => candidate.name.endsWith(`.${extension}`));
+    if (file !== undefined) triggerDownload(file);
+  };
+  binButton.addEventListener('click', () => downloadFile('bin'));
+  syxButton.addEventListener('click', () => downloadFile('syx'));
+  logButton.addEventListener('click', () => downloadFile('log'));
   closeButton.addEventListener('click', () => {
     controller.close();
   });
 
   return el;
+}
+
+/**
+ * Save one capture file: Blob + object URL + a clicked anchor. The DOM does
+ * the actual download — no fetch, no network, nothing for check:dist to see.
+ */
+function triggerDownload(file: CaptureFile): void {
+  const blob = new Blob([file.data as BlobPart], { type: file.mime });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = file.name;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 const style = (): HTMLStyleElement => {

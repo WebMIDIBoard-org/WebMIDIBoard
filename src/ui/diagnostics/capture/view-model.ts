@@ -102,3 +102,22 @@ export function formatHexView(bytes: ArrayLike<number>, lineLength = 16): string
   }
   return lines.join('\n');
 }
+
+/**
+ * The file-name base for the capture downloads, from the user's label: runs
+ * of anything that is not a letter, digit, dot, or dash collapse to a single
+ * dash, leading/trailing dots and dashes are trimmed, and the length is capped
+ * at 64 characters. An empty (or all-unsafe) label falls back to `capture`.
+ */
+export function captureFileBase(label: string): string {
+  let base = label.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+|[.-]+$/g, '');
+  if (base.length > 64) {
+    base = base.slice(0, 64).replace(/[.-]+$/g, '');
+  }
+  return base === '' ? 'capture' : base;
+}
+
+/** The download file name for a label and extension (no dot). */
+export function fileNameFor(label: string, extension: string): string {
+  return `${captureFileBase(label)}.${extension}`;
+}

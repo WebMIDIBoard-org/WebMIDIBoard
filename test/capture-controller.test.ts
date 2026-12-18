@@ -9,6 +9,7 @@ import {
   MockBoardTransport,
 } from '../src/ui/diagnostics/capture';
 import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
+import { hexToBytes, parseSessionLog, ReplayTransport } from '../src/transport';
 import type { MidiPortInfo } from '../src/transport';
 
 function connectController(
@@ -193,5 +194,52 @@ describe('CaptureController (read all)', () => {
     await pending;
     expect(controller.snapshot.busy).toBe(false);
     expect(controller.snapshot.canRead).toBe(true);
+  });
+
+  it('offers the three downloads after a read, named from the label', async () => {
+    const { controller } = connectController();
+    expect(controller.snapshot.canDownload).toBe(false);
+    expect(controller.downloadFiles('board')).toEqual([]);
+    await controller.connect();
+    await controller.readAll();
+    expect(controller.snapshot.canDownload).toBe(true);
+    const files = controller.downloadFiles('my board (v3)!');
+    expect(files.map((file) => file.name)).toEqual([
+      'my-board-v3.bin',
+      'my-board-v3.syx',
+      'my-board-v3.log',
+    ]);
+    expect(files[0]?.data).toEqual(createMockBoardRegion());
+    expect(files[2]?.data).toBe(controller.log());
+  });
+
+  it('logs the wire conversation end to end, and the log replays', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    await controller.readAll();
+    const entries = parseSessionLog(controller.log());
+    // The probe is a self-send inside the transport's own connect() — its
+    // request is invisible to the tap — but its reply is: one leading `in`,
+    // then 16 read exchanges.
+    expect(entries[0]?.dir).toBe('in');
+    expect(entries.filter((entry) => entry.dir === 'out')).toHaveLength(16);
+    expect(entries.filter((entry) => entry.dir === 'in')).toHaveLength(17);
+    const replay = new ReplayTransport(controller.log(), { strict: true, timing: 'instant' });
+    const received: Uint8Array[] = [];
+    replay.onMessage((message) => received.push(message));
+    for (const entry of entries) {
+      if (entry.dir === 'out') replay.send(hexToBytes(entry.hex));
+    }
+    await Promise.resolve(); // `instant` delivers via queueMicrotask.
+    // A leading `in` precedes the first out — the replay skips it on purpose.
+    const firstOut = entries.findIndex((entry) => entry.dir === 'out');
+    const expected = entries
+      .slice(firstOut)
+      .filter((entry) => entry.dir === 'in')
+      .map((entry) => hexToBytes(entry.hex));
+    expect(received).toHaveLength(expected.length);
+    for (let i = 0; i < received.length; i += 1) {
+      expect(received[i]).toEqual(expected[i]);
+    }
   });
 });
