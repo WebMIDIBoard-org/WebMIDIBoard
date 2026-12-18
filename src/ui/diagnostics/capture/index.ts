@@ -19,10 +19,15 @@ export { buildCaptureFiles } from './downloads';
 export type { CaptureFile } from './downloads';
 export {
   captureFileBase,
+  comparisonReport,
+  compareReads,
   fileNameFor,
+  findFirstDifference,
   formatHexView,
+  formatOffset,
   progressText,
   sessionStatusText,
   transportStatusText,
   unitIdText,
 } from './view-model';
+export type { ReadComparison } from './view-model';

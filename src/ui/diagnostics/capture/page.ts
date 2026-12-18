@@ -52,6 +52,7 @@ export function createCapturePage(
   });
   const closeButton = element('button', { text: 'Disconnect' });
   const readButton = element('button', { text: 'Read all' });
+  const readThreeButton = element('button', { text: 'Read ×3' });
   const labelInput = element('input', {
     attrs: {
       id: 'capture-label',
@@ -65,6 +66,7 @@ export function createCapturePage(
   const logButton = element('button', { text: 'Download .log' });
   const downloadButtons = [binButton, syxButton, logButton];
   const progressLine = element('p', { className: 'capture-status' });
+  const comparisonLine = element('p', { className: 'capture-status' });
   const sessionStatus = element('p', { className: 'capture-status' });
   const hexPre = element('pre', { attrs: { id: 'capture-hex' } });
   hexPre.hidden = true;
@@ -82,6 +84,7 @@ export function createCapturePage(
     labelFor('File label', 'capture-label'),
     labelInput,
     readButton,
+    readThreeButton,
     ...downloadButtons,
   );
 
@@ -94,6 +97,7 @@ export function createCapturePage(
     transportStatus,
     readRow,
     progressLine,
+    comparisonLine,
     sessionStatus,
     hexPre,
     closeButton,
@@ -124,8 +128,10 @@ export function createCapturePage(
     connectButton.disabled = !snapshot.canConnect || snapshot.busy;
     closeButton.disabled = !snapshot.canClose;
     readButton.disabled = !snapshot.canRead || snapshot.busy;
+    readThreeButton.disabled = !snapshot.canRead || snapshot.busy;
     for (const button of downloadButtons) button.disabled = !snapshot.canDownload;
     progressLine.textContent = snapshot.progress?.text ?? '';
+    comparisonLine.textContent = snapshot.comparisonText;
     sessionStatus.textContent = snapshot.sessionStatus;
     if (snapshot.raw !== lastHexRaw) {
       lastHexRaw = snapshot.raw;
@@ -167,6 +173,9 @@ export function createCapturePage(
   });
   readButton.addEventListener('click', () => {
     void controller.readAll();
+  });
+  readThreeButton.addEventListener('click', () => {
+    void controller.readAllThree();
   });
   const downloadFile = (extension: string): void => {
     const file = controller

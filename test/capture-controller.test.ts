@@ -243,3 +243,46 @@ describe('CaptureController (read all)', () => {
     }
   });
 });
+
+describe('CaptureController (read ×3)', () => {
+  it('starts with no comparison', () => {
+    const { controller } = connectController();
+    expect(controller.snapshot.comparison).toBeNull();
+    expect(controller.snapshot.comparisonText).toBe('');
+  });
+
+  it('reads three times and reports the mock board stable', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    await controller.readAllThree();
+    const snapshot = controller.snapshot;
+    expect(snapshot.comparison).toEqual({ identical: true, firstDifference: null });
+    expect(snapshot.comparisonText).toBe('All 3 reads identical — the unit reads stably.');
+    expect(snapshot.raw).toEqual(createMockBoardRegion());
+    expect(snapshot.hexView).not.toBeNull();
+    expect(snapshot.error).toBeNull();
+  });
+
+  it('refuses the stability check before the unit is connected', async () => {
+    const { controller } = connectController();
+    await controller.readAllThree();
+    const snapshot = controller.snapshot;
+    expect(snapshot.error).toBe('Connect to the unit first.');
+    expect(snapshot.comparison).toBeNull();
+    expect(snapshot.comparisonText).toBe('');
+    expect(snapshot.raw).toBeNull();
+  });
+
+  it('reports the failure, not a comparison, when the board stops answering', async () => {
+    const { controller } = connectController(
+      { respondToReads: false },
+      { sessionOptions: { timeoutMs: 50 } },
+    );
+    await controller.connect(); // The probe is still answered — the board is alive.
+    await controller.readAllThree();
+    const snapshot = controller.snapshot;
+    expect(snapshot.error).toMatch(/timed out/i);
+    expect(snapshot.comparison).toBeNull();
+    expect(snapshot.raw).toBeNull();
+  });
+});

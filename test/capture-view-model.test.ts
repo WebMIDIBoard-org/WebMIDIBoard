@@ -2,7 +2,11 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  compareReads,
+  comparisonReport,
+  findFirstDifference,
   formatHexView,
+  formatOffset,
   progressText,
   sessionStatusText,
   transportStatusText,
@@ -115,5 +119,63 @@ describe('formatHexView', () => {
   it('throws for a non-positive row width', () => {
     expect(() => formatHexView([1], 0)).toThrow(RangeError);
     expect(() => formatHexView([1], 1.5)).toThrow(RangeError);
+  });
+});
+
+describe('findFirstDifference', () => {
+  it('returns null for identical reads and the first differing index otherwise', () => {
+    const a = [1, 2, 3, 4, 5];
+    const b = [1, 2, 9, 4, 5];
+    expect(findFirstDifference(a, a)).toBeNull();
+    expect(findFirstDifference(a, b)).toBe(2);
+  });
+
+  it('reports a length mismatch at the shorter length', () => {
+    expect(findFirstDifference([1, 2, 3], [1, 2])).toBe(2);
+    expect(findFirstDifference([], [])).toBeNull();
+  });
+});
+
+describe('formatOffset', () => {
+  it('formats a region offset as four-digit uppercase $hex', () => {
+    expect(formatOffset(0)).toBe('$0000');
+    expect(formatOffset(2114)).toBe('$0842');
+    expect(formatOffset(8191)).toBe('$1FFF');
+  });
+});
+
+describe('compareReads', () => {
+  it('reports identical reads and formats the agreement in the report', () => {
+    const region = [1, 2, 3];
+    expect(compareReads([region, region, region])).toEqual({
+      identical: true,
+      firstDifference: null,
+    });
+    expect(comparisonReport([region, region, region])).toBe(
+      'All 3 reads identical — the unit reads stably.',
+    );
+  });
+
+  it('finds the earliest offset where any read differs from the first', () => {
+    const a = [1, 2, 3, 4];
+    const b = [1, 9, 3, 4];
+    const c = [1, 2, 8, 4];
+    const comparison = compareReads([a, b, c]);
+    expect(comparison.identical).toBe(false);
+    expect(comparison.firstDifference).toBe(1);
+    expect(comparisonReport([a, b, c])).toContain('$0001');
+  });
+
+  it('catches a difference only visible in the pair of later reads', () => {
+    const a = [1, 2, 3, 4];
+    const b = [1, 2, 3, 9]; // differs from the first at 3
+    const c = [1, 2, 8, 9]; // equal to b at 3, but differs from the first at 2
+    const comparison = compareReads([a, b, c]);
+    expect(comparison.firstDifference).toBe(2);
+    expect(comparisonReport([a, b, c])).toBe('Reads differ from $0002 — 3 reads compared.');
+  });
+
+  it('treats an empty batch as identical', () => {
+    expect(compareReads([])).toEqual({ identical: true, firstDifference: null });
   });
 });

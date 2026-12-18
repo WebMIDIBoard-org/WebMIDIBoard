@@ -18,11 +18,14 @@ import type {
 import { recordTransport } from '../../../transport';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
+  comparisonReport,
+  compareReads,
   formatHexView,
   progressText,
   sessionStatusText,
   transportStatusText,
   unitIdText,
+  type ReadComparison,
 } from './view-model';
 
 /**
@@ -74,6 +77,10 @@ export interface CaptureSnapshot {
   readonly raw: Uint8Array | null;
   /** The hex view of `raw` (formatted rows); `null` with no read yet. */
   readonly hexView: string | null;
+  /** The last Read ×3 comparison, or `null` until one has completed. */
+  readonly comparison: ReadComparison | null;
+  /** The one-line stability report; empty until a comparison exists. */
+  readonly comparisonText: string;
 }
 
 export interface CaptureProgress {
@@ -101,6 +108,8 @@ export class CaptureController {
   private readonly isMock: boolean;
   private busy = false;
   private lastRaw: Uint8Array | null = null;
+  private lastReads: Uint8Array[] = [];
+  private comparison: ReadComparison | null = null;
   private lastError: string | null = null;
   private progress: CaptureProgress | null = null;
   private readonly listeners = new Set<(snapshot: CaptureSnapshot) => void>();
@@ -157,6 +166,8 @@ export class CaptureController {
       progress: this.progress,
       raw: this.lastRaw,
       hexView: this.lastRaw ? formatHexView(this.lastRaw) : null,
+      comparison: this.comparison,
+      comparisonText: this.comparison ? comparisonReport(this.lastReads) : '',
     };
   }
 
@@ -212,6 +223,47 @@ export class CaptureController {
       this.lastError = null;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
+  /**
+   * Reads the full region three times back-to-back and compares the reads
+   * (the stability check). The newest read becomes `raw`/`hexView`; the
+   * comparison drives the report line. Failures surface in `error`; the
+   * method never throws.
+   */
+  async readAllThree(): Promise<void> {
+    if (this.busy) return;
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit first.';
+      this.emit();
+      return;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.progress = null;
+    this.comparison = null;
+    this.emit();
+    try {
+      const reads: Uint8Array[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        const bytes =
+          i === 0 && this.session.state !== 'ready'
+            ? await this.session.connect()
+            : await this.session.refresh();
+        reads.push(Uint8Array.from(bytes)); // Copy — the session reuses its buffer.
+      }
+      this.lastReads = reads;
+      this.lastRaw = reads.at(-1) ?? this.lastRaw;
+      this.comparison = compareReads(reads);
+      this.lastError = null;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+      this.comparison = null;
     } finally {
       this.busy = false;
       this.progress = null;

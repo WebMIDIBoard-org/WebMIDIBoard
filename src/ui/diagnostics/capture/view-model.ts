@@ -121,3 +121,59 @@ export function captureFileBase(label: string): string {
 export function fileNameFor(label: string, extension: string): string {
   return `${captureFileBase(label)}.${extension}`;
 }
+
+/**
+ * The index of the first byte where two reads differ, or `null` when they
+ * are identical. A length mismatch is a difference at the shorter length.
+ */
+export function findFirstDifference(
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+): number | null {
+  const limit = Math.min(a.length, b.length);
+  for (let i = 0; i < limit; i += 1) {
+    if (a[i] !== b[i]) return i;
+  }
+  return a.length === b.length ? null : limit;
+}
+
+/** A region offset as four-digit uppercase hex with a `$`, e.g. `$0842`. */
+export function formatOffset(offset: number): string {
+  return `$${offset.toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
+/** The outcome of comparing repeated reads of the same region. */
+export interface ReadComparison {
+  /** `true` when every read is byte-identical to the first. */
+  readonly identical: boolean;
+  /** The first offset at which any read differs from the first, else null. */
+  readonly firstDifference: number | null;
+}
+
+/**
+ * Compares a batch of repeated reads, each against the first. Two reads that
+ * differ from each other must differ from the first, so this finds the
+ * earliest differing offset of the whole batch.
+ */
+export function compareReads(reads: ReadonlyArray<ArrayLike<number>>): ReadComparison {
+  let firstDifference: number | null = null;
+  for (let i = 1; i < reads.length; i += 1) {
+    const diff = findFirstDifference(reads[0], reads[i]);
+    if (diff !== null && (firstDifference === null || diff < firstDifference)) {
+      firstDifference = diff;
+    }
+  }
+  return { identical: firstDifference === null, firstDifference };
+}
+
+/**
+ * The one-line stability report the page shows under the Read ×3 button:
+ * all reads agree, or the first offset where they stop agreeing.
+ */
+export function comparisonReport(reads: ReadonlyArray<ArrayLike<number>>): string {
+  const comparison = compareReads(reads);
+  if (comparison.identical) {
+    return `All ${reads.length} reads identical — the unit reads stably.`;
+  }
+  return `Reads differ from ${formatOffset(comparison.firstDifference ?? 0)} — ${reads.length} reads compared.`;
+}
