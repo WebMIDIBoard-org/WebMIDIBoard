@@ -4,14 +4,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   CaptureController,
+  createMockBoardRegion,
   MOCK_UNIT_ID,
   MockBoardTransport,
 } from '../src/ui/diagnostics/capture';
+import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
 import type { MidiPortInfo } from '../src/transport';
 
-function connectController(options?: { respondToReads: boolean }) {
-  const board = new MockBoardTransport(options);
-  const controller = new CaptureController(board, { isMock: true });
+function connectController(
+  boardOptions?: { respondToReads: boolean },
+  controllerOptions: CaptureControllerOptions = {},
+) {
+  const board = new MockBoardTransport(boardOptions);
+  const controller = new CaptureController(board, { isMock: true, ...controllerOptions });
   return { board, controller };
 }
 
@@ -99,5 +104,94 @@ describe('CaptureController (scaffold)', () => {
     expect(ports[0]?.name).toBe('MIDIBoard (mock) — MIDI IN');
     expect(ports[0]?.manufacturer).toBe('Kurzweil (mock)');
     expect(ports[0]?.connection).toBe('open');
+  });
+});
+
+describe('CaptureController (read all)', () => {
+  it('reads the full 8192-byte region into raw and the hex view', async () => {
+    const { controller } = connectController();
+    expect(controller.snapshot.canRead).toBe(false); // Not connected yet.
+    await controller.connect();
+    expect(controller.snapshot.canRead).toBe(true);
+    await controller.readAll();
+    const snapshot = controller.snapshot;
+    expect(snapshot.sessionState).toBe('ready');
+    expect(snapshot.raw).toBeInstanceOf(Uint8Array);
+    expect(snapshot.raw?.length).toBe(8192);
+    // The mock region is deterministic — the read must reproduce it exactly.
+    expect(snapshot.raw).toEqual(createMockBoardRegion());
+    const lines = snapshot.hexView?.split('\n') ?? [];
+    expect(lines).toHaveLength(512);
+    expect(lines[0]?.startsWith('0000: 2A')).toBe(true);
+    expect(snapshot.error).toBeNull();
+    expect(snapshot.progress).toBeNull();
+    expect(snapshot.canRead).toBe(true); // A finished read re-enables itself.
+  });
+
+  it('reports progress once per 512-byte chunk, up to 8192', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    const seen: number[] = [];
+    const unsubscribe = controller.onChange((s) => {
+      if (s.progress !== null) seen.push(s.progress.bytesRead);
+    });
+    await controller.readAll();
+    unsubscribe();
+    // The final 100% snapshot is emitted once for the progress event and once
+    // for the session's transition to ready — collapse consecutive duplicates.
+    const distinct = seen.filter((value, i) => seen[i - 1] !== value);
+    expect(distinct).toEqual(Array.from({ length: 16 }, (_, i) => (i + 1) * 512));
+    expect(controller.snapshot.progress).toBeNull(); // Cleared when the read ends.
+  });
+
+  it('refuses to read before the unit is connected', async () => {
+    const { controller } = connectController();
+    await controller.readAll();
+    const snapshot = controller.snapshot;
+    expect(snapshot.error).toBe('Connect to the unit first.');
+    expect(snapshot.sessionState).toBe('disconnected');
+    expect(snapshot.raw).toBeNull();
+    expect(snapshot.progress).toBeNull();
+  });
+
+  it('times out and reports the failure when the board stops answering', async () => {
+    const { controller } = connectController(
+      { respondToReads: false },
+      { sessionOptions: { timeoutMs: 50 } },
+    );
+    await controller.connect(); // The probe is still answered — the board is alive.
+    expect(controller.snapshot.transportState).toBe('ready');
+    await controller.readAll();
+    const snapshot = controller.snapshot;
+    expect(snapshot.sessionState).toBe('error');
+    expect(snapshot.error).toMatch(/timed out/i);
+    expect(snapshot.raw).toBeNull();
+    expect(snapshot.progress).toBeNull();
+    expect(snapshot.canRead).toBe(true); // The user can retry.
+  });
+
+  it('re-reads (refresh) from a session that is already in sync', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    await controller.readAll();
+    await controller.readAll(); // Refresh path, not a fresh connect.
+    const snapshot = controller.snapshot;
+    expect(snapshot.sessionState).toBe('ready');
+    expect(snapshot.raw).toEqual(createMockBoardRegion());
+    expect(snapshot.error).toBeNull();
+  });
+
+  it('is busy while a read is in flight, and recovers after the timeout', async () => {
+    const { controller } = connectController(
+      { respondToReads: false },
+      { sessionOptions: { timeoutMs: 300 } },
+    );
+    await controller.connect();
+    const pending = controller.readAll();
+    expect(controller.snapshot.busy).toBe(true);
+    expect(controller.snapshot.canRead).toBe(false);
+    await pending;
+    expect(controller.snapshot.busy).toBe(false);
+    expect(controller.snapshot.canRead).toBe(true);
   });
 });

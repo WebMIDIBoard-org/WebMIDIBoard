@@ -266,15 +266,20 @@ export class MockBoardTransport implements MidiTransport {
     this.send(buildRead(0x201f, 1, 0x00));
   }
 
+  /** The probe is a 14-byte Read-Memory request (eight *packed* nibbles). */
   private isProbe(message: Uint8Array): boolean {
-    return (
-      message.length === HEADER_SIZE + 8 + 2 + 1 &&
-      message[4] === MSG_READ &&
-      message[HEADER_SIZE] === 0x20 &&
-      message[HEADER_SIZE + 1] === 0x1f &&
-      message[HEADER_SIZE + 2] === 0x00 &&
-      message[HEADER_SIZE + 3] === 0x01
-    );
+    if (message.length !== HEADER_SIZE + 8 + 1 || message[4] !== MSG_READ) {
+      return false;
+    }
+    let header: Uint8Array;
+    try {
+      header = unpackNibbles(message.subarray(HEADER_SIZE, HEADER_SIZE + 8));
+    } catch {
+      return false;
+    }
+    const address = (header[0] << 8) | header[1];
+    const count = (header[2] << 8) | header[3];
+    return address === 0x201f && count === 1;
   }
 
   /** Confirm the unit from the probe reply and settle into `ready`. */
@@ -288,12 +293,15 @@ export class MockBoardTransport implements MidiTransport {
     ) {
       return;
     }
-    if (
-      message[HEADER_SIZE] !== 0x20 ||
-      message[HEADER_SIZE + 1] !== 0x1f
-    ) {
+    let header: Uint8Array;
+    try {
+      header = unpackNibbles(message.subarray(HEADER_SIZE, HEADER_SIZE + 8));
+    } catch {
       return;
     }
+    const address = (header[0] << 8) | header[1];
+    const count = (header[2] << 8) | header[3];
+    if (address !== 0x201f || count !== 1) return;
     this.confirmedUnitId = message[2];
     this.setState('ready');
   }
@@ -345,7 +353,8 @@ export class MockBoardTransport implements MidiTransport {
     reply[2] = this.confirmedUnitId ?? MOCK_UNIT_ID;
     reply[3] = PRODUCT_ID;
     reply[4] = MSG_WRITE;
-    reply.set(header, HEADER_SIZE);
+    // The reply echoes the request's eight *packed* header nibbles verbatim.
+    reply.set(message.subarray(HEADER_SIZE, HEADER_SIZE + 8), HEADER_SIZE);
     reply.set(data, HEADER_SIZE + 8);
     reply[reply.length - 1] = EOX;
     return reply;

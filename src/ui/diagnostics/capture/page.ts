@@ -50,6 +50,11 @@ export function createCapturePage(
     text: controller.snapshot.transportStatus,
   });
   const closeButton = element('button', { text: 'Disconnect' });
+  const readButton = element('button', { text: 'Read all' });
+  const progressLine = element('p', { className: 'capture-status' });
+  const sessionStatus = element('p', { className: 'capture-status' });
+  const hexPre = element('pre', { attrs: { id: 'capture-hex' } });
+  hexPre.hidden = true;
 
   const connectRow = element('div', { className: 'capture-row' });
   connectRow.append(
@@ -59,6 +64,8 @@ export function createCapturePage(
     outputSelect,
     connectButton,
   );
+  const readRow = element('div', { className: 'capture-row' });
+  readRow.append(readButton);
 
   el.append(
     style(),
@@ -67,6 +74,10 @@ export function createCapturePage(
     mockBadge,
     connectRow,
     transportStatus,
+    readRow,
+    progressLine,
+    sessionStatus,
+    hexPre,
     closeButton,
   );
 
@@ -74,6 +85,7 @@ export function createCapturePage(
   // never fights the user's open dropdown.
   const inputKey: { current: string } = { current: '' };
   const outputKey: { current: string } = { current: '' };
+  let lastHexRaw: Uint8Array | null = null;
 
   function render(snapshot: CaptureSnapshot): void {
     transportStatus.textContent = snapshot.transportStatus;
@@ -93,6 +105,19 @@ export function createCapturePage(
     );
     connectButton.disabled = !snapshot.canConnect || snapshot.busy;
     closeButton.disabled = !snapshot.canClose;
+    readButton.disabled = !snapshot.canRead || snapshot.busy;
+    progressLine.textContent = snapshot.progress?.text ?? '';
+    sessionStatus.textContent = snapshot.sessionStatus;
+    if (snapshot.raw !== lastHexRaw) {
+      lastHexRaw = snapshot.raw;
+      if (snapshot.hexView !== null) {
+        hexPre.replaceChildren(snapshot.hexView);
+        hexPre.hidden = false;
+      } else {
+        hexPre.replaceChildren();
+        hexPre.hidden = true;
+      }
+    }
   }
 
   const unsubscribe = controller.onChange(render);
@@ -120,6 +145,9 @@ export function createCapturePage(
   });
   connectButton.addEventListener('click', () => {
     void controller.connect();
+  });
+  readButton.addEventListener('click', () => {
+    void controller.readAll();
   });
   closeButton.addEventListener('click', () => {
     controller.close();

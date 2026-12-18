@@ -9,9 +9,16 @@ export type { CapturePageOptions } from './page';
 export { CaptureController } from './controller';
 export type {
   CaptureControllerOptions,
+  CaptureProgress,
   CaptureSnapshot,
   CaptureTransport,
 } from './controller';
 export { MockBoardTransport, MOCK_UNIT_ID, createMockBoardRegion } from './mock-board';
 export type { MockBoardOptions } from './mock-board';
-export { transportStatusText, unitIdText } from './view-model';
+export {
+  formatHexView,
+  progressText,
+  sessionStatusText,
+  transportStatusText,
+  unitIdText,
+} from './view-model';

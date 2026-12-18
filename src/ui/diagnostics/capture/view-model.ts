@@ -2,6 +2,8 @@
 // from state. Pure — no DOM, no device, no timers. The controller feeds these
 // its state; the page renders the returned text.
 
+import { REGION_SIZE } from '../../../sysex';
+import type { DeviceSessionState } from '../../../sync';
 import type { MidiTransportState } from '../../../transport';
 
 /**
@@ -45,4 +47,58 @@ export function transportStatusText(
     case 'closed':
       return 'The session is closed.';
   }
+}
+
+/**
+ * The read status line for the current sync session state. The `error` is the
+ * message of the session's most recent failure, shown only while the session
+ * sits in `error`.
+ */
+export function sessionStatusText(
+  state: DeviceSessionState,
+  error: string | null,
+): string {
+  switch (state) {
+    case 'disconnected':
+      return `Not synced. Press Read all to read the unit’s ${REGION_SIZE}-byte Setup memory.`;
+    case 'connecting':
+    case 'syncing':
+      return 'Reading the unit…';
+    case 'ready':
+      return `In sync — ${REGION_SIZE} bytes read; the hex view below is current.`;
+    case 'error':
+      return `Read failed${error ? ` — ${error}` : ''}. Press Read all to retry.`;
+  }
+}
+
+/**
+ * The read progress line: bytes read of the 8192-byte region, with a
+ * rounded percent.
+ */
+export function progressText(bytesRead: number, totalBytes: number): string {
+  const percent = Math.round((100 * bytesRead) / totalBytes);
+  return `Reading ${bytesRead} of ${totalBytes} bytes (${percent}%)`;
+}
+
+/**
+ * The hex view for the read pane: rows of `lineLength` bytes, each prefixed
+ * by a four-digit uppercase row offset, space-separated uppercase two-digit
+ * bytes — 512 rows for the 8192-byte Setup region at the default of 16.
+ */
+export function formatHexView(bytes: ArrayLike<number>, lineLength = 16): string {
+  if (!Number.isInteger(lineLength) || lineLength < 1) {
+    throw new RangeError(
+      `formatHexView: lineLength ${lineLength} must be a positive integer`,
+    );
+  }
+  const lines: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += lineLength) {
+    const end = Math.min(offset + lineLength, bytes.length);
+    const row = Array.from(
+      { length: end - offset },
+      (_, i) => bytes[offset + i].toString(16).toUpperCase().padStart(2, '0'),
+    ).join(' ');
+    lines.push(`${offset.toString(16).toUpperCase().padStart(4, '0')}: ${row}`);
+  }
+  return lines.join('\n');
 }
