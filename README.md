@@ -37,6 +37,9 @@ WebMIDIBoard needs the [Web MIDI API](https://developer.mozilla.org/en-US/docs/W
 
 Open the app from the HTTPS site address in the [Quick start](#quick-start), not from a downloaded copy or any local file.
 
+For a read-only check and instructions for saving a backup, see the
+[hardware capture guide](docs/hardware-validation.md).
+
 ## Privacy
 
 Everything runs locally in your browser. The page makes no network requests of its own and sends no data anywhere — your unit's settings travel only over the MIDI cable, between your browser and the MIDIBoard. The production build enforces this with a strict Content Security Policy that forbids the page from connecting to any network origin.

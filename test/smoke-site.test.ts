@@ -6,7 +6,6 @@ import {
   checkNotFound,
   checkReadyMarker,
   checkTitle,
-  checkUrl,
   chromeArgs,
   findChromeBin,
   resolveStaticPath,
@@ -61,7 +60,6 @@ const siteFiles: Record<string, string> = {
   'index.html': indexHtml,
   'assets/index-abc123.js': 'console.log("WebMIDIBoard");\n',
   'assets/index-def456.css': 'body { color: red; }\n',
-  'check.html': '<!doctype html><html><head><title>Check</title></head><body></body></html>',
 };
 
 describe('tools/smoke-site.mjs — static server', () => {
@@ -76,10 +74,10 @@ describe('tools/smoke-site.mjs — static server', () => {
     });
 
     it('routes base-absolute file paths', () => {
-      const file = sampleTree({ 'index.html': indexHtml, 'check.html': 'check' });
-      const route = resolveStaticPath('/WebMIDIBoard/check.html', { root: file });
+      const file = sampleTree({ 'index.html': indexHtml, 'assets/example.js': 'example' });
+      const route = resolveStaticPath('/WebMIDIBoard/assets/example.js', { root: file });
       expect(route.status).toBe(200);
-      expect(route.file).toBe(join(file, 'check.html'));
+      expect(route.file).toBe(join(file, 'assets/example.js'));
     });
 
     it('ignores query strings and fragments', () => {
@@ -95,7 +93,7 @@ describe('tools/smoke-site.mjs — static server', () => {
     });
 
     it('refuses paths outside the base path', () => {
-      const route = resolveStaticPath('/other/check.html', context);
+      const route = resolveStaticPath('/other/example.js', context);
       expect(route.status).toBe(404);
       expect(route.reason).toContain('outside the base path');
     });
@@ -144,7 +142,7 @@ describe('tools/smoke-site.mjs — static server', () => {
       const site = await serveTree(siteFiles);
       const missing = await fetch(site.url(`${DEFAULT_BASE}nope.js`));
       expect(missing.status).toBe(404);
-      const outside = await fetch(site.url('/other/check.html'));
+      const outside = await fetch(site.url('/other/example.js'));
       expect(outside.status).toBe(404);
     });
 
@@ -152,9 +150,9 @@ describe('tools/smoke-site.mjs — static server', () => {
       const site = await serveTree(siteFiles);
       await fetch(site.url(`${DEFAULT_BASE}`)); // 200 — not recorded
       await fetch(site.url(`${DEFAULT_BASE}nope.js`));
-      await fetch(site.url('/other/check.html'));
+      await fetch(site.url('/other/example.js'));
       await fetch(site.url(`${DEFAULT_BASE}assets/index-abc123.js`)); // 200 — not recorded
-      expect(site.notFound).toEqual([`${DEFAULT_BASE}nope.js`, '/other/check.html']);
+      expect(site.notFound).toEqual([`${DEFAULT_BASE}nope.js`, '/other/example.js']);
     });
 
     it('refuses path traversal through the live server', async () => {
@@ -274,15 +272,7 @@ describe('tools/smoke-site.mjs — static server', () => {
       });
     });
 
-    describe('checkUrl', () => {
-      it('accepts a 200 and rejects a 404', async () => {
-        const site = await serveTree(siteFiles);
-        expect(await checkUrl(site.url(`${DEFAULT_BASE}check.html`))).toEqual([]);
-        const errors = await checkUrl(site.url(`${DEFAULT_BASE}nope.js`));
-        expect(errors).toHaveLength(1);
-        expect(errors[0]).toContain('404');
-      });
-    });
+
   });
 
   describe('runSmokeTest (fake runner)', () => {

@@ -189,7 +189,6 @@ describe('tools/check-dist.mjs', () => {
         'index.html': indexHtml(),
         'assets/index-abc123.js': goodJs,
         'assets/index-def456.css': 'body { color: red; }',
-        'check.html': '<!doctype html><html><head></head><body></body></html>',
       });
       const result = checkDistTree(dir);
       expect(result).toEqual({ ok: true, errors: [] });

@@ -103,9 +103,6 @@ export function checkTitle(dom: string, expectedTitle: string): string[];
 /** Errors unless the site recorded zero 404s. */
 export function checkNotFound(site: { notFound: string[] }): string[];
 
-/** Errors unless `url` responds with `expected` status (default 200). */
-export function checkUrl(url: string, expected?: number): Promise<string[]>;
-
 /** Outcome of `runSmokeTest`: every assertion's errors, aggregated. */
 export interface SmokeResult {
   ok: boolean;

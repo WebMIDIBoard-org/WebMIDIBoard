@@ -12,8 +12,7 @@
  *      (set by `src/main.ts` after initialization);
  *   2. the dumped document's `<title>` matches the title of `dist/index.html`;
  *   3. the static server recorded **zero** 404s — every request the browser
- *      made (document + every asset) resolved under the base path; and
- *   4. `GET <base>check.html` (the `public/` capability probe) returns 200.
+ *      made (document + every asset) resolved under the base path.
  *
  * The Chrome binary is the runner's preinstalled `google-chrome` (the GitHub
  * runner image ships it); `CHROME_BIN` overrides it, which lets a local
@@ -324,23 +323,6 @@ export function checkNotFound(site) {
 }
 
 /**
- * GET `url` (global fetch; localhost only) and return errors unless the
- * response status equals `expected`.
- */
-export async function checkUrl(url, expected = 200) {
-  let response;
-  try {
-    response = await fetch(url);
-  } catch (error) {
-    return [`${url} is unreachable: ${error.message}`];
-  }
-  if (response.status !== expected) {
-    return [`${url} returned ${response.status} (expected ${expected})`];
-  }
-  return [];
-}
-
-/**
  * Run the whole smoke flow: serve `distDir` under `base`, load the root URL
  * with `runner(url) → dumped DOM` (headless Chrome in CI; a fake in tests),
  * and collect every assertion's errors. Never throws; resolves with
@@ -368,7 +350,6 @@ export async function runSmokeTest({ distDir, base = DEFAULT_BASE, runner } = {}
       ...checkReadyMarker(dumpedDom),
       ...(expectedTitle === null ? [] : checkTitle(dumpedDom, expectedTitle)),
       ...checkNotFound(site),
-      ...(await checkUrl(site.url(`${site.base}check.html`))),
     ];
     return { ok: errors.length === 0, errors, notFound: site.notFound };
   } finally {
@@ -411,7 +392,7 @@ export async function main() {
   });
   if (result.ok) {
     console.log(
-      `smoke-site: OK — data-app-ready set, title matches, zero 404s, check.html 200.`,
+      `smoke-site: OK — data-app-ready set, title matches, zero 404s.`,
     );
     return;
   }

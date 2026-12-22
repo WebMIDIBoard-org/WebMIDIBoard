@@ -42,8 +42,7 @@ export default defineConfig(({ mode }) => ({
  * Production Content-Security-Policy for the deployed app page (index.html).
  * `connect-src 'none'` enforces the zero-network design; the `unsafe-inline`
  * style allowance covers inline style attributes in the UI. Files in `public/`
- * (e.g. check.html) are copied to `dist/` verbatim, so only index.html gets
- * the meta.
+ * are copied to `dist/` verbatim, so only index.html gets the meta.
  */
 export const CSP_META_CONTENT = [
   "default-src 'self'",
