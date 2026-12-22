@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Simplify hardware verification with source-first checks and a single read-only smoke check. See [hardware validation](docs/hardware-validation.md).
+- Put hardware capture steps and a short results template in the [hardware capture guide](docs/hardware-validation.md).
 
 ### Changed
 
