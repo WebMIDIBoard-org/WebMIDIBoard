@@ -9,7 +9,7 @@ const tables = parseTables(markdown).filter(t => /^(1|2)(\.|$)/.test(t.section ?
 const source = {
   path,
   sha256: createHash('sha256').update(markdown).digest('hex'),
-  firmwareCommit: markdown.match(/commit ([a-f0-9]{7,40})/i)?.[1] ?? null,
+  firmwareCommit: markdown.match(/commit `?([a-f0-9]{7,40})`?/i)?.[1] ?? null,
 };
 const unparsed = [];
 function number(cell) {
