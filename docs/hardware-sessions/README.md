@@ -40,7 +40,7 @@ and keep the files.
 
 ## Where sessions run
 
-All sessions run on the deployed site: <https://seanrutsch.github.io/WebMIDIBoard/>.
+All sessions run on the deployed site: <https://webmidiboard-org.github.io/WebMIDIBoard/>.
 
 The capture page (the site's main page) is strictly read-only: it can only
 read from the unit. WebMIDI SysEx does not work from `localhost` or `file://`,

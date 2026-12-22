@@ -23,7 +23,7 @@ first built to test (the step 14 runbook) is **not viable**:
 - On `localhost` SysEx was likewise **refused** in the browsers that were checked.
 
 So the app is distributed as a static site over **HTTPS** on GitHub Pages
-(<https://seanrutsch.github.io/WebMIDIBoard/>), and this probe now runs against that
+(<https://webmidiboard-org.github.io/WebMIDIBoard/>), and this probe now runs against that
 origin rather than a local file. The origin check still needs a real desktop browser,
 but **no MIDI device**: an empty port list is a pass, not a failure.
 
@@ -43,7 +43,7 @@ Run the page in each of these desktop browsers:
 For **each** supported browser (Chrome, Edge, Firefox), repeat these steps:
 
 1. Open the probe on the deployed site:
-   <https://seanrutsch.github.io/WebMIDIBoard/check.html>. The deployed HTTPS origin
+   <https://webmidiboard-org.github.io/WebMIDIBoard/check.html>. The deployed HTTPS origin
    is the only origin that yields a real SysEx verdict. A local `npm run preview`
    serves the same page under `/WebMIDIBoard/`, but that is a non-secure origin, so
    it cannot confirm SysEx — use it only to check storage/downloads.

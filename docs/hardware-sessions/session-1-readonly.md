@@ -12,7 +12,7 @@ on any unexpected reply.
 2. Back up the unit before anything else: download its current state and
    save the files under `backups/`. Do not continue until the backup is saved.
 3. Open the deployed capture page —
-   <https://seanrutsch.github.io/WebMIDIBoard/> — pick the unit's input and
+   <https://webmidiboard-org.github.io/WebMIDIBoard/> — pick the unit's input and
    output ports, click **Connect**, and wait for the unit ID in the status line.
 4. Click **Read ×3**. The page compares the three reads; they must be
    identical. If they differ, stop and find out why (a loose cable, a unit in

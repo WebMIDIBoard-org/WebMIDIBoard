@@ -4,7 +4,7 @@ Instructions for autonomous coding agents (Claude Code, Codex, Copilot, and simi
 
 ## Project
 
-WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard: a TypeScript + Vite app with a vanilla-DOM UI, zero runtime dependencies, and a Vitest-only test suite. It edits the user's own device over WebMIDI SysEx and is published as a static site on GitHub Pages — <https://seanrutsch.github.io/WebMIDIBoard/> (deployed from `main`); users install nothing. Merging to `main` ships the site.
+WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBoard: a TypeScript + Vite app with a vanilla-DOM UI, zero runtime dependencies, and a Vitest-only test suite. It edits the user's own device over WebMIDI SysEx and is published as a static site on GitHub Pages — <https://webmidiboard-org.github.io/WebMIDIBoard/> (deployed from `main`); users install nothing. Merging to `main` ships the site.
 
 The repository today contains the distribution infrastructure (toolchain, GitHub Pages build and deploy, production-build validation, headless smoke test) plus a minimal starter entry (`index.html`, `src/main.ts`, `src/version.ts`). The device domain core and editor UI are the intended modules listed in the [repository layout](#repository-layout) section below.
 

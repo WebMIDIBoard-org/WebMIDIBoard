@@ -8,7 +8,7 @@ It supports the Kurzweil MIDIBoard running **software v3.0**.
 
 WebMIDIBoard is a website, not a program: there is nothing to install.
 
-1. Open <https://seanrutsch.github.io/WebMIDIBoard/> in a current **Chrome** or **Edge** (any Chromium-based browser), or **Firefox**. You must open the site from this exact HTTPS address — WebMIDI SysEx does not work from any other origin.
+1. Open <https://webmidiboard-org.github.io/WebMIDIBoard/> in a current **Chrome** or **Edge** (any Chromium-based browser), or **Firefox**. You must open the site from this exact HTTPS address — WebMIDI SysEx does not work from any other origin.
 2. When the browser shows its MIDI permission prompt — the page asking for access to your MIDI devices, including system-exclusive (SysEx) messages — choose **Allow** (or OK) to grant access; the browser then remembers the decision for this site.
 
 ## Connect your MIDIBoard
@@ -45,7 +45,7 @@ Everything runs locally in your browser. The page makes no network requests of i
 
 WebMIDIBoard is in early development. The site is live and the project's foundation is in place — the build toolchain, the GitHub Pages deployment, production-build validation, and a device memory layout documented from the Kurzweil's own firmware source — but the editor itself is still under construction: the deployed page is a read-only capture tool — it can connect to a MIDIBoard, read the unit's 8192-byte Setup memory, save the read as a file (raw bytes, SysEx bulk dump, or session log), and check that repeated reads agree — but it cannot edit anything yet. The [Quick start](#quick-start) above describes the experience as those features land.
 
-Please report problems and request features in the [issue tracker](https://github.com/seanrutsch/WebMIDIBoard/issues).
+Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).
 
 ## Building from source
 
