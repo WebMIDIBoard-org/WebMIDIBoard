@@ -93,6 +93,10 @@ auxiliary instrument number by subtracting `#129-90` (so 1–89 and A1–A89 bec
 contiguous indices 0–177) before multiplying by the record size; `SETLADR` does the
 same for lists (`#90`, then auxiliary `#118`). The bank is carried in the setup's
 item-reference byte (bit 7, §1.4) and in the display ("A" prefix).
+Both address routines multiply the sequential index by the record size and add
+the group base. The last main record ends at the first auxiliary record, and the
+last auxiliary record ends at the next stored section. The boundary vectors
+check these source-derived positions against the generated layout.
 
 Separate from these groups are the **bin banks** at the start of the region (§1.2):
 bank *b* (displayed 1–3), bin *j* (0–9) is one byte at `$2000 + (b−1)×10 + j`, holding a
