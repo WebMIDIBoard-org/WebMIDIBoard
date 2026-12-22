@@ -1,8 +1,8 @@
 # Hardware session log format
 
-The format of the session logs kept under `docs/hardware-sessions/`, and of
-the logs the app's `recordTransport` produces at runtime (`src/transport/`,
-plan step 27). A session log is the complete wire-level record of a
+This describes the logs the app's `recordTransport` produces at runtime
+(`src/transport/`). For capture and storage instructions, see the
+[hardware capture guide](../hardware-validation.md). A session log is the complete wire-level record of a
 conversation with a MIDIBoard: every complete raw message, in both
 directions, in the order it happened.
 

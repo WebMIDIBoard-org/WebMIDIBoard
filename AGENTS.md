@@ -84,7 +84,8 @@ Do not assume these modules exist:
 
 ## Hardware safety
 
-Use [hardware validation](docs/hardware-validation.md) to select offline checks first.
+Use the [hardware capture guide](docs/hardware-validation.md) for live checks and results.
+Run offline checks first.
 Only mark observations from a real unit as `hw`.
 
 Do not assume access to a MIDIBOARD unit — the maintainer has one, agents generally do not. When a unit is attached and being exercised:

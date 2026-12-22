@@ -59,10 +59,9 @@ The test suite runs with Vitest and **needs no hardware and no MIDI device**. Al
 ### Hardware testing
 
 Run source-derived checks and the fake-transport tests first. For physical
-behavior, follow [hardware validation](docs/hardware-validation.md). The
-[read-only check](docs/hardware-sessions/session-1-readonly.md) needs one
-connection and one full read. Before any write, validate a private full backup
-and use an expendable scratch slot. Keep raw dumps and logs out of commits.
+behavior, follow the [hardware capture guide](docs/hardware-validation.md).
+It includes the read steps and a short results template. Keep raw dumps and
+logs out of commits.
 
 ## Deployment
 
