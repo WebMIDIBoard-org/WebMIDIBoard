@@ -48,9 +48,9 @@ Everything runs locally in your browser. The page makes no network requests of i
 
 WebMIDIBoard is in early development. The current site provides memory capture
 and a [Hardware verification page](https://webmidiboard-org.github.io/WebMIDIBoard/#/diagnostics).
-The diagnostic tests sampled values in scratch records and downloads a
-per-test report. It requires a private backup and restores the records after
-successful checks. The full editor remains under construction. Physical
+The diagnostic tests sampled record and global master values, including the
+SysEx unit ID, and downloads a per-test report. It requires a private backup
+and provides guarded master recovery after an interruption. The full editor remains under construction. Physical
 verification is pending.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).

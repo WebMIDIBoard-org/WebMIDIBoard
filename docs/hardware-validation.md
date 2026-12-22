@@ -1,8 +1,8 @@
 # Hardware capture and results
 
 Use this guide to read a MIDIBOARD and record what happened. The capture
-controls only read the unit. The separate verification page writes scratch records. A full read contains your settings, so keep the downloaded
-files private.
+controls only read the unit. The separate verification page writes scratch records and global master settings.
+A full read contains your settings, so keep downloaded files private.
 
 ## Before you start
 
@@ -75,57 +75,61 @@ unless the check calls for them and you have a recovery plan.
 
 ## Automated hardware verification
 
-Open the published site and select **Hardware verification** from the main
-navigation. The page is included in the same GitHub Pages build as the editor.
-The run writes to selected main-bank scratch records. MIDI writes may bypass
-Memory Protect. Keep the unit idle and do not disconnect it during the run.
+Open **Hardware verification** from the published site's main navigation.
+Connect only the intended MIDIBOARD to the selected MIDI ports. Keep it idle
+and powered on. MIDI writes may bypass Memory Protect. The test temporarily
+changes global settings, including the SysEx unit ID.
 
-1. Connect the two MIDI cables and select the ports as described above. Click
-   **Connect** and allow SysEx access.
-2. Choose expendable Setup, Instrument, MIDI-list and arpeggiator-list slots.
-   The two list slots must differ. The suggested slots are editable.
-   Optionally enter the firmware version shown at startup.
+1. Connect both cables and select the ports. Click **Connect** and allow SysEx.
+2. Choose main-bank Setup, Instrument, MIDI-list and arpeggiator-list slots.
+   The two list slots must differ. Enter the firmware version if known.
 3. Click **Prepare backup**. The page reads the full image twice and checks
-   that both reads match and the checksum and v3 marker are valid.
-4. Click **Download test backup .bin** and save it privately outside the repo.
-   Check **I saved the private backup**, then click **Run verification**.
-5. Wait for the result. The page writes sampled values for each documented
-   field, reads back the entire scratch record after each write, restores each
-   record, and checks the full image at the end. It may take several minutes.
-6. Click **Download verification report**. Save the JSON file as
-   `docs/hardware-verification/report.json` in the WebMIDIBoard repository.
-   Review it for private information before committing. Never commit the
-   backup, SysEx dumps or session logs.
+   the marker and checksum.
+4. Download **test backup .bin** and save it privately outside the repo.
+   Confirm the backup and the isolated unit, then click **Run verification**.
+5. Wait for the report. The page checks sampled record values, restores each
+   record, then checks MP1 and MP2 and restores the full image. This can take
+   several minutes. Download the report even if the run failed.
+6. Save the report as `docs/hardware-verification/report.json` in the repo.
+   Inspect it for private data before committing. Keep backups, dumps and logs
+   outside the repo.
 
-The report records pass, fail or skipped for each sample and restoration
-check. It includes the build commit and the selected scratch slots. If a
-write, reply or comparison fails, the page stops sending writes and produces
-a report with remaining tests skipped. A failed or interrupted run can leave
-a scratch record changed. Keep the backup, inspect the unit and use an
-established recovery procedure before another run. The page does not attempt
-automatic recovery after a failure.
+### Interrupted runs and recovery
+
+A missing reply can occur after a write has reached the unit. The report
+records whether master recovery was verified or is required. While connected,
+the page attempts guarded master restoration after a master failure. A
+connection loss stops the run. Reconnect the same isolated unit and use
+**Guarded master recovery** on the diagnostic page with the private test
+backup. Confirm the device and click **Recover master settings**. Download the
+recovery receipt and retain it with the report.
+
+Recovery reads the complete image using the wildcard ID, checks its checksum
+and requires all differences to be limited to the test's master values and
+checksum. It restores MP1 before MP2 and verifies the full image. The active ID
+can differ from the stored MP2 until a panel save or power-up. The page probes
+the working ID again after writes. If recovery refuses or cannot be verified,
+stop and use the private backup with an established restore procedure. A
+failure during a scratch-record test can leave that record changed and needs
+separate recovery. Never rerun until the unit is restored. A closed browser
+cannot finish a report or recover automatically.
 
 ### Scope and limits
 
-The source-derived catalog in `src/verification/catalog.ts` covers stored
-Setup fields and item references, Instrument fields, MIDI-list fields and
-arpeggiator-list fields. Shared bits and split fields are tested in their
-record context. Values are representative samples, including tempo boundaries.
-The fixed arpeggiator marker is set for every arp probe and reported as
-skipped for independent editing.
+The source-derived catalog checks stored Setup fields and item references,
+Instrument fields, MIDI-list fields and arpeggiator-list fields. Shared bits
+and split fields are checked in record context. The fixed arpeggiator marker
+is set for every arp probe and skipped for independent editing. Global MP1
+samples cover the legal channel range and all channels. MP2 samples cover
+unit IDs including the wildcard. Each master write is followed by a complete
+image comparison.
 
-The global master parameters have no scratch slot and are skipped. Changing
-the SysEx ID can interrupt communication. The run uses main-bank records and
-does not exercise every slot, auxiliary-bank addressing, panel editing,
-runtime MIDI behavior, physical controls, or the protect switch. It checks
-storage and transport. The future editor codecs still need independent
-source-vector tests and comparison with these probes. A passing read-back
-alone cannot establish how the panel interprets a byte.
-
-After the report is saved, the agent reviews it with
-`npm run review:verification`, investigates failures and skipped coverage,
-and updates the layout evidence and implementation plan. Only real hardware
-observations may be tagged `hw`.
+The run uses main-bank records and samples values. It does not establish
+auxiliary-bank addressing, panel interpretation, runtime MIDI behavior,
+physical controls, protect behavior or production editor codec correctness.
+Those require separate evidence. The report records pass, fail and skipped
+checks and the build commit. The next agent reviews it with
+`npm run review:verification` and records the limits of real hardware evidence.
 
 ## Record the result
 
@@ -158,7 +162,7 @@ Run automated tests and compare the firmware routines with
 Only tag facts observed on a real unit as `hw`. Leave other physical behavior
 pending. A successful read does not verify writes or the physical protect switch.
 
-The automated verification page performs the scratch write checks described
+The automated verification page performs the storage and master checks described
 above. Bulk restore and physical protect behavior remain separate checks.
 Do not rely on Memory Protect to block MIDI writes.
 

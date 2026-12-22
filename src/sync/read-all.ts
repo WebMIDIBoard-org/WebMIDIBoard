@@ -59,6 +59,8 @@ export interface ReadAllOptions {
   timeoutMs?: number;
   /** SysEx unit ID (Master Parameter 2, `$00`–`$7F`). Defaults to `$00` (wildcard). */
   mp2?: number;
+  /** Optional diagnostic restriction for replies during an ID transition. */
+  allowedReplyIds?: readonly number[];
   /** Optional progress callback invoked after each chunk completes. */
   onProgress?: (bytesRead: number, totalBytes: number) => void;
 }
@@ -81,6 +83,7 @@ export function readChunk(
   count: number,
   mp2: number,
   timeoutMs: number,
+  allowedReplyIds?: readonly number[],
 ): Promise<Uint8Array> {
   if (!Number.isInteger(address) || !Number.isInteger(count) || count < 1 ||
       address < REGION_START || address + count > REGION_START + REGION_SIZE) {
@@ -150,6 +153,10 @@ export function readChunk(
         return;
       }
 
+      if (allowedReplyIds && !allowedReplyIds.includes(msg[2])) {
+        fail(new SyncError('malformed', 'Unexpected unit ID in read reply.'));
+        return;
+      }
       if (mp2 !== 0 && msg[2] !== 0 && msg[2] !== mp2) return;
 
       if (msg[4] === MSG_BULK_DUMP) {
@@ -263,6 +270,7 @@ export async function readAll(
       count,
       mp2,
       timeoutMs,
+      options.allowedReplyIds,
     );
     raw.set(chunk, offset);
     offset += count;

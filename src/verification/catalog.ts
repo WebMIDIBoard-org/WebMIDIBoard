@@ -169,8 +169,5 @@ function arpProbes(): Probe[] {
 
 export const PROBES: readonly Probe[] = [
   ...setupProbes(), ...instrumentProbes(), ...listProbes(), ...arpProbes(),
-  ...['MP1 Receive Program Change mapping', 'MP2 SysEx unit ID'].map((name, i): Probe => ({
-    id: 'MP' + (i + 1), group: 'master', name, samples: [],
-    unavailable: i === 0 ? 'Global setting has no scratch slot.' : 'Changing the unit ID can interrupt communication.',
-  })),
+
 ];

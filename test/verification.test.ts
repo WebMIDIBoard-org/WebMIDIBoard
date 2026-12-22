@@ -30,7 +30,7 @@ describe('verification catalog', () => {
         expect(PROBES.some((p) => p.group === group && (p.id === 'P' + id || p.id.startsWith('P' + id + '.')))).toBe(true);
       }
     }
-    expect(PROBES.filter((p) => p.group === 'master').every((p) => p.unavailable)).toBe(true);
+    expect(PROBES.filter((p) => p.group === 'master')).toHaveLength(0); // Master probes have a separate guarded path.
     expect(new Set(PROBES.map((p) => p.group + '.' + p.id)).size).toBe(PROBES.length);
   });
 
@@ -67,16 +67,17 @@ describe('verification runner', () => {
     expect(report.outcome).toBe('passed-with-limitations');
     expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(0);
     expect(report.results.filter((r) => r.status === 'skipped').map((r) => r.id))
-      .toEqual(['arp.P2', 'master.MP1', 'master.MP2']);
+      .toEqual(['arp.P2']);
     expect(report.results.filter((r) => r.status === 'pass').length).toBeGreaterThan(300);
     expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
-    expect(JSON.parse(reportFile(report)).format).toBe('webmidiboard-verification-v1');
+    expect(JSON.parse(reportFile(report)).format).toBe('webmidiboard-verification-v2');
     const offsets = scratchOffsets(slots);
     const addresses = writes(board).map((m) => {
       const h = unpackNibbles(m.subarray(HEADER_SIZE, HEADER_SIZE + 8));
       return (h[0] << 8 | h[1]) - 0x2000;
     });
-    expect(addresses.every((a) => Object.values(offsets).includes(a))).toBe(true);
+    expect(addresses.every((a) => [...Object.values(offsets), 30, 31].includes(a))).toBe(true);
+    expect(report.masterRecovery).toBe('verified');
     expect(reportFile(report)).not.toContain('MIDIBoard (mock)');
   });
 
@@ -96,7 +97,7 @@ describe('verification runner', () => {
     expect(invalid.outcome).toBe('failed');
     backup[0] ^= 1;
     const stale = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
-    expect(stale.results[0].detail).toContain('No writes sent');
+    expect(stale.results[0].detail).toContain('valid v3 backup');
     expect(writes(board)).toHaveLength(0);
   });
 
@@ -114,5 +115,107 @@ describe('verification runner', () => {
     expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(1);
     expect(report.results.some((r) => r.status === 'skipped' && r.detail?.includes('stopped'))).toBe(true);
     expect(writes(board)).toHaveLength(1);
+  });
+});
+
+function writeOffset(message: Uint8Array): number {
+  const h = unpackNibbles(message.subarray(HEADER_SIZE, HEADER_SIZE + 8));
+  return ((h[0] << 8) | h[1]) - 0x2000;
+}
+
+describe('master transitions and recovery', () => {
+  it.each(['immediate', 'stored-only'] as const)('restores %s ID behavior', async (masterIdBehavior) => {
+    const { board, backup } = await setupBoard(new MockBoardTransport({ allowWrites: true, masterIdBehavior }));
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(report.masterRecovery).toBe('verified');
+    expect(report.outcome).toBe('passed-with-limitations');
+    const masterWrites = writes(board).filter(m => [30, 31].includes(writeOffset(m)));
+    expect(masterWrites.every(m => m[2] === 0)).toBe(true);
+    expect(writeOffset(masterWrites.at(-1)!)).toBe(31);
+    expect(await readAll(board, { mp2: 0 })).toEqual(backup);
+  });
+
+  it('recovers after an unexpected ACK following an applied master write', async () => {
+    class BadAckBoard extends MockBoardTransport {
+      private corruptNext = false;
+      private injected = false;
+      override send(bytes: ArrayLike<number>): void {
+        const m = Uint8Array.from(bytes);
+        if (!this.injected && m[4] === MSG_WRITE && writeOffset(m) === 31) {
+          this.corruptNext = true;
+          this.injected = true;
+        }
+        super.send(m);
+      }
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          if (this.corruptNext && message[4] === 0x7f) {
+            this.corruptNext = false;
+            const bad = Uint8Array.from(message);
+            bad[2] = 42;
+            callback(bad);
+          } else callback(message);
+        });
+      }
+    }
+    const { board, backup } = await setupBoard(new BadAckBoard({ allowWrites: true, masterIdBehavior: 'immediate' }));
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(report.outcome).toBe('failed');
+    expect(report.masterRecovery).toBe('verified');
+    expect(await readAll(board, { mp2: 0 })).toEqual(backup);
+  });
+
+  it('requires explicit recovery after disconnection during an ID change', async () => {
+    const { recoverMaster } = await import('../src/verification/master');
+    type State = import('../src/transport').MidiTransportState;
+    class DisconnectBoard extends MockBoardTransport {
+      private disconnected = false;
+      private injected = false;
+      private listeners = new Set<(state: State) => void>();
+      override get state(): State { return this.disconnected ? 'device-lost' : super.state; }
+      override onState(callback: (state: State) => void): () => void {
+        this.listeners.add(callback);
+        const off = super.onState(callback);
+        return () => { this.listeners.delete(callback); off(); };
+      }
+      override send(bytes: ArrayLike<number>): void {
+        const m = Uint8Array.from(bytes);
+        super.send(m);
+        if (!this.injected && m[4] === MSG_WRITE && writeOffset(m) === 31 &&
+            unpackNibbles(m.subarray(HEADER_SIZE + 8, m.length - 1))[0] === 64) {
+          this.injected = true;
+          this.disconnected = true;
+          for (const listener of this.listeners) listener('device-lost');
+        }
+      }
+      async reconnect(): Promise<void> {
+        this.disconnected = false;
+        this.selectOutput('mock-output');
+        await Promise.resolve();
+      }
+    }
+    const board = new DisconnectBoard({ allowWrites: true, masterIdBehavior: 'immediate' });
+    const { backup } = await setupBoard(board);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(report.outcome).toBe('failed');
+    expect(report.masterRecovery).toBe('required');
+    await board.reconnect();
+    expect(board.unitId).toBe(64);
+    await recoverMaster(board, board.unitId!, backup);
+    expect(await readAll(board, { mp2: 0 })).toEqual(backup);
+  });
+
+  it('refuses recovery when unrelated memory differs or backup is invalid', async () => {
+    const { recoverMaster } = await import('../src/verification/master');
+    const { board, backup } = await setupBoard();
+    const other = Uint8Array.from(backup);
+    other[100] ^= 1;
+    await expect(recoverMaster(board, MOCK_UNIT_ID, other)).rejects.toThrow();
+    const { computeNvrsumRange, CHECKSUM_OFFSET } = await import('../src/sysex');
+    const checksum = computeNvrsumRange(other, 0, CHECKSUM_OFFSET);
+    other[CHECKSUM_OFFSET] = checksum & 255;
+    other[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    await expect(recoverMaster(board, MOCK_UNIT_ID, other)).rejects.toThrow('outside the master test');
+    expect(writes(board)).toHaveLength(0);
   });
 });

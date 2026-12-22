@@ -8,10 +8,7 @@
 // deterministic 8192-byte v3 memory image (valid "KMSI" marker and NVRCSUM,
 // so `readAll`'s verification accepts the full read).
 //
-// Like the capture page itself, the board has no write path: it answers
-// Read requests only; anything else (a Write) is received, logged in `sent`,
-// and simply not answered — exactly what a board would do to a page that is
-// not supposed to write.
+// Writes are simulated only when explicitly enabled for verification tests.
 //
 // Dev-only: `src/main.ts` instantiates it behind the `?mock` query flag,
 // gated on `import.meta.env.DEV`, so it is tree-shaken out of the shipped
@@ -62,6 +59,8 @@ export function createMockBoardRegion(): Uint8Array {
     region[i] = (i * 37) ^ (i >> 3) ^ 0x2a;
   }
   // "KMSI" at the v3 marker offset.
+  region[30] = 0;
+  region[31] = MOCK_UNIT_ID;
   region[V3_KMSI_OFFSET] = 0x4b;
   region[V3_KMSI_OFFSET + 1] = 0x4d;
   region[V3_KMSI_OFFSET + 2] = 0x53;
@@ -83,6 +82,8 @@ export interface MockBoardOptions {
   readonly respondToReads?: boolean;
   /** Enable simulated writes for the differential test. Defaults to false. */
   readonly allowWrites?: boolean;
+  /** Model an ID that changes on write, or stays in working storage. */
+  readonly masterIdBehavior?: 'immediate' | 'stored-only';
 }
 
 /**
@@ -96,6 +97,8 @@ export class MockBoardTransport implements MidiTransport {
   private readonly region = createMockBoardRegion();
   private readonly respondToReads: boolean;
   private readonly allowWrites: boolean;
+  private readonly masterIdBehavior: 'immediate' | 'stored-only';
+  private activeUnitId = MOCK_UNIT_ID;
   private inputPortSelected = false;
   private outputPortSelected = false;
   private confirmedUnitId: number | null = null;
@@ -110,6 +113,7 @@ export class MockBoardTransport implements MidiTransport {
   constructor(options: MockBoardOptions = {}) {
     this.respondToReads = options.respondToReads ?? true;
     this.allowWrites = options.allowWrites ?? false;
+    this.masterIdBehavior = options.masterIdBehavior ?? 'stored-only';
     // Observe the probe reply this board sends in answer to its own probe
     // request, and confirm the unit from it — as the webmidi layer does.
     this.messageListeners.add((message) => this.handleProbeReply(message));
@@ -257,10 +261,8 @@ export class MockBoardTransport implements MidiTransport {
   private settleSelection(): void {
     if (!this.accessGranted()) return;
     if (this.inputPortSelected && this.outputPortSelected) {
-      if (this.current !== 'ready') {
-        this.setState('probing');
-        this.sendProbe();
-      }
+      this.setState('probing');
+      this.sendProbe();
     } else if (this.current === 'probing') {
       this.setState('awaiting-ports');
     }
@@ -321,6 +323,7 @@ export class MockBoardTransport implements MidiTransport {
     ) {
       return null;
     }
+    if (message[2] !== 0 && this.activeUnitId !== 0 && message[2] !== this.activeUnitId) return null;
     if (message[4] === MSG_WRITE && this.allowWrites) {
       if (message[message.length - 1] !== 0xf7) return null;
       try {
@@ -331,10 +334,12 @@ export class MockBoardTransport implements MidiTransport {
             message.length !== HEADER_SIZE + 8 + count * 2 + 1) return null;
         const data = unpackNibbles(message.subarray(HEADER_SIZE + 8, message.length - 1));
         this.region.set(data, address - REGION_START);
+        if (this.masterIdBehavior === 'immediate' && address <= REGION_START + 31 &&
+            address + count > REGION_START + 31) this.activeUnitId = this.region[31];
         const checksum = computeNvrsumRange(this.region, 0, CHECKSUM_COVERED);
         this.region[CHECKSUM_OFFSET] = checksum & 0xff;
         this.region[CHECKSUM_OFFSET + 1] = checksum >> 8;
-        return Uint8Array.of(SOX, MANUFACTURER_ID, MOCK_UNIT_ID, PRODUCT_ID, MSG_ACK, 0xf7);
+        return Uint8Array.of(SOX, MANUFACTURER_ID, this.activeUnitId, PRODUCT_ID, MSG_ACK, 0xf7);
       } catch {
         return null;
       }
@@ -371,7 +376,7 @@ export class MockBoardTransport implements MidiTransport {
     const reply = new Uint8Array(HEADER_SIZE + 8 + data.length + 1);
     reply[0] = SOX;
     reply[1] = MANUFACTURER_ID;
-    reply[2] = this.confirmedUnitId ?? MOCK_UNIT_ID;
+    reply[2] = this.activeUnitId;
     reply[3] = PRODUCT_ID;
     reply[4] = MSG_WRITE;
     // The reply echoes the request's eight *packed* header nibbles verbatim.

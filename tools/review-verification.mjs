@@ -6,9 +6,12 @@ import { pathToFileURL } from 'node:url';
 export function reviewReport(report) {
   const errors = [];
   const counts = { pass: 0, fail: 0, skipped: 0 };
-  if (!report || report.format !== 'webmidiboard-verification-v1' || !Array.isArray(report.results)) {
+  if (!report || !['webmidiboard-verification-v1', 'webmidiboard-verification-v2'].includes(report.format) || !Array.isArray(report.results)) {
     return { errors: ['Invalid report format.'], counts };
   }
+  const v2 = report.format === 'webmidiboard-verification-v2';
+  if (!v2) errors.push('Legacy report lacks master coverage. Run the current diagnostic.');
+  if (v2 && report.masterRecovery !== 'verified') errors.push('Master recovery not verified.');
   if (report.mode !== 'hardware') errors.push('Report is not from physical hardware.');
   if (!/^[a-f0-9]{7,40}$/i.test(report.appCommit ?? '')) errors.push('Missing deployed commit SHA.');
   const expected = [
@@ -18,10 +21,11 @@ export function reviewReport(report) {
     ...Array.from({ length: 30 }, (_, i) => 'list.P' + (i + 1)),
     ...Array.from({ length: 19 }, (_, i) => 'arp.P' + (i + 1)),
     ...Array.from({ length: 8 }, (_, i) => ['arp.P' + (i + 20) + '.high', 'arp.P' + (i + 20) + '.low']).flat(),
+    ...(v2 ? ['master.restore', 'scratch.image'] : []),
     'master.MP1', 'master.MP2', 'setup.restore', 'instrument.restore', 'list.restore', 'arp.restore', 'image.restore',
   ];
   const expectedSet = new Set(expected);
-  const allowedSkipped = new Set(['arp.P2', 'master.MP1', 'master.MP2']);
+  const allowedSkipped = new Set(v2 ? ['arp.P2'] : ['arp.P2', 'master.MP1', 'master.MP2']);
   const seen = new Set();
   const keys = new Set();
   for (const result of report.results) {
@@ -41,8 +45,15 @@ export function reviewReport(report) {
   }
   for (const id of expected) if (!seen.has(id)) errors.push('Missing coverage: ' + id);
   if (report.outcome !== 'passed-with-limitations' || counts.fail) errors.push('Run failed or was incomplete.');
-  for (const id of ['setup.restore', 'instrument.restore', 'list.restore', 'arp.restore', 'image.restore']) {
+  for (const id of ['setup.restore', 'instrument.restore', 'list.restore', 'arp.restore', 'image.restore', ...(v2 ? ['master.restore', 'scratch.image'] : [])]) {
     if (!report.results.some(r => r.id === id && r.status === 'pass')) errors.push('Restoration not verified: ' + id);
+  }
+  if (v2) {
+    for (const [id, samples] of [['master.MP1', [0, 8, 16, 99]], ['master.MP2', [0, 1, 64, 127]]]) {
+      for (const sample of samples) if (!report.results.some(r => r.id === id && r.sample === sample && r.status === 'pass')) {
+        errors.push('Missing passing sample: ' + id + ':' + sample);
+      }
+    }
   }
   return { errors, counts };
 }

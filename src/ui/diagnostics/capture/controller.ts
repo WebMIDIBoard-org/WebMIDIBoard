@@ -4,11 +4,11 @@
 // `onChange` subscription, so the whole state machine is testable without a
 // browser.
 //
-// Read-only by construction: the controller's surface (and the page's, which
-// mirrors it) has no write path.
+// Writes are limited to the explicit verification and guarded recovery flows.
 
 import type { DeviceSessionOptions, DeviceSessionState } from '../../../sync';
 import { DeviceSession } from '../../../sync';
+import { recoverMaster, validateMasterBackup } from '../../../verification/master';
 import { prepareVerificationBackup } from '../../../verification/transport';
 import { runVerification, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
 import { APP_COMMIT, APP_VERSION } from '../../../version';
@@ -72,6 +72,7 @@ export interface CaptureSnapshot {
   readonly verificationReady: boolean;
   readonly verificationStatus: string;
   readonly verificationReport: VerificationReport | null;
+  readonly recoveryReceipt: string | null;
   readonly canClose: boolean;
   readonly sessionState: DeviceSessionState;
   readonly sessionStatus: string;
@@ -116,6 +117,7 @@ export class CaptureController {
   private verificationBackup: Uint8Array | null = null;
   private verificationStatus = '';
   private verificationReport: VerificationReport | null = null;
+  private recoveryReceipt: string | null = null;
   private hexRaw: Uint8Array | null = null;
   private hexText: string | null = null;
   private lastRaw: Uint8Array | null = null;
@@ -180,6 +182,7 @@ export class CaptureController {
       verificationReady: this.verificationBackup !== null && state === 'ready' && !this.busy,
       verificationStatus: this.verificationStatus,
       verificationReport: this.verificationReport,
+      recoveryReceipt: this.recoveryReceipt,
       canClose: !this.busy && sessionActive,
       sessionState: this.session.state,
       sessionStatus: sessionStatusText(this.session.state, this.lastError),
@@ -305,6 +308,7 @@ export class CaptureController {
     this.emit();
     try {
       const backup = await prepareVerificationBackup(this.recorder, id);
+      validateMasterBackup(backup);
       if (this.transport.state !== 'ready' || this.transport.unitId !== id) {
         throw new Error('Device changed during preparation.');
       }
@@ -330,10 +334,10 @@ export class CaptureController {
     this.emit();
   }
 
-  async runVerification(slots: ScratchSlots, backupSaved: boolean, firmwareVersion?: string): Promise<void> {
+  async runVerification(slots: ScratchSlots, backupSaved: boolean, globalConfirmed: boolean, firmwareVersion?: string): Promise<void> {
     const id = this.transport.unitId;
     const backup = this.verificationBackup;
-    if (this.busy || !backupSaved || !backup || id === null || this.transport.state !== 'ready') return;
+    if (this.busy || !backupSaved || !globalConfirmed || !backup || id === null || this.transport.state !== 'ready') return;
     this.busy = true;
     this.verificationBackup = null;
     this.verificationReport = null;
@@ -344,9 +348,48 @@ export class CaptureController {
         appVersion: APP_VERSION, appCommit: APP_COMMIT, mode: this.isMock ? 'mock' : 'hardware', firmwareVersion,
       }, (message) => { this.verificationStatus = message; this.emit(); });
       this.verificationStatus = this.verificationReport.outcome === 'failed'
-        ? 'Verification stopped. Memory may have changed. Keep the backup and inspect the unit before recovery.'
+        ? (this.verificationReport.masterRecovery === 'required'
+          ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the private backup.'
+          : 'Verification stopped. Memory may have changed. Keep the backup and inspect the unit before recovery.')
         : 'Verification finished and the full image was restored. Download the report.';
     } finally {
+      this.reprobeAfterWrites();
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** Re-select the output to probe the current working ID after a master write. */
+  private reprobeAfterWrites(): void {
+    const output = this.transport.selectedOutputId;
+    if (this.transport.state === 'ready' && output !== null) {
+      try { this.transport.selectOutput(output); }
+      catch { this.verificationStatus += ' Reconnect and select the MIDI ports again.'; }
+    }
+  }
+
+  /** Explicit recovery after reconnect. The backup remains local to this page. */
+  async recoverMasterSettings(backup: Uint8Array, confirmed: boolean): Promise<void> {
+    const id = this.transport.unitId;
+    if (this.busy || !confirmed || id === null || this.transport.state !== 'ready') return;
+    this.busy = true;
+    this.verificationBackup = null;
+    this.recoveryReceipt = null;
+    this.verificationStatus = 'Checking the full image before guarded master recovery…';
+    this.emit();
+    const started = new Date().toISOString();
+    let outcome: 'verified' | 'failed' = 'failed';
+    try {
+      await recoverMaster(this.recorder, id, backup);
+      outcome = 'verified';
+      this.verificationStatus = 'Master settings and full image match the private backup.';
+    } catch (error) {
+      this.verificationStatus = 'Recovery could not be verified. Stop and use your private backup for manual recovery. ' +
+        (error instanceof Error ? error.message : String(error));
+    } finally {
+      this.recoveryReceipt = JSON.stringify({ format: 'webmidiboard-master-recovery-v1', started,
+        finished: new Date().toISOString(), outcome, mode: this.isMock ? 'mock' : 'hardware' }, null, 2) + '\n';
+      this.reprobeAfterWrites();
       this.busy = false;
       this.emit();
     }
