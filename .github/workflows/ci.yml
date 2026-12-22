@@ -123,7 +123,7 @@ jobs:
 
       # Serves dist/ under the Pages base path, runs the runner's preinstalled
       # google-chrome headless against it, and fails on a missing
-      # data-app-ready marker, a title mismatch, any 404, or a non-200
-      # check.html. CI=true is set here, so a missing Chrome binary fails.
+      # data-app-ready marker, a title mismatch, or any 404. CI=true is set
+      # here, so a missing Chrome binary fails.
       - name: Smoke test (headless Chrome)
         run: node tools/smoke-site.mjs

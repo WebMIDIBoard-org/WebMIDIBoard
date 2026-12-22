@@ -24,7 +24,6 @@ WebMIDI SysEx does not work from `localhost` or `file://` — only from a secure
 
 - all MIDI behavior is tested in-repo against the `FakeTransport` (intended `src/transport` module) and captured replay logs — never against a real device in unit tests or CI;
 - `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on the deployed site, which means merging to `main` first;
-- `public/check.html` is a hosted capability probe (runbook: `docs/testing/origin-check.md`) that reports what the current browser origin permits — use it to diagnose origin and device issues on the deployed site.
 
 ## Commands
 
@@ -62,8 +61,6 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `tools/smoke-site.mjs` | Headless-Chrome smoke runner for the built site. |
 | `docs/memory-layout.md` | Normative device memory layout and encodings — the source of truth for device facts. |
 | `docs/editing-capabilities.md` | What the device can do on its own panel: the design guidance for the editor. |
-| `docs/testing/origin-check.md` | Runbook for the `public/check.html` capability probe. |
-| `public/check.html` | Hosted capability probe page (origin, WebMIDI SysEx, storage, downloads). |
 | `test/` | Vitest suites: the toolchain (`smoke`, `version`, `csp`, `check-dist`, `check-docs`, `smoke-site`) plus one suite per `src/` module. |
 
 ### Intended
