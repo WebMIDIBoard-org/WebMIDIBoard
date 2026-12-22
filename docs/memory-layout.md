@@ -2124,10 +2124,14 @@ data byte travels as two 4-bit MIDI data bytes, **most significant first** —
 
 | Field | Wire form | Tag | Firmware ref (commit `2989d47`) / doc ref |
 | --- | --- | --- | --- |
-| address | 8 nibbles: high byte, then low byte; within each byte, high nibble first — shifted into one 16-bit word in `U0` | `src`+`doc` | shift-in, `MB_IOSUBS.A:395-406`; doc §6.4 ("4 nibbles = 16-bit") |
-| count | 8 nibbles, same order — one 16-bit word; `0` skips the data entirely | `src`+`doc` | count complete → state 12, `MB_IOSUBS.A:407-418`; zero-count, `:427-430`; doc §6.4 |
+| address | 4 nibbles: high byte, then low byte; within each byte, high nibble first — shifted into one 16-bit word in `U0` | `src`+`doc` | shift-in, `MB_IOSUBS.A:395-406`; doc §6.4 ("4 nibbles = 16-bit") |
+| count | 4 nibbles, same order — one 16-bit word; `0` skips the data entirely | `src`+`doc` | count complete → state 12, `MB_IOSUBS.A:407-418`; zero-count, `:427-430`; doc §6.4 |
 | Write data | 2 nibbles per byte, high first — each completed byte is stored at once | `src`+`doc` | store, `MB_IOSUBS.A:431-440`; doc §6.4 ("2 nibbles per byte, high first") |
 | Read reply / dump payload | 2 nibbles per byte, high first | `src`+`doc` | `SENDNBB`, `MB_SENDSUBS.A:410-415`; doc §6.4 |
+
+Discrepancy: The previous table listed eight nibbles for each word. The firmware
+shifts in four per word, eight in total for the address and count
+(`MIMRGXN`, `MIMRGXO` in `MB_IOSUBS.A`). `src`
 
 **The "valid range" `$2000`–`$3FFF` is a doc claim, not a firmware check.**
 The firmware never bounds-checks the 16-bit address. The *only* address logic
