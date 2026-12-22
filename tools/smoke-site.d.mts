@@ -117,6 +117,7 @@ export interface SmokeResult {
 export function runSmokeTest(options: {
   distDir: string;
   base?: string;
+  verifyNavigation?: boolean;
   runner: (url: string) => Promise<string> | string;
 }): Promise<SmokeResult>;
 

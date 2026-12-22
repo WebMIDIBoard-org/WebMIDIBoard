@@ -321,6 +321,22 @@ describe('tools/smoke-site.mjs — static server', () => {
       expect(result.notFound).toEqual([]);
     });
 
+    it('checks the published diagnostic route when requested', async () => {
+      const site = await serveTree(siteFiles);
+      const result = await runSmokeTest({
+        distDir: sampleTreeDirOf(site), verifyNavigation: true,
+        runner: (url) => url.endsWith('#/diagnostics')
+          ? '<div id="app" data-app-ready="true" data-route="diagnostics">Download verification report</div>'
+          : '<title>WebMIDIBoard</title><div id="app" data-app-ready="true"><a href="#/diagnostics">Hardware verification</a></div>',
+      });
+      expect(result.ok).toBe(true);
+      const broken = await runSmokeTest({
+        distDir: sampleTreeDirOf(site), verifyNavigation: true,
+        runner: () => '<div id="app" data-app-ready="true"></div>',
+      });
+      expect(broken.errors.join(' ')).toContain('Hardware verification route');
+    });
+
     it('reports a missing data-app-ready marker', async () => {
       const site = await serveTree(siteFiles);
       const dom = readyDomFor('ignored').replace(' data-app-ready="true"', '');

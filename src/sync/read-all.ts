@@ -75,13 +75,17 @@ function isDisconnectedState(state: MidiTransportState): boolean {
   return state !== 'ready';
 }
 
-function readChunk(
+export function readChunk(
   transport: MidiTransport,
   address: number,
   count: number,
   mp2: number,
   timeoutMs: number,
 ): Promise<Uint8Array> {
+  if (!Number.isInteger(address) || !Number.isInteger(count) || count < 1 ||
+      address < REGION_START || address + count > REGION_START + REGION_SIZE) {
+    return Promise.reject(new RangeError('Read range must be inside Setup memory.'));
+  }
   if (isDisconnectedState(transport.state)) {
     return Promise.reject(
       new SyncDisconnectError(`cannot read while transport is "${transport.state}"`),
@@ -145,6 +149,8 @@ function readChunk(
       ) {
         return;
       }
+
+      if (mp2 !== 0 && msg[2] !== 0 && msg[2] !== mp2) return;
 
       if (msg[4] === MSG_BULK_DUMP) {
         const dump = decodeBulkDump(msg);
