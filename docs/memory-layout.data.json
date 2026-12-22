@@ -1,0 +1,3181 @@
+{
+  "source": {
+    "path": "docs/memory-layout.md",
+    "sha256": "3d12f6b1c6dd40c5fc19ac4bfab5f657ec79797c86289025d6e0578236446d74",
+    "firmwareCommit": null
+  },
+  "regions": [
+    {
+      "id": "Bin bank 1 (10 setup numbers)",
+      "baseOffset": 0,
+      "absoluteStart": 8192,
+      "recordSize": 1,
+      "count": 10,
+      "stride": 1,
+      "bankRule": "Bin bank 1 (10 setup numbers)",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Bin bank 2",
+      "baseOffset": 10,
+      "absoluteStart": 8202,
+      "recordSize": 1,
+      "count": 10,
+      "stride": 1,
+      "bankRule": "Bin bank 2",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Bin bank 3",
+      "baseOffset": 20,
+      "absoluteStart": 8212,
+      "recordSize": 1,
+      "count": 10,
+      "stride": 1,
+      "bankRule": "Bin bank 3",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Master param MP1 (MRSCHAN, remote setup-change channel)",
+      "baseOffset": 30,
+      "absoluteStart": 8222,
+      "recordSize": 1,
+      "count": 1,
+      "stride": 1,
+      "bankRule": null,
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Master param MP2 (MSYSXID, SysEx unit ID)",
+      "baseOffset": 31,
+      "absoluteStart": 8223,
+      "recordSize": 1,
+      "count": 1,
+      "stride": 1,
+      "bankRule": null,
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Setups (99 records of 18 bytes)",
+      "baseOffset": 32,
+      "absoluteStart": 8224,
+      "recordSize": 18,
+      "count": 99,
+      "stride": 18,
+      "bankRule": null,
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "MIDI lists, main bank (10 records of 30 bytes)",
+      "baseOffset": 1814,
+      "absoluteStart": 10006,
+      "recordSize": 30,
+      "count": 10,
+      "stride": 30,
+      "bankRule": "MIDI lists, main bank (10 records of 30 bytes)",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "MIDI lists, auxiliary \"A\" bank (10)",
+      "baseOffset": 2114,
+      "absoluteStart": 10306,
+      "recordSize": 30,
+      "count": 10,
+      "stride": 30,
+      "bankRule": "MIDI lists, auxiliary \"A\" bank (10)",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Arpeggiator note lists (specialized MIDI-list variant)",
+      "baseOffset": 1814,
+      "absoluteStart": 10006,
+      "recordSize": 30,
+      "count": 10,
+      "stride": 30,
+      "bankRule": "Arpeggiator note lists (specialized MIDI-list variant)",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Instruments, main bank (89 records of 32 bytes)",
+      "baseOffset": 2414,
+      "absoluteStart": 10606,
+      "recordSize": 32,
+      "count": 89,
+      "stride": 32,
+      "bankRule": "Instruments, main bank (89 records of 32 bytes)",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Instruments, auxiliary \"A\" bank (89)",
+      "baseOffset": 5262,
+      "absoluteStart": 13454,
+      "recordSize": 32,
+      "count": 89,
+      "stride": 32,
+      "bankRule": "Instruments, auxiliary \"A\" bank (89)",
+      "evidence": "src+doc",
+      "section": "1.2"
+    },
+    {
+      "id": "Factory marker KMSIID (\"KMSI\")",
+      "baseOffset": 8110,
+      "absoluteStart": 16302,
+      "recordSize": 4,
+      "count": 1,
+      "stride": 4,
+      "bankRule": null,
+      "evidence": "src",
+      "section": "1.2"
+    },
+    {
+      "id": "Checksum NVRCSUM (covers all bytes before it)",
+      "baseOffset": 8114,
+      "absoluteStart": 16306,
+      "recordSize": 2,
+      "count": 1,
+      "stride": 2,
+      "bankRule": null,
+      "evidence": "src",
+      "section": "1.2"
+    },
+    {
+      "id": "Unused tail (no label in firmware)",
+      "baseOffset": 8116,
+      "absoluteStart": 16308,
+      "recordSize": 76,
+      "count": 1,
+      "stride": 76,
+      "bankRule": null,
+      "evidence": "src",
+      "section": "1.2"
+    }
+  ],
+  "fields": [
+    {
+      "id": "P1",
+      "recordType": "setup",
+      "offset": 8,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** ±21 (stored = panel − 21, scan-sequence key number; applied at the panel boundary only — verbatim between record ⇄ VRAM)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**offset** ±21 (stored = panel − 21, scan-sequence key number; applied at the panel boundary only — verbatim between record ⇄ VRAM)",
+      "reference": "§2.4.2",
+      "label": "SLOSPLT",
+      "stored": true
+    },
+    {
+      "id": "P2",
+      "recordType": "setup",
+      "offset": 9,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** ±21 (same rule as P1)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**offset** ±21 (same rule as P1)",
+      "reference": "§2.4.2",
+      "label": "SHISPLT",
+      "stored": true
+    },
+    {
+      "id": "P3",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — no record field at these positions"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — no record field at these positions",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P4",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — no record field at these positions"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — no record field at these positions",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P5",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — no record field at these positions"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — no record field at these positions",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P6",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — no record field at these positions"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — no record field at these positions",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P7",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — no record field at these positions"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — no record field at these positions",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P8",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — no record field at these positions"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — no record field at these positions",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P9",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — no record field at these positions"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — no record field at these positions",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P10",
+      "recordType": "setup",
+      "offset": 10,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 10
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (4-bit nibble, 0–10; validator caps the nibble at 10)",
+      "reference": "§2.4.3",
+      "label": "SATKREL",
+      "stored": true
+    },
+    {
+      "id": "P11",
+      "recordType": "setup",
+      "offset": 10,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 10
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (nibble, 0–10)",
+      "reference": "§2.4.3",
+      "label": "SATKREL",
+      "stored": true
+    },
+    {
+      "id": "P12",
+      "recordType": "setup",
+      "offset": 11,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 10
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (nibble, 0–10)",
+      "reference": "§2.4.3",
+      "label": "STOUPRS",
+      "stored": true
+    },
+    {
+      "id": "P13",
+      "recordType": "setup",
+      "offset": 11,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 10
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (nibble, 0–10)",
+      "reference": "§2.4.3",
+      "label": "STOUPRS",
+      "stored": true
+    },
+    {
+      "id": "P14",
+      "recordType": "setup",
+      "offset": 12,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 10
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (nibble, 0–10)",
+      "reference": "§2.4.3",
+      "label": "SNSSRTG",
+      "stored": true
+    },
+    {
+      "id": "P15",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — as above"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — as above",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P16",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — as above"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — as above",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P17",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — as above"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — as above",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P18",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — as above"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — as above",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P19",
+      "recordType": "setup",
+      "offset": null,
+      "size": null,
+      "encoding": null,
+      "range": {
+        "text": "*not stored* — as above"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "*not stored* — as above",
+      "reference": "—",
+      "label": null,
+      "stored": false
+    },
+    {
+      "id": "P20",
+      "recordType": "setup",
+      "offset": 14,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 7
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (3-bit, 0–7)",
+      "reference": "§2.2.1",
+      "label": "SREGLCM",
+      "stored": true
+    },
+    {
+      "id": "P21",
+      "recordType": "setup",
+      "offset": 14,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** −1 (stored 0–3 = panel 1–4)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**offset** −1 (stored 0–3 = panel 1–4)",
+      "reference": "§2.2.2",
+      "label": "SREGLCM",
+      "stored": true
+    },
+    {
+      "id": "P22",
+      "recordType": "setup",
+      "offset": 14,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (3-bit; the editor writes 0–4 only)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (3-bit; the editor writes 0–4 only)",
+      "reference": "§2.2.3",
+      "label": "SREGLCM",
+      "stored": true
+    },
+    {
+      "id": "P23",
+      "recordType": "setup",
+      "offset": 13,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 7
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (3-bit, 0–7)",
+      "reference": "§2.4.4",
+      "label": "SNSAGAS",
+      "stored": true
+    },
+    {
+      "id": "P24",
+      "recordType": "setup",
+      "offset": 13,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (1-bit flag in SNSAGAS bit 7; panel = the flag, 0/1)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**other** (1-bit flag in SNSAGAS bit 7; panel = the flag, 0/1)",
+      "reference": "§2.4.4",
+      "label": "SNSAGAS",
+      "stored": true
+    },
+    {
+      "id": "P25",
+      "recordType": "setup",
+      "offset": 12,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** — packed signed: sign in SNSSRTG bit 7, magnitude nibble in SNSAGAS bits 0–3; the *value* is raw two's complement (−12…+12)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**other** — packed signed: sign in SNSSRTG bit 7, magnitude nibble in SNSAGAS bits 0–3; the *value* is raw two's complement (−12…+12)",
+      "reference": "§2.4.5",
+      "label": "SNSSRTG",
+      "stored": true
+    },
+    {
+      "id": "P26",
+      "recordType": "setup",
+      "offset": 15,
+      "size": 1,
+      "encoding": "scaled",
+      "range": {
+        "text": "**scaled** (piecewise byte scale: sources 1–14, fixed tempos on a stepped code 20–255; the only non-linear Setup parameter)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**scaled** (piecewise byte scale: sources 1–14, fixed tempos on a stepped code 20–255; the only non-linear Setup parameter)",
+      "reference": "§2.1",
+      "label": "SATEMPO",
+      "stored": true
+    },
+    {
+      "id": "P27",
+      "recordType": "setup",
+      "offset": 16,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 19
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (5-bit, 0–19)",
+      "reference": "§2.4.6",
+      "label": "SDURVEL",
+      "stored": true
+    },
+    {
+      "id": "P28",
+      "recordType": "setup",
+      "offset": 16,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 7
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (3-bit, 0–7)",
+      "reference": "§2.4.6",
+      "label": "SDURVEL",
+      "stored": true
+    },
+    {
+      "id": "P29",
+      "recordType": "setup",
+      "offset": 17,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 1,
+        "max": 88
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**raw** (7-bit, 1–88 — the firmware rejects 0; doc §4.1 says \"0–88\", src over doc)",
+      "reference": "§2.4.7",
+      "label": "SSHFLMT",
+      "stored": true
+    },
+    {
+      "id": "P30",
+      "recordType": "setup",
+      "offset": 12,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** −1 (stored 0–6 = panel 1–7; the field is kept doubled in VRAM as an even vector index)"
+      },
+      "evidence": "src",
+      "section": "2.4.26",
+      "description": "**offset** −1 (stored 0–6 = panel 1–7; the field is kept doubled in VRAM as an even vector index)",
+      "reference": "§2.2.4",
+      "label": "SNSSRTG",
+      "stored": true
+    },
+    {
+      "id": "P1",
+      "recordType": "instrument",
+      "offset": 0,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** −1 (stored nibble = panel − 1, IMCHAN bits 0–3)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**offset** −1 (stored nibble = panel − 1, IMCHAN bits 0–3)",
+      "reference": "§2.4.9",
+      "label": "IMCHAN",
+      "stored": true
+    },
+    {
+      "id": "P2",
+      "recordType": "instrument",
+      "offset": 1,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 1,
+        "max": 128
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (0, 1–128 verbatim; the MIDI wire −1 happens only at send time)",
+      "reference": "§2.4.10",
+      "label": "IPROG",
+      "stored": true
+    },
+    {
+      "id": "P3",
+      "recordType": "instrument",
+      "offset": 2,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (signed two's complement −99…+99; the active-block ±21 key bias cancels in round trip)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (signed two's complement −99…+99; the active-block ±21 key bias cancels in round trip)",
+      "reference": "§2.4.10",
+      "label": "ITRANSP",
+      "stored": true
+    },
+    {
+      "id": "P4",
+      "recordType": "instrument",
+      "offset": 0,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** −1 (stored nibble = panel − 1, IMCHAN bits 4–7)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**offset** −1 (stored nibble = panel − 1, IMCHAN bits 4–7)",
+      "reference": "§2.4.9",
+      "label": "IMCHAN",
+      "stored": true
+    },
+    {
+      "id": "P5",
+      "recordType": "instrument",
+      "offset": 6,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (three-state ⇄ two bit-7 flags: shared send-enable + direction)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (three-state ⇄ two bit-7 flags: shared send-enable + direction)",
+      "reference": "§2.4.11",
+      "label": "ILWHLPD",
+      "stored": true
+    },
+    {
+      "id": "P6",
+      "recordType": "instrument",
+      "offset": 8,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (three-state ⇄ two bit-7 flags)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (three-state ⇄ two bit-7 flags)",
+      "reference": "§2.4.11",
+      "label": "ILWHLSD",
+      "stored": true
+    },
+    {
+      "id": "P7",
+      "recordType": "instrument",
+      "offset": 11,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of ISLDRB; 0/1)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of ISLDRB; 0/1)",
+      "reference": "§2.4.12",
+      "label": "ISLDRB",
+      "stored": true
+    },
+    {
+      "id": "P8",
+      "recordType": "instrument",
+      "offset": 10,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of ISLDRA; 0/1)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of ISLDRA; 0/1)",
+      "reference": "§2.4.12",
+      "label": "ISLDRA",
+      "stored": true
+    },
+    {
+      "id": "P9",
+      "recordType": "instrument",
+      "offset": 9,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of IRWHLSD; 0/1)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of IRWHLSD; 0/1)",
+      "reference": "§2.4.12",
+      "label": "IRWHLSD",
+      "stored": true
+    },
+    {
+      "id": "P10",
+      "recordType": "instrument",
+      "offset": 3,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 4
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (3-bit, 0–4 in IVELWMD)",
+      "reference": "§2.4.13",
+      "label": "IVELWMD",
+      "stored": true
+    },
+    {
+      "id": "P11",
+      "recordType": "instrument",
+      "offset": 4,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of IFXDVEL; 0/1)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of IFXDVEL; 0/1)",
+      "reference": "§2.4.12",
+      "label": "IFXDVEL",
+      "stored": true
+    },
+    {
+      "id": "P12",
+      "recordType": "instrument",
+      "offset": 5,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; send-time offset rule, §2.3)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IMONOPD",
+      "stored": true
+    },
+    {
+      "id": "P13",
+      "recordType": "instrument",
+      "offset": 3,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 3
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (2-bit, 0–3 in IVELWMD)",
+      "reference": "§2.4.13",
+      "label": "IVELWMD",
+      "stored": true
+    },
+    {
+      "id": "P14",
+      "recordType": "instrument",
+      "offset": 6,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; editor caps at 125 — doc §4.2 says \"122–128\", src over doc)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; editor caps at 125 — doc §4.2 says \"122–128\", src over doc)",
+      "reference": "§2.4.14, §2.3",
+      "label": "ILWHLPD",
+      "stored": true
+    },
+    {
+      "id": "P15",
+      "recordType": "instrument",
+      "offset": 3,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 3
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (2-bit, 0–3 in IVELWMD)",
+      "reference": "§2.4.13",
+      "label": "IVELWMD",
+      "stored": true
+    },
+    {
+      "id": "P16",
+      "recordType": "instrument",
+      "offset": 7,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; send-time offset rule, §2.3)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IRWHLPD",
+      "stored": true
+    },
+    {
+      "id": "P17",
+      "recordType": "instrument",
+      "offset": 10,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; send-time offset rule, §2.3)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "ISLDRA",
+      "stored": true
+    },
+    {
+      "id": "P18",
+      "recordType": "instrument",
+      "offset": 11,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; send-time offset rule, §2.3)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "ISLDRB",
+      "stored": true
+    },
+    {
+      "id": "P19",
+      "recordType": "instrument",
+      "offset": 12,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; send-time offset rule, §2.3)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IGASA",
+      "stored": true
+    },
+    {
+      "id": "P20",
+      "recordType": "instrument",
+      "offset": 13,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; send-time offset rule, §2.3)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IGASB",
+      "stored": true
+    },
+    {
+      "id": "P21",
+      "recordType": "instrument",
+      "offset": 18,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of the off-value byte; 0 = momentary, 1 = toggle)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of the off-value byte; 0 = momentary, 1 = toggle)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P22",
+      "recordType": "instrument",
+      "offset": 14,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 128
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (full byte, 0–128 incl. sequencer commands)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IBDEST",
+      "stored": true
+    },
+    {
+      "id": "P23",
+      "recordType": "instrument",
+      "offset": 22,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; 0/127-only when the destination is a sequencer command)",
+      "reference": "§2.4.14",
+      "label": "IBONVAL",
+      "stored": true
+    },
+    {
+      "id": "P24",
+      "recordType": "instrument",
+      "offset": 18,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; the byte's bit 7 is P21)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P25",
+      "recordType": "instrument",
+      "offset": 19,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of the off-value byte)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of the off-value byte)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P26",
+      "recordType": "instrument",
+      "offset": 15,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 128
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (full byte, 0–128)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IBDEST",
+      "stored": true
+    },
+    {
+      "id": "P27",
+      "recordType": "instrument",
+      "offset": 23,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127)",
+      "reference": "§2.4.14",
+      "label": "IBONVAL",
+      "stored": true
+    },
+    {
+      "id": "P28",
+      "recordType": "instrument",
+      "offset": 19,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; bit 7 is P25)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P29",
+      "recordType": "instrument",
+      "offset": 20,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of the off-value byte)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of the off-value byte)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P30",
+      "recordType": "instrument",
+      "offset": 16,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 128
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (full byte, 0–128)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IBDEST",
+      "stored": true
+    },
+    {
+      "id": "P31",
+      "recordType": "instrument",
+      "offset": 24,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127)",
+      "reference": "§2.4.14",
+      "label": "IBONVAL",
+      "stored": true
+    },
+    {
+      "id": "P32",
+      "recordType": "instrument",
+      "offset": 20,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; bit 7 is P29)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P33",
+      "recordType": "instrument",
+      "offset": 21,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of the off-value byte; factory default toggle)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of the off-value byte; factory default toggle)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P34",
+      "recordType": "instrument",
+      "offset": 17,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 128
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (full byte, 0–128)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IBDEST",
+      "stored": true
+    },
+    {
+      "id": "P35",
+      "recordType": "instrument",
+      "offset": 25,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127)",
+      "reference": "§2.4.14",
+      "label": "IBONVAL",
+      "stored": true
+    },
+    {
+      "id": "P36",
+      "recordType": "instrument",
+      "offset": 21,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; bit 7 is P33)",
+      "reference": "§2.4.14",
+      "label": "IBOFVAL",
+      "stored": true
+    },
+    {
+      "id": "P37",
+      "recordType": "instrument",
+      "offset": 29,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 128
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (full byte, 0–128; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IRPDEST",
+      "stored": true
+    },
+    {
+      "id": "P38",
+      "recordType": "instrument",
+      "offset": 31,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; the byte's bit 7 is a pressure-map bit)",
+      "reference": "§2.4.14, §2.4.15",
+      "label": "IRPVONP",
+      "stored": true
+    },
+    {
+      "id": "P39",
+      "recordType": "instrument",
+      "offset": 30,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; bit 7 is a pressure-map bit)",
+      "reference": "§2.4.14, §2.4.15",
+      "label": "IRPVOFP",
+      "stored": true
+    },
+    {
+      "id": "P40",
+      "recordType": "instrument",
+      "offset": 26,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 128
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (full byte, 0–128; send-time offset rule, §2.3)",
+      "reference": "§2.4.14, §2.3",
+      "label": "ILPDEST",
+      "stored": true
+    },
+    {
+      "id": "P41",
+      "recordType": "instrument",
+      "offset": 28,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; bit 7 is a velocity-map bit)",
+      "reference": "§2.4.14, §2.4.15",
+      "label": "ILPVONV",
+      "stored": true
+    },
+    {
+      "id": "P42",
+      "recordType": "instrument",
+      "offset": 27,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit, 0–127; bit 7 is a velocity-map bit)",
+      "reference": "§2.4.14, §2.4.15",
+      "label": "ILPVOFV",
+      "stored": true
+    },
+    {
+      "id": "P43",
+      "recordType": "instrument",
+      "offset": 8,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; editor caps at 125 — doc §4.2 says \"122–128\", src over doc)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; editor caps at 125 — doc §4.2 says \"122–128\", src over doc)",
+      "reference": "§2.4.14, §2.3",
+      "label": "ILWHLSD",
+      "stored": true
+    },
+    {
+      "id": "P44",
+      "recordType": "instrument",
+      "offset": 9,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (verbatim; editor caps at 125 — same discrepancy)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (verbatim; editor caps at 125 — same discrepancy)",
+      "reference": "§2.4.14, §2.3",
+      "label": "IRWHLSD",
+      "stored": true
+    },
+    {
+      "id": "P45",
+      "recordType": "instrument",
+      "offset": 27,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** −1 (stored field = panel − 1; the two bits are split across the left pedal's off/on value bytes)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**offset** −1 (stored field = panel − 1; the two bits are split across the left pedal's off/on value bytes)",
+      "reference": "§2.4.15",
+      "label": "ILPVOFV",
+      "stored": true
+    },
+    {
+      "id": "P46",
+      "recordType": "instrument",
+      "offset": 30,
+      "size": 1,
+      "encoding": "offset",
+      "range": {
+        "text": "**offset** −1 (stored field = panel − 1; two bits split across the right pedal's off/on value bytes)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**offset** −1 (stored field = panel − 1; two bits split across the right pedal's off/on value bytes)",
+      "reference": "§2.4.15",
+      "label": "IRPVOFP",
+      "stored": true
+    },
+    {
+      "id": "P47",
+      "recordType": "instrument",
+      "offset": 4,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (7-bit; the editor accepts 1–127 while doc §4.2 says \"0–127\", src over doc)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**raw** (7-bit; the editor accepts 1–127 while doc §4.2 says \"0–127\", src over doc)",
+      "reference": "§2.4.15",
+      "label": "IFXDVEL",
+      "stored": true
+    },
+    {
+      "id": "P48",
+      "recordType": "instrument",
+      "offset": 5,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (bit-7 flag of IMONOPD; 0/1)"
+      },
+      "evidence": "src",
+      "section": "2.4.27",
+      "description": "**other** (bit-7 flag of IMONOPD; 0/1)",
+      "reference": "§2.4.15",
+      "label": "IMONOPD",
+      "stored": true
+    },
+    {
+      "id": "MP1",
+      "recordType": "master",
+      "offset": 0,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (stored byte = display value; the write path clamps entries 17–99 onto 99 — \"all channels\")"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (stored byte = display value; the write path clamps entries 17–99 onto 99 — \"all channels\")",
+      "reference": "§2.4.17",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "MP2",
+      "recordType": "master",
+      "offset": 1,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (0–127)",
+      "reference": "§2.4.17",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P1",
+      "recordType": "list",
+      "offset": 0,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 28
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (0–28)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P2",
+      "recordType": "list",
+      "offset": 1,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 16
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (0–16, or 99 = arp note-list marker; the write path clamps entries 17–98 onto 99)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P3",
+      "recordType": "list",
+      "offset": 2,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P4",
+      "recordType": "list",
+      "offset": 3,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P5",
+      "recordType": "list",
+      "offset": 4,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P6",
+      "recordType": "list",
+      "offset": 5,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P7",
+      "recordType": "list",
+      "offset": 6,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P8",
+      "recordType": "list",
+      "offset": 7,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P9",
+      "recordType": "list",
+      "offset": 8,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P10",
+      "recordType": "list",
+      "offset": 9,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P11",
+      "recordType": "list",
+      "offset": 10,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P12",
+      "recordType": "list",
+      "offset": 11,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P13",
+      "recordType": "list",
+      "offset": 12,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P14",
+      "recordType": "list",
+      "offset": 13,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P15",
+      "recordType": "list",
+      "offset": 14,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P16",
+      "recordType": "list",
+      "offset": 15,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P17",
+      "recordType": "list",
+      "offset": 16,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P18",
+      "recordType": "list",
+      "offset": 17,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P19",
+      "recordType": "list",
+      "offset": 18,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P20",
+      "recordType": "list",
+      "offset": 19,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P21",
+      "recordType": "list",
+      "offset": 20,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P22",
+      "recordType": "list",
+      "offset": 21,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P23",
+      "recordType": "list",
+      "offset": 22,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P24",
+      "recordType": "list",
+      "offset": 23,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P25",
+      "recordType": "list",
+      "offset": 24,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P26",
+      "recordType": "list",
+      "offset": 25,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P27",
+      "recordType": "list",
+      "offset": 26,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P28",
+      "recordType": "list",
+      "offset": 27,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P29",
+      "recordType": "list",
+      "offset": 28,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P30",
+      "recordType": "list",
+      "offset": 29,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (all 256 values valid; hex display only)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (all 256 values valid; hex display only)",
+      "reference": "§2.4.20",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P1",
+      "recordType": "arp",
+      "offset": 0,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 16
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (0–16, captured live)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P2",
+      "recordType": "arp",
+      "offset": 1,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (hardcoded $63 = 99 on capture; not an editable value)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (hardcoded $63 = 99 on capture; not an editable value)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P3",
+      "recordType": "arp",
+      "offset": 2,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P4",
+      "recordType": "arp",
+      "offset": 3,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P5",
+      "recordType": "arp",
+      "offset": 4,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P6",
+      "recordType": "arp",
+      "offset": 5,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P7",
+      "recordType": "arp",
+      "offset": 6,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P8",
+      "recordType": "arp",
+      "offset": 7,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P9",
+      "recordType": "arp",
+      "offset": 8,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P10",
+      "recordType": "arp",
+      "offset": 9,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P11",
+      "recordType": "arp",
+      "offset": 10,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P12",
+      "recordType": "arp",
+      "offset": 11,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P13",
+      "recordType": "arp",
+      "offset": 12,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P14",
+      "recordType": "arp",
+      "offset": 13,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P15",
+      "recordType": "arp",
+      "offset": 14,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P16",
+      "recordType": "arp",
+      "offset": 15,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P17",
+      "recordType": "arp",
+      "offset": 16,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P18",
+      "recordType": "arp",
+      "offset": 17,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "text": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (MIDI key numbers; the internal −21 scan-sequence bias is applied only in engine arithmetic, so stored = captured MIDI note)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P19",
+      "recordType": "arp",
+      "offset": 18,
+      "size": 1,
+      "encoding": "raw",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**raw** (0–127)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P20",
+      "recordType": "arp",
+      "offset": 19,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P21",
+      "recordType": "arp",
+      "offset": 19,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P22",
+      "recordType": "arp",
+      "offset": 20,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P23",
+      "recordType": "arp",
+      "offset": 20,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P24",
+      "recordType": "arp",
+      "offset": 21,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P25",
+      "recordType": "arp",
+      "offset": 21,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P26",
+      "recordType": "arp",
+      "offset": 22,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    },
+    {
+      "id": "P27",
+      "recordType": "arp",
+      "offset": 22,
+      "size": 1,
+      "encoding": "other",
+      "range": {
+        "text": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)"
+      },
+      "evidence": "src",
+      "section": "2.4.28",
+      "description": "**other** (two 4-bit velocities packed per byte: even-numbered note → high nibble, odd → low)",
+      "reference": "§2.4.24",
+      "label": null,
+      "stored": true
+    }
+  ],
+  "roundtrips": [
+    {
+      "section": "2.1",
+      "heading": "2.1 Tempo (P26): Setup record byte +15, `SATEMPO`",
+      "headers": [
+        "Panel",
+        "Coded (dec)",
+        "Coded (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "1 (source, Slider A — factory default)",
+          "0",
+          "$00",
+          "sources: min"
+        ],
+        [
+          "5 (source, MIDI clock 96 cpb)",
+          "4",
+          "$04",
+          "sources: interior"
+        ],
+        [
+          "14 (source, MIDI clock 1 cpb)",
+          "13",
+          "$0D",
+          "sources: max"
+        ],
+        [
+          "— (reserved; editor rejects entry 15–39)",
+          "14–19",
+          "$0E–$13",
+          "reserved gap"
+        ],
+        [
+          "40",
+          "20",
+          "$14",
+          "F1 min (exact)"
+        ],
+        [
+          "60",
+          "40",
+          "$28",
+          "F1 interior (exact)"
+        ],
+        [
+          "100",
+          "80",
+          "$50",
+          "F1 max (boundary; exact)"
+        ],
+        [
+          "102",
+          "81",
+          "$51",
+          "F2 min (boundary; exact)"
+        ],
+        [
+          "150",
+          "105",
+          "$69",
+          "F2 interior (exact)"
+        ],
+        [
+          "250",
+          "155",
+          "$9B",
+          "F2 max (boundary; exact)"
+        ],
+        [
+          "255",
+          "156",
+          "$9C",
+          "F3 min (boundary; exact)"
+        ],
+        [
+          "400",
+          "185",
+          "$B9",
+          "F3 interior (exact)"
+        ],
+        [
+          "500",
+          "205",
+          "$CD",
+          "F3 max (boundary; exact)"
+        ],
+        [
+          "510",
+          "206",
+          "$CE",
+          "F4 min (boundary; exact)"
+        ],
+        [
+          "800",
+          "235",
+          "$EB",
+          "F4 interior (exact)"
+        ],
+        [
+          "990",
+          "254",
+          "$FE",
+          "F4 max below top code (exact)"
+        ],
+        [
+          "999 (shown; internal 1000)",
+          "255",
+          "$FF",
+          "top code: max"
+        ]
+      ]
+    },
+    {
+      "section": "2.2.1",
+      "heading": "2.2.1 P20 — Arpeggiator region selection (`SREGLCM` bits 0–2, `ARREGON`)",
+      "headers": [
+        "Panel",
+        "Field (dec)",
+        "Field (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (entire kbd, off — factory default)",
+          "0",
+          "$0",
+          "min: raw"
+        ],
+        [
+          "4 (lower, on)",
+          "4",
+          "$4",
+          "interior: raw"
+        ],
+        [
+          "7 (entire kbd, on)",
+          "7",
+          "$7",
+          "max: raw"
+        ]
+      ]
+    },
+    {
+      "section": "2.2.2",
+      "heading": "2.2.2 P21 — Latch control source (`SREGLCM` bits 6–7, `ARLTCHC`)",
+      "headers": [
+        "Panel",
+        "Stored (dec)",
+        "SREGLCM high bits (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "1 (right pedal)",
+          "0",
+          "$00",
+          "min: stored = panel − 1"
+        ],
+        [
+          "3 (Button 3)",
+          "2",
+          "$80",
+          "interior: stored = panel − 1"
+        ],
+        [
+          "4 (Button 4 — factory default)",
+          "3",
+          "$C0",
+          "max: stored = panel − 1"
+        ]
+      ]
+    },
+    {
+      "section": "2.2.3",
+      "heading": "2.2.3 P22 — Latch mode (`SREGLCM` bits 3–5, `ARLTCHM`)",
+      "headers": [
+        "Panel",
+        "Field (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (latching off — factory default)",
+          "0",
+          "min: raw"
+        ],
+        [
+          "3 (latch and add)",
+          "3",
+          "interior: raw"
+        ],
+        [
+          "4 (automatic — editor maximum)",
+          "4",
+          "max: raw; field could hold 5–7 in a corrupted dump, but no editor path can write them"
+        ]
+      ]
+    },
+    {
+      "section": "2.2.4",
+      "heading": "2.2.4 P30 — Limit option at shift limit (`SNSSRTG` bits 4–6, `ARSHFOP`)",
+      "headers": [
+        "Panel",
+        "Field bits 4–6 (dec)",
+        "ARSHFOP VRAM (hex)",
+        "Engine entry",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "1 (stop at limit)",
+          "0",
+          "$00",
+          "ARNOC1 ONCE",
+          "min: stored = panel − 1"
+        ],
+        [
+          "3 (unipolar bounce — factory default)",
+          "2",
+          "$04",
+          "ARNOC3 UNIDIR BOUNCE HARD",
+          "interior: stored = panel − 1"
+        ],
+        [
+          "7 (bipolar bounce, floating)",
+          "6",
+          "$0C",
+          "ARNOC7 BIDIR BOUNCE SOFT",
+          "max: stored = panel − 1"
+        ]
+      ]
+    },
+    {
+      "section": "2.3.5",
+      "heading": "Rule A — continuous destinations (stored 0–125)",
+      "headers": [
+        "Panel",
+        "Stored (dec)",
+        "Logical / what is sent",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (no response — factory for sliders/gas)",
+          "0",
+          "off; nothing sent",
+          "min: verbatim, no offset"
+        ],
+        [
+          "8 (volume)",
+          "8",
+          "CC 7; sent value = pot position >> 1",
+          "interior: logical CC N ↔ stored N+1"
+        ],
+        [
+          "123 (channel pressure)",
+          "123",
+          "channel pressure, no offset",
+          "special: Kurzweil as-is"
+        ],
+        [
+          "125 (editor maximum)",
+          "125",
+          "pitch bend down, no offset",
+          "max: special value is the editor maximum"
+        ]
+      ]
+    },
+    {
+      "section": "2.3.5",
+      "heading": "Rule B — discrete destinations (stored 0–128)",
+      "headers": [
+        "Panel",
+        "Stored (dec)",
+        "Logical / what is sent",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (no response — factory for buttons 2–4)",
+          "0",
+          "off; nothing sent",
+          "min: verbatim, no offset"
+        ],
+        [
+          "65 (sustain pedal)",
+          "65",
+          "CC 64; on/off value (0–127) round-trips unchanged",
+          "interior: logical CC N ↔ stored N+1"
+        ],
+        [
+          "128 (sequencer Stop)",
+          "128",
+          "$FC one-shot if value ≥ $40; nothing otherwise",
+          "max: special, as-is (reachable on this family only)"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.2",
+      "heading": "2.4.2 Setup — split points P1/P2 (`SLOSPLT`/`SHISPLT`, setup +8/+9)",
+      "headers": [
+        "Panel (MIDI note)",
+        "Stored (dec)",
+        "Stored (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "21 (lowest key)",
+          "0",
+          "$00",
+          "min: stored = panel − 21"
+        ],
+        [
+          "48 (C3 — factory default)",
+          "27",
+          "$1B",
+          "interior: stored = panel − 21"
+        ],
+        [
+          "108 (highest key)",
+          "87",
+          "$57",
+          "max: stored = panel − 21"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.3",
+      "heading": "2.4.3 Setup — slider settings P10–P14 (`SATKREL`, `STOUPRS`, retrigger nibble)",
+      "headers": [
+        "Panel",
+        "Stored nibble (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (follow slider — factory default)",
+          "0",
+          "min: raw"
+        ],
+        [
+          "5 (mid-travel fixed setting)",
+          "5",
+          "interior: raw"
+        ],
+        [
+          "10 (fully up — editor maximum)",
+          "10",
+          "max: raw; nibble could hold 11–15 in a corrupted dump, but no editor path can write them"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.4",
+      "heading": "2.4.4 Setup — play order + glissando P23/P24 (`SNSAGAS` bits 0–6 / bit 7)",
+      "headers": [
+        "Panel",
+        "Field (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "P23 = 0 (as played — factory default)",
+          "0",
+          "min: raw"
+        ],
+        [
+          "P23 = 4 (up-down, end notes repeated)",
+          "4",
+          "interior: raw"
+        ],
+        [
+          "P23 = 7 (random C); P24 = 0 / 1",
+          "7; gliss flag 0 / $80 in SNSAGAS bit 7",
+          "max: raw; flag row shows record byte form"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.5",
+      "heading": "2.4.5 Setup — note shift P25 (`SNSSRTG` bit 7 sign + `SNSAGAS` bits 0–3 magnitude)",
+      "headers": [
+        "Panel",
+        "Sign bit (SNSSRTG b7)",
+        "Magnitude (SNSAGAS nibble)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "−12 (min)",
+          "1",
+          "12 ($0C)",
+          "min: raw two's complement"
+        ],
+        [
+          "0 (default)",
+          "0",
+          "0 ($00)",
+          "interior: raw two's complement"
+        ],
+        [
+          "+12 (max; factory Setup 1)",
+          "0",
+          "12 ($0C)",
+          "max: raw two's complement"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.6",
+      "heading": "2.4.6 Setup — note duration + velocity source P27/P28 (`SDURVEL`)",
+      "headers": [
+        "Panel",
+        "Stored field (dec)",
+        "SDURVEL byte (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "P27 = 0 (mono pressure) / P28 = 0 (fixed from instrument P47)",
+          "0 / 0",
+          "$00",
+          "min: raw"
+        ],
+        [
+          "P27 = 7 (1 beat) / P28 = 1 (as played when latched — factory default)",
+          "7 / 1",
+          "$27",
+          "interior: raw; matches factory byte exactly"
+        ],
+        [
+          "P27 = 19 (2 s) / P28 = 7 (control pedal 2 — editor max)",
+          "19 / 7",
+          "$F3",
+          "max: raw; editor maxima"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.7",
+      "heading": "2.4.7 Setup — shift limit P29 (`SSHFLMT`, setup +17)",
+      "headers": [
+        "Panel",
+        "Stored (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "1 (firmware minimum; doc's \"0\" is rejected by the editor)",
+          "1",
+          "min: raw"
+        ],
+        [
+          "12 (factory default)",
+          "12",
+          "interior: raw"
+        ],
+        [
+          "88 (editor maximum)",
+          "88",
+          "max: raw"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.9",
+      "heading": "2.4.9 Instrument — MIDI channel + mono count P1/P4 (`IMCHAN`)",
+      "headers": [
+        "Panel",
+        "Stored nibble (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "1 (default; lowest channel)",
+          "0",
+          "min: stored = panel − 1"
+        ],
+        [
+          "8 (mid keyboard)",
+          "7",
+          "interior: stored = panel − 1"
+        ],
+        [
+          "16 (editor maximum)",
+          "15",
+          "max: stored = panel − 1"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.10",
+      "heading": "2.4.10 Instrument — program + transpose P2/P3 (`IPROG`, `ITRANSP`)",
+      "headers": [
+        "Panel",
+        "Stored (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "P2 = 0 (no program change — factory default); P3 = −99",
+          "$9D signed for P3 (0 raw for P2)",
+          "min: raw"
+        ],
+        [
+          "P2 = 64; P3 = 0 (factory defaults)",
+          "$40 for P2; $00 for P3",
+          "interior: raw"
+        ],
+        [
+          "P2 = 128 (editor max); P3 = +99",
+          "$80 for P2; $63 signed for P3",
+          "max: raw"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.11",
+      "heading": "2.4.11 Instrument — MIDI mode selectors P5/P6 (three-state ⇄ two record bits)",
+      "headers": [
+        "Panel",
+        "Enable bit (ILWHLPD b7)",
+        "Direction bit (IRWHLPD/ILWHLSD b7)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (don't send)",
+          "0",
+          "unchanged by the store",
+          "min: two-bit flag"
+        ],
+        [
+          "1 (mono / omni off)",
+          "1",
+          "0",
+          "interior: two-bit flag"
+        ],
+        [
+          "2 (poly / omni on — P5 factory default)",
+          "1",
+          "1",
+          "max: two-bit flag"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.12",
+      "heading": "2.4.12 Instrument — region flags + poly pressure P7–P9, P11 (single-bit ⇄ 0/1)",
+      "headers": [
+        "Panel",
+        "Flag bit (record)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (off; P11 factory default)",
+          "clear",
+          "min: raw flag"
+        ],
+        [
+          "1 (on; region factory defaults)",
+          "set ($80 in the byte)",
+          "max: raw flag"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.13",
+      "heading": "2.4.13 Instrument — velocity option + wheel modes P10, P13, P15 (`IVELWMD`)",
+      "headers": [
+        "Panel",
+        "Field (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "P10 = 0 (fixed velocity) / wheel modes 0",
+          "0",
+          "min: raw"
+        ],
+        [
+          "P10 = 1 (factory default) / P13 = 0",
+          "1 / 0",
+          "interior: raw"
+        ],
+        [
+          "P10 = 4 (editor max) / wheel modes 3",
+          "4 / 3",
+          "max: raw"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.14",
+      "heading": "2.4.14 Instrument — button/pedal modes, destinations and values P21–P36, P38–P42",
+      "headers": [
+        "Panel",
+        "Stored (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "Button value 0 / pedal off-value 0 (factory defaults for most)",
+          "0 ($00, bit 7 clear = momentary / map-LSB 0)",
+          "min: raw"
+        ],
+        [
+          "Button 1 off-value 127 / on-value 88 (factory)",
+          "$7F / $58",
+          "interior: raw"
+        ],
+        [
+          "Button value 127 (max) — or 0/127-only when dest is a sequencer command",
+          "$FF (or the only legal pair 0/$FF)",
+          "max: raw"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.15",
+      "heading": "2.4.15 Instrument — velocity map, pressure map, fixed velocity, A-N-O P45/P46/P47/P48",
+      "headers": [
+        "Panel",
+        "Record field (dec)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "P45 = 1 (linear — factory default) / P46 = 1",
+          "0 ($00: both pedal bits clear)",
+          "min: stored = panel − 1"
+        ],
+        [
+          "P45 = 3 (Kurzweil-150 curve) / P46 = 2",
+          "2 / 1",
+          "interior: stored = panel − 1"
+        ],
+        [
+          "P45 = 4 (DX7-style — editor max) / P46 = 2",
+          "3 ($03: both pedal bits set) / 1",
+          "max: stored = panel − 1"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.17",
+      "heading": "2.4.17 Master parameters MP1/MP2 (`MRSCHAN`/`MSYSXID`)",
+      "headers": [
+        "Panel",
+        "Stored (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (disabled — factory default)",
+          "$00",
+          "min: raw"
+        ],
+        [
+          "16 (highest explicit channel mapping)",
+          "$10",
+          "max of the plain range: raw"
+        ],
+        [
+          "99 (all channels — clamp target)",
+          "$63",
+          "special: only reachable via the write-path clamp (direct keypad entry of 17–98 is rewritten to this)"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.20",
+      "heading": "2.4.20 List edit / save (`MLEDIT`/`MLEEDT*` + `VALLVAL`)",
+      "headers": [
+        "Panel (P2 channel modifier)",
+        "Stored (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "0 (no effect — factory default)",
+          "$00",
+          "min: raw"
+        ],
+        [
+          "16 (highest explicit channel offset)",
+          "$10",
+          "max of the plain range: raw"
+        ],
+        [
+          "99 (arpeggiator note-list marker)",
+          "$63",
+          "special: only reachable via the write-path clamp"
+        ]
+      ]
+    },
+    {
+      "section": "2.4.24",
+      "heading": "2.4.24 Arpeggiator note-list capture (`ARCAPTR`)",
+      "headers": [
+        "Panel (captured)",
+        "Stored (hex)",
+        "Segment / note"
+      ],
+      "rows": [
+        [
+          "Note 21 (lowest arp key, internal key 0)",
+          "$15",
+          "raw MIDI number — the +21 bias round-trips invisibly"
+        ],
+        [
+          "Note 69 (E3 — typical latched pitch)",
+          "$45",
+          "raw MIDI number"
+        ],
+        [
+          "Velocity pair = max/max (both notes $F nibbles)",
+          "$FF",
+          "special: 4-bit-quantized; low velocity bits are not stored"
+        ]
+      ]
+    }
+  ],
+  "unparsed": [
+    {
+      "section": "2.4.26",
+      "text": "P3 *not stored* — no record field at these positions"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P4 *not stored* — no record field at these positions"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P5 *not stored* — no record field at these positions"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P6 *not stored* — no record field at these positions"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P7 *not stored* — no record field at these positions"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P8 *not stored* — no record field at these positions"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P9 *not stored* — no record field at these positions"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P15 *not stored* — as above"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P16 *not stored* — as above"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P17 *not stored* — as above"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P18 *not stored* — as above"
+    },
+    {
+      "section": "2.4.26",
+      "text": "P19 *not stored* — as above"
+    },
+    {
+      "section": "2.4.12",
+      "text": "0 (off; P11 factory default) | clear | min: raw flag"
+    },
+    {
+      "section": "2.4.24",
+      "text": "Velocity pair = max/max (both notes $F nibbles) | $FF | special: 4-bit-quantized; low velocity bits are not stored"
+    }
+  ]
+}
