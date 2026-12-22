@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add a published hardware verification route with sampled scratch-record checks, restoration and a downloadable report. Global settings and physical behavior remain outside automated coverage.
+
 - Verify tempo, destination and shared setup field encodings against source-derived vectors.
 
 - Check assembler-derived record sizes and bank boundaries against the generated layout and offset helper.
