@@ -2,29 +2,32 @@
 
 This session reads the unit and captures how its memory image changes as you
 set individual front-panel values. Follow the safety rules in
-[README.md](README.md) first: back up to `backups/`, protect switch on, stop
-on any unexpected reply.
+[README.md](README.md) first: back up to `backups/`, keep the protect switch on during reads, and stop
+on any unexpected reply. Panel saves and item additions/deletions require
+temporarily switching Memory Protect off; see the button instructions below.
 
 ## A. Procedure
 
 1. Power the unit up and note the software version from its power-up
    display. Also note the version string in the page footer.
-2. Back up the unit before anything else: download its current state and
-   save the files under `backups/`. Do not continue until the backup is saved.
-3. Open the deployed capture page —
+2. Keep Memory Protect ON. Open the deployed capture page —
    <https://webmidiboard-org.github.io/WebMIDIBoard/> — pick the unit's input and
    output ports, click **Connect**, and wait for the unit ID in the status line.
+3. Click **Read all**, label the backup, and download `.bin`, `.syx` and
+   `.log` into `backups/`. Do not continue until the backup is saved.
 4. Click **Read ×3**. The page compares the three reads; they must be
    identical. If they differ, stop and find out why (a loose cable, a unit in
    the middle of saving), then read again until the comparison is identical.
 5. Type `s1-baseline` into the label field and click **Download .bin**,
    **Download .syx**, and **Download .log**. These three files are the
    session's baseline.
-6. Fill in the panel truth (part C) from the front panel, while the unit is
-   still in exactly the state you just read.
-7. Pick scratch items: one Setup and one Instrument you do not want to keep.
-   Every part-B change goes into these, never into an item in use. After the
-   session, restore both from the `backups/` files.
+6. Choose a scratch Setup and an unused scratch Instrument. Instruments can
+   be shared by multiple Setups. Select only items whose contents you can
+   overwrite and restore. Master parameters affect the whole unit.
+7. Fill in the panel truth (part C) from the front panel for those scratch
+   items while the memory still matches the baseline. Restore each original
+   value after its capture and verify the final state against the backup.
+   Keep the backup for recovery.
 8. Work through part B, in row order. For each row: type the row's label into
    the label field; make exactly that one front-panel change; click
    **Read all**; download `.bin`, `.syx`, and `.log`; then undo the change
@@ -72,9 +75,9 @@ read — it names the files you download.
 | `dest-btn1-121` | scratch Instrument: P22 = 121 (sends CC 120) | 1 |
 | `dest-btn1-122` | scratch Instrument: P22 = 122 (pitch bend) | 1 |
 | `dest-btn1-128` | scratch Instrument: P22 = 128 (sequencer stop) | 1 |
-| `itemref-bank` | scratch Setup, list item 1: change its bank to the other one | 1 |
-| `itemref-number` | scratch Setup, list item 1: set its number to a different Setup | 1 |
-| `itemref-aflag` | scratch Setup, list item 1: toggle its A flag | 1 |
+| `itemref-bank` | scratch Setup, item 1: replace its reference with the same number in the other Instrument bank | 1 |
+| `itemref-number` | scratch Setup, item 1: replace its reference with a different Instrument in the same bank | 1 |
+| `itemref-aflag` | scratch Setup, item 1: switch between main and auxiliary bank for the same number (also changes bank) | 1 |
 | `split-1` | scratch Setup: move the left split point (P1) a few keys | 1 |
 | `slider-1` | scratch Setup: set the attack-velocity slider setting (P10) to any value different from the current one (0–10) | 1 |
 | `inst1-chan` | scratch Instrument: set the MIDI channel (P1) to a channel different from the current one | 1 |
@@ -99,6 +102,162 @@ read — it names the files you download.
 Any other parameter may be captured the same way (one change, one read, one
 label, undo); parameters never captured stay unverified.
 
+## Panel button instructions for part B
+
+These sequences follow the *Kurzweil MIDIBOARD Musician's Guide*, sections 3–5
+(especially printed pp. 46–50, 67–70, 86–88 and 91–93). Printed page numbers
+are one less than the PDF page numbers in the supplied scan. The panel displays
+are the check on each step. Stop and record any unexpected display or reply.
+
+### Before each capture
+
+1. Complete the backup and baseline in part A. Record the original values in
+   part C. Select scratch items only after confirming they can be overwritten.
+2. Record the original value of each parameter before changing it, including
+   values not listed in part C. Use the mode entry below for the row. `SHFT` is a prefix. Press it, release
+   it, then press the button whose shifted name is shown. Enter numbers using
+   the numeric keypad. Do not hold SHFT down.
+3. Make the one change, then save as described below. Switch Memory Protect
+   **OFF only for the save or item operation**, then switch it **ON** again
+   before reading. The manual requires Protect OFF for these memory changes.
+4. In the capture page, enter the row label, click **Read all**, then download
+   `.bin`, `.syx` and `.log`. The read covers the whole memory image.
+5. Restore the original panel value using the same mode and button sequence,
+   save it, and turn Protect ON. Re-enter the mode to verify the original
+   value before proceeding. For item references, reverse the add/delete
+   operations and verify the original order. Master parameters are global.
+   If the read fails or replies unexpectedly, stop and record the exchange.
+
+### Setup parameter mode
+
+- From PLAY: `SHFT SETUP <scratch Setup number> EDIT`. Confirm the Setup
+  number and the steady EDIT LED. If needed, use `ENTR` to confirm the
+  flashing Setup number before EDIT.
+- Enter Setup Parameter Edit: `SHFT INS/CH 0 ENTR`. Instrument 0 selects
+  the Setup parameters. The EDIT LED stays lit.
+- Use the matching row below. The keypad selection makes VALUE/PROG flash.
+  Enter the value and press ENTR. Alternatively use the VALUE/PROG arrows
+  and check the displayed value. To save, set Protect OFF, press
+  `SHFT SAVE`, wait for the display to flash, then `SHFT SAVE` again.
+  Turn Protect ON. Exit with `SHFT QUIT` twice as needed to return to PLAY.
+- For `split-1`, the manual also allows selecting P1, pressing
+  `SHFT VAL/PG`, striking the desired key, then ENTR. Keep P1 at or below
+  P2. The keypad value is a MIDI note number.
+- For negative P25 values, use VALUE/PROG arrows to reach the signed value.
+  For tempo, check the displayed BPM after entry. The panel rounds to its
+  supported steps. Choose a different value and note it if already at target.
+
+### Instrument parameter mode
+
+- From PLAY: `SHFT SETUP 0 ENTR <scratch Instrument number> ENTR EDIT`.
+  This selects Setup 0 and then the Instrument. For an auxiliary Instrument,
+  use `SHFT BANK 2` while the Instrument number is flashing, before entering
+  the number. Confirm the bank and steady EDIT LED. Use `SHFT BANK 1` for
+  the main bank if necessary.
+- Select the parameter and value using the row below. For a negative P3,
+  select P3, press ENTR to leave the value prompt unchanged, then use
+  VALUE/PROG decrement to reach the desired negative value. Positive values
+  can be entered on the keypad.
+- Save back to the **same scratch Instrument** with Protect OFF:
+  `SHFT SAVE SHFT SAVE`, waiting for the flashing display between presses.
+  Do not enter another Instrument number during the save. Turn Protect ON.
+  Saving an Instrument affects every Setup that references it. Use
+  `SHFT QUIT` twice if prompted to discard any unsaved edits and exit.
+
+### Master parameter mode
+
+- From PLAY: press `SHFT`, then either the increment or decrement button
+  under SETUP. Confirm `MP` in the SETUP display.
+- Select P1 or P2 and enter the value using the rows below. With Protect OFF,
+  press `SHFT SAVE SHFT SAVE` and wait for the flashing display between
+  presses. Turn Protect ON and exit with `SHFT QUIT`.
+- MP2 changes the unit ID. Reconnect or probe again if the capture page
+  needs the new ID. Record the old ID first and restore it after the capture.
+
+### Button presses by label
+
+The `s1-baseline` row uses part A with no panel edit. Each sequence below
+starts in the indicated edit mode above. Replace angle-bracketed values with
+your chosen number. Save, capture and restore after **each** row.
+
+| Label | Mode | Button presses |
+| --- | --- | --- |
+| `tempo-40` | Setup | `SHFT PARAM 2 6 ENTR 4 0 ENTR` |
+| `tempo-999` | Setup | `SHFT PARAM 2 6 ENTR 9 9 9 ENTR` |
+| `tempo-100` | Setup | `SHFT PARAM 2 6 ENTR 1 0 0 ENTR` |
+| `tempo-510` | Setup | `SHFT PARAM 2 6 ENTR 5 1 0 ENTR` |
+| `p21-1` | Setup | `SHFT PARAM 2 1 ENTR 1 ENTR` |
+| `p21-2` | Setup | `SHFT PARAM 2 1 ENTR 2 ENTR` |
+| `p21-3` | Setup | `SHFT PARAM 2 1 ENTR 3 ENTR` |
+| `p21-4` | Setup | `SHFT PARAM 2 1 ENTR 4 ENTR` |
+| `p30-1` | Setup | `SHFT PARAM 3 0 ENTR 1 ENTR` |
+| `p30-4` | Setup | `SHFT PARAM 3 0 ENTR 4 ENTR` |
+| `p30-7` | Setup | `SHFT PARAM 3 0 ENTR 7 ENTR` |
+| `p20-0` | Setup | `SHFT PARAM 2 0 ENTR 0 ENTR` |
+| `p20-7` | Setup | `SHFT PARAM 2 0 ENTR 7 ENTR` |
+| `p22-0` | Setup | `SHFT PARAM 2 2 ENTR 0 ENTR` |
+| `p22-4` | Setup | `SHFT PARAM 2 2 ENTR 4 ENTR` |
+| `split-1` | Setup | `SHFT PARAM 1 ENTR <note number> ENTR` |
+| `slider-1` | Setup | `SHFT PARAM 1 0 ENTR <0–10> ENTR` |
+| `tempo-102` | Setup | `SHFT PARAM 2 6 ENTR 1 0 2 ENTR` |
+| `tempo-250` | Setup | `SHFT PARAM 2 6 ENTR 2 5 0 ENTR` |
+| `tempo-255` | Setup | `SHFT PARAM 2 6 ENTR 2 5 5 ENTR` |
+| `tempo-500` | Setup | `SHFT PARAM 2 6 ENTR 5 0 0 ENTR` |
+| `p23-order` | Setup | `SHFT PARAM 2 3 ENTR <0–7> ENTR` |
+| `p24-gliss` | Setup | `SHFT PARAM 2 4 ENTR <opposite of current 0 or 1> ENTR` |
+| `p25-shift` | Setup | `SHFT PARAM 2 5 ENTR <different value from 0 to 12> ENTR` |
+| `p29-limit` | Setup | `SHFT PARAM 2 9 ENTR <different value from 1 to 88> ENTR` |
+| `dest-lwheel-0` | Instrument | `SHFT PARAM 1 4 ENTR 0 ENTR` |
+| `dest-lwheel-125` | Instrument | `SHFT PARAM 1 4 ENTR 1 2 5 ENTR` |
+| `dest-btn1-0` | Instrument | `SHFT PARAM 2 2 ENTR 0 ENTR` |
+| `dest-btn1-1` | Instrument | `SHFT PARAM 2 2 ENTR 1 ENTR` |
+| `dest-btn1-121` | Instrument | `SHFT PARAM 2 2 ENTR 1 2 1 ENTR` |
+| `dest-btn1-122` | Instrument | `SHFT PARAM 2 2 ENTR 1 2 2 ENTR` |
+| `dest-btn1-128` | Instrument | `SHFT PARAM 2 2 ENTR 1 2 8 ENTR` |
+| `inst1-chan` | Instrument | `SHFT PARAM 1 ENTR <different channel 1–16> ENTR` |
+| `inst1-transp` | Instrument | `SHFT PARAM 3 ENTR <different value from 0 to 99> ENTR` |
+| `dest-btn1-123` | Instrument | `SHFT PARAM 2 2 ENTR 1 2 3 ENTR` |
+| `dest-btn1-124` | Instrument | `SHFT PARAM 2 2 ENTR 1 2 4 ENTR` |
+| `dest-btn1-126` | Instrument | `SHFT PARAM 2 2 ENTR 1 2 6 ENTR` |
+| `dest-btn1-127` | Instrument | `SHFT PARAM 2 2 ENTR 1 2 7 ENTR` |
+| `dest-rwheel-0` | Instrument | `SHFT PARAM 1 6 ENTR 0 ENTR` |
+| `dest-rwheel-125` | Instrument | `SHFT PARAM 1 6 ENTR 1 2 5 ENTR` |
+| `master-mp1` | Master | `SHFT PARAM 1 ENTR <different value 0–16 or 99> ENTR` |
+| `master-mp2` | Master | `SHFT PARAM 2 ENTR <different ID 0–127> ENTR` |
+
+### Setup item references
+
+The MIDIBOARD stores Instrument or MIDI-list references in the eight Setup
+slots. A reference cannot point to another Setup. The displayed `A` marks
+the auxiliary bank, so a bank change and an A-flag change for the same number
+produce the same reference change. The three labels remain separate captures
+for the existing checklist. Record this limitation in the report.
+
+The manual provides add/delete operations, and these save immediately. Use a
+scratch Setup with at least two Instruments so deleting item 1 does not remove
+the last Instrument. Record all occupied slots and their order first. Check
+that the intended replacement is absent. The first empty slot receives an
+added item, so verify the order after every operation.
+
+1. From PLAY press `SHFT SETUP <scratch Setup number> EDIT`. Turn Protect OFF.
+2. To delete the original item, press
+   `SHFT INS/CH <original number> SHFT DEL`. Select
+   `SHFT BANK 1` or `SHFT BANK 2` while the number is flashing if needed,
+   before entering the number. The display flashes as a warning. Press
+   `SHFT DEL` again to confirm, or `SHFT CANC` to cancel.
+3. To add its replacement, press `SHFT INS/CH`, then
+   `SHFT BANK 1` or `SHFT BANK 2`, then `<replacement number> ENTR`.
+   Confirm the displayed bank and resulting order. Turn Protect ON and exit
+   with EDIT or `SHFT QUIT`.
+4. For `itemref-bank`, use the original number in the other bank. For
+   `itemref-number`, use a different Instrument number in the original bank.
+   For `itemref-aflag`, use the same bank-switch sequence as `itemref-bank`.
+   Capture each label separately.
+5. To restore, repeat the delete/add procedure with replacement and original
+   exchanged. Verify the entire slot order. If the slot cannot be reproduced
+   with the available free slots, stop and record it rather than changing
+   other references without documenting them.
+
 ## C. Panel truth
 
 Fill this in from the front panel while the unit is in exactly the state of the
@@ -111,10 +270,12 @@ Copy the finished table into the session report.
 | Master: MP1 program-change mapping | |
 | Master: MP2 SysEx unit ID | |
 | Setup (scratch): list item 1 — bank, number, A flag | |
-| Setup (scratch): list items 2–30 — bank, number, A flag | |
+| Setup (scratch): remaining item slots 2–8 — bank, number, A flag, or empty | |
 | Setup (scratch): P1 left split point, P2 right split point | |
-| Setup (scratch): P26 tempo | |
+| Setup (scratch): P10 attack velocity | |
+| Setup (scratch): P20–P26, P29–P30 | |
 | Instrument (scratch): P1 channel, P2 program, P3 transposition | |
+| Instrument (scratch): P22 button 1 destination | |
 | Instrument (scratch): P4 mono count, P5 mono/poly, P6 omni, P10 velocity option, P47 fixed velocity | |
 | Instrument (scratch): P14/P16 wheel, P17/P18 slider, P19/P20 pedal destinations | |
 | Instrument (scratch): P22/P26/P30/P34 button, P37/P40 piano pedal destinations | |
