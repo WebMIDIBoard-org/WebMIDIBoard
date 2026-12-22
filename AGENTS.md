@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
 | `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes). |
-| `src/ui/diagnostics/capture/` | Read-only hardware capture page (the only existing UI): connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, read-×3 stability check; the scripted mock board behind `?mock`. |
+| `src/ui/diagnostics/capture/` | Read-only hardware capture page (the only existing UI): connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, optional read-×3 stability check; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
 | `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |
@@ -83,6 +83,9 @@ Do not assume these modules exist:
 - The Kurzweil firmware lives in the separate read-only reference repository `seanrutsch/MIDIBoard_Source`: mine it with `grep -n` and line ranges (never whole files), and never modify or commit from it.
 
 ## Hardware safety
+
+Use [hardware validation](docs/hardware-validation.md) to select offline checks first.
+Only mark observations from a real unit as `hw`.
 
 Do not assume access to a MIDIBOARD unit — the maintainer has one, agents generally do not. When a unit is attached and being exercised:
 

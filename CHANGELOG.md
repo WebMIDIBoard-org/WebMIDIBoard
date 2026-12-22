@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Simplify hardware verification with source-first checks and a single read-only smoke check. See [hardware validation](docs/hardware-validation.md).
+
 ### Changed
 
 - Repository moved to the WebMIDIBoard-org organization; site is now at <https://webmidiboard-org.github.io/WebMIDIBoard/>.

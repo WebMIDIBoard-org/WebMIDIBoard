@@ -58,16 +58,11 @@ The test suite runs with Vitest and **needs no hardware and no MIDI device**. Al
 
 ### Hardware testing
 
-WebMIDI SysEx only works from a secure HTTPS origin, so any testing with a real unit happens **on the deployed site, after your changes merge to `main`** — not from `npm run dev` on `localhost`, and not from a local file.
-
-Before you plug anything in:
-
-1. Open the deployed site and run the capability probe: <https://webmidiboard-org.github.io/WebMIDIBoard/check.html> (runbook: [`docs/testing/origin-check.md`](docs/testing/origin-check.md)) — it confirms that your browser and origin support WebMIDI SysEx and local storage.
-2. **Back up the unit's full memory first, and validate that backup before writing anything.**
-3. Direct any test writes at the scratch item only — never overwrite setups or other user data you care about.
-4. Treat the unit's contents as personal data: never paste them into issues, pull requests, or commits.
-
-Recorded hardware sessions (what was run against a real unit and what came back) are kept under `docs/hardware-sessions/` in this repository. The same safety rules are spelled out in [AGENTS.md](AGENTS.md#hardware-safety).
+Run source-derived checks and the fake-transport tests first. For physical
+behavior, follow [hardware validation](docs/hardware-validation.md). The
+[read-only check](docs/hardware-sessions/session-1-readonly.md) needs one
+connection and one full read. Before any write, validate a private full backup
+and use an expendable scratch slot. Keep raw dumps and logs out of commits.
 
 ## Deployment
 
