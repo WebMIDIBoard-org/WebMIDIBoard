@@ -153,12 +153,14 @@ export function decodeBulkDump(sysex: ArrayLike<number>): BulkDump {
   let data: Uint8Array;
   try {
     data = unpackNibbles(dataRegion);
-  } catch {
+  } catch (error) {
     return {
       class: 'malformed',
       data: new Uint8Array(0),
       mp2,
-      reason: `ends on an unpaired nibble (${dataBytes} data bytes)`,
+      reason: dataBytes % 2 !== 0
+        ? `ends on an unpaired nibble (${dataBytes} data bytes)`
+        : error instanceof Error ? error.message : 'invalid data nibbles',
     };
   }
   if (dataBytes === V3_DATA_NIBBLES) {
