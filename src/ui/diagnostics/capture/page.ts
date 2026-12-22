@@ -39,7 +39,7 @@ export function createCapturePage(
     className: 'capture-caption',
     text:
       options.verification
-        ? 'Automated scratch-record storage checks. The test writes to the selected records and restores them on success.'
+        ? 'Automated storage checks for editor records and global master settings. Keep one isolated unit connected.'
         : 'Connect to read and export the unit’s memory, or open Hardware verification above. The editor is under construction.',
   });
   const mockBadge = element('p', {
@@ -106,14 +106,15 @@ export function createCapturePage(
     id: 'test-firmware', type: 'text', placeholder: 'e.g. 3.01', maxlength: '12',
   } });
   const savedInput = element('input', { attrs: { id: 'test-saved', type: 'checkbox' } });
+  const globalInput = element('input', { attrs: { id: 'test-global', type: 'checkbox' } });
   const runButton = element('button', { text: 'Run verification' });
   const reportButton = element('button', { text: 'Download verification report' });
   const testStatus = element('p', { className: 'capture-status' });
   const results = element('pre');
   testStatus.setAttribute('role', 'status');
   testSection.append(
-    element('h2', { text: 'Scratch records' }),
-    element('p', { text: 'Choose expendable main-bank records. The two list slots must differ. Keep the unit idle and connected. This may take several minutes. MIDI writes may bypass Memory Protect.' }),
+    element('h2', { text: 'Storage verification' }),
+    element('p', { text: 'Choose main-bank records. The two list slots must differ. The test also changes global master settings, including the SysEx unit ID. Connect only the intended unit and keep it idle. MIDI writes may bypass Memory Protect.' }),
     prepareButton, backupButton,
     labelFor('Setup', 'slot-setup'), slotInputs.setup,
     labelFor('Instrument', 'slot-instrument'), slotInputs.instrument,
@@ -121,8 +122,22 @@ export function createCapturePage(
     labelFor('Arpeggiator list', 'slot-arp'), slotInputs.arp,
     labelFor('Firmware version (optional)', 'test-firmware'), firmwareInput,
     savedInput, labelFor('I saved the private backup', 'test-saved'),
+    globalInput, labelFor('One isolated unit is connected and global changes are acceptable', 'test-global'),
     runButton, reportButton, testStatus, results,
   );
+  const recoveryInput = element('input', { attrs: { id: 'recovery-file', type: 'file', accept: '.bin,application/octet-stream' } });
+  const recoveryConfirm = element('input', { attrs: { id: 'recovery-confirm', type: 'checkbox' } });
+  const recoverButton = element('button', { text: 'Recover master settings' });
+  const receiptButton = element('button', { text: 'Download recovery receipt' });
+  const recoverySection = element('section', { className: 'capture-test' });
+  recoverySection.append(
+    element('h2', { text: 'Guarded master recovery' }),
+    element('p', { text: 'After a master-test failure, reconnect the same isolated unit and select its private test backup. Recovery checks the full image before restoring master bytes. Other memory changes require manual recovery.' }),
+    labelFor('Private backup', 'recovery-file'), recoveryInput,
+    recoveryConfirm, labelFor('This is the same isolated unit and its matching backup', 'recovery-confirm'),
+    recoverButton, receiptButton,
+  );
+  testSection.append(recoverySection);
   testSection.hidden = !options.verification;
 
   if (options.verification) {
@@ -164,11 +179,17 @@ export function createCapturePage(
     for (const input of Object.values(slotInputs)) input.disabled = snapshot.busy;
     firmwareInput.disabled = snapshot.busy;
     savedInput.disabled = !snapshot.verificationReady;
+    globalInput.disabled = !snapshot.verificationReady;
+    recoveryInput.disabled = snapshot.busy;
+    recoveryConfirm.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    recoverButton.disabled = snapshot.busy || snapshot.transportState !== 'ready' ||
+      !recoveryConfirm.checked || !recoveryInput.files?.length;
+    receiptButton.disabled = snapshot.busy || !snapshot.recoveryReceipt;
     const slots = readSlots();
     const valid = Object.entries(slots).every(([key, value]) => Number.isInteger(value) &&
       value >= 1 && value <= (key === 'setup' ? 99 : key === 'instrument' ? 89 : 10)) &&
       slots.list !== slots.arp;
-    runButton.disabled = !snapshot.verificationReady || !savedInput.checked || !valid;
+    runButton.disabled = !snapshot.verificationReady || !savedInput.checked || !globalInput.checked || !valid;
     reportButton.disabled = !snapshot.verificationReport || snapshot.busy;
     testStatus.textContent = snapshot.verificationStatus;
     if (lastReport !== snapshot.verificationReport) {
@@ -257,6 +278,7 @@ export function createCapturePage(
   };
   prepareButton.addEventListener('click', () => {
     savedInput.checked = false;
+    globalInput.checked = false;
     void controller.prepareVerification();
   });
   backupButton.addEventListener('click', () => {
@@ -266,11 +288,35 @@ export function createCapturePage(
   for (const input of Object.values(slotInputs)) {
     input.addEventListener('input', () => renderTestControls(controller.snapshot));
   }
-  savedInput.addEventListener('change', () => renderTestControls(controller.snapshot));
+  for (const input of [savedInput, globalInput, recoveryInput, recoveryConfirm]) {
+    input.addEventListener('change', () => renderTestControls(controller.snapshot));
+  }
+  recoverButton.addEventListener('click', async () => {
+    const file = recoveryInput.files?.[0];
+    if (!file || recoverButton.disabled) return;
+    if (file.size !== 8192) {
+      testStatus.textContent = 'Select the 8192-byte private backup.';
+      return;
+    }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await controller.recoverMasterSettings(bytes, recoveryConfirm.checked);
+    } catch {
+      testStatus.textContent = 'Could not read the local backup file.';
+    } finally {
+      recoveryConfirm.checked = false;
+      renderTestControls(controller.snapshot);
+    }
+  });
+  receiptButton.addEventListener('click', () => {
+    const receipt = controller.snapshot.recoveryReceipt;
+    if (receipt) triggerDownload({ name: 'master-recovery.json', mime: 'application/json', data: receipt });
+  });
   runButton.addEventListener('click', () => {
     if (runButton.disabled) return;
-    void controller.runVerification(readSlots(), savedInput.checked, firmwareInput.value.trim());
+    void controller.runVerification(readSlots(), savedInput.checked, globalInput.checked, firmwareInput.value.trim());
     savedInput.checked = false;
+    globalInput.checked = false;
   });
   reportButton.addEventListener('click', () => {
     const report = controller.snapshot.verificationReport;

@@ -1,8 +1,9 @@
 import type { MidiTransport } from '../transport';
 import { REGION_START } from '../sysex';
-import { readAll, readChunk, V3_KMSI_OFFSET } from '../sync/read-all';
+import { readAll, readChunk } from '../sync/read-all';
 import { writeMemory } from './transport';
 import { PROBES, type Group } from './catalog';
+import { MASTER_SAMPLES, readMasterImage, recoverMaster, validateMasterBackup, writeMasterByte } from './master';
 
 export interface ScratchSlots {
   setup: number;
@@ -18,7 +19,8 @@ export interface TestResult {
   detail?: string;
 }
 export interface VerificationReport {
-  format: 'webmidiboard-verification-v1';
+  format: 'webmidiboard-verification-v2';
+  masterRecovery: 'not-needed' | 'verified' | 'required';
   started: string;
   finished: string;
   appVersion: string;
@@ -72,7 +74,8 @@ function template(group: Group, baseline: Uint8Array, offset: number): Uint8Arra
 /**
  * Probe each source-derived field by writing a scratch record, reading it back,
  * and comparing every record byte. Stop all writes on any failure. Restore
- * each record after its group and verify the complete image at the end.
+ * each record after its group, then test and restore the master bytes. Verify
+ * the complete image at the end.
  */
 export async function runVerification(
   transport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
@@ -82,7 +85,7 @@ export async function runVerification(
   const started = new Date().toISOString();
   const results: TestResult[] = [];
   const report: VerificationReport = {
-    format: 'webmidiboard-verification-v1', started, finished: '',
+    format: 'webmidiboard-verification-v2', masterRecovery: 'not-needed', started, finished: '',
     appVersion: identity.appVersion, appCommit: identity.appCommit, mode: identity.mode,
     firmwareVersion: identity.firmwareVersion && /^\d{1,3}(?:\.\d{1,3}){0,2}$/.test(identity.firmwareVersion)
       ? identity.firmwareVersion : null,
@@ -91,7 +94,9 @@ export async function runVerification(
     limitations: [
       'Does not observe the panel, runtime MIDI output, or editor codecs.',
       'Setup positions P3–P9 and P15–P19 have no stored fields.',
-      'Global master parameters are not written. The SysEx ID may interrupt communication.',
+      'Master checks verify stored bytes. The active SysEx ID may change at panel save or power-up.',
+      'A disconnected master test requires guarded recovery on the same isolated unit.',
+
       'Only main-bank scratch records are exercised. Auxiliary banks and all slots are not tested.',
       'List capture, item operations, protect switch behavior and physical controls require separate checks.',
       'A failed or interrupted run may leave a scratch record changed. Keep the private backup.',
@@ -110,16 +115,21 @@ export async function runVerification(
   for (const group of GROUPS) pending.push({
     id: group + '.restore', name: 'Restore ' + group + ' scratch record', status: 'skipped',
   });
+  pending.push({ id: 'scratch.image', name: 'Full image after scratch restoration', status: 'skipped' });
+  for (const key of ['MP1', 'MP2'] as const) {
+    for (const sample of MASTER_SAMPLES[key]) {
+      pending.push({ id: 'master.' + key, name: key + ' stored value', sample, status: 'skipped' });
+    }
+  }
+  pending.push({ id: 'master.restore', name: 'Restore master settings', status: 'skipped' });
   pending.push({ id: 'image.restore', name: 'Full image restoration', status: 'skipped' });
   results.push(...pending);
   let active: TestResult | undefined;
+  let masterStarted = false;
+  const baseline = Uint8Array.from(backup);
   try {
     const offsets = scratchOffsets(slots);
-    const baseline = Uint8Array.from(backup);
-    if (baseline.length !== 8192 ||
-        String.fromCharCode(...baseline.subarray(V3_KMSI_OFFSET, V3_KMSI_OFFSET + 4)) !== 'KMSI') {
-      throw new Error('A prepared v3 backup is required.');
-    }
+    validateMasterBackup(baseline);
     progress?.('Checking the prepared baseline…');
     const current = await readAll(transport, { mp2 });
     if (!equal(current, baseline)) throw new Error('Memory changed since preparation. No writes sent.');
@@ -148,22 +158,63 @@ export async function runVerification(
       active!.status = 'pass';
       active = undefined;
     }
-    active = results.find((r) => r.id === 'image.restore');
-    progress?.('Verifying the full restored image…');
+    active = results.find((r) => r.id === 'scratch.image');
+    progress?.('Verifying the restored scratch image…');
     if (!equal(baseline, await readAll(transport, { mp2 }))) {
+      throw new Error('Full memory image differs from the backup.');
+    }
+    active!.status = 'pass';
+    active = undefined;
+    let expected: Uint8Array = Uint8Array.from(baseline);
+    for (const key of ['MP1', 'MP2'] as const) {
+      for (const sample of MASTER_SAMPLES[key]) {
+        active = results.find((r) => r.id === 'master.' + key && r.sample === sample);
+        if (!active) throw new Error('Missing master result.');
+        progress?.('Testing ' + key + ' (' + sample + ')');
+        masterStarted = true;
+        report.masterRecovery = 'required';
+        expected = await writeMasterByte(transport, mp2, baseline, expected, key === 'MP1' ? 30 : 31, sample);
+        active.status = 'pass';
+        active = undefined;
+      }
+    }
+    active = results.find((r) => r.id === 'master.restore');
+    progress?.('Restoring master settings…');
+    await recoverMaster(transport, mp2, baseline);
+    active!.status = 'pass';
+    active = undefined;
+    report.masterRecovery = 'verified';
+    active = results.find((r) => r.id === 'image.restore');
+    if (!equal(baseline, await readMasterImage(transport, mp2, baseline))) {
       throw new Error('Full memory image differs from the backup.');
     }
     active!.status = 'pass';
     report.outcome = 'passed-with-limitations';
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    const detail = message === 'Memory changed since preparation. No writes sent.' ||
+    const detail = message === 'A valid v3 backup with legal master settings is required.' ||
+      message === 'Memory changed since preparation. No writes sent.' ||
       message === 'Scratch record read-back differs.' ||
       message === 'Scratch record restoration differs.' ||
       message === 'Full memory image differs from the backup.'
       ? message : 'Communication or verification failed. Inspect the device before recovery.';
     if (active) { active.status = 'fail'; active.detail = detail; }
     else results.unshift({ id: 'preflight', name: 'Verification setup', status: 'fail', detail });
+    // An ACK may be lost after the device has written. Attempt recovery only
+    // after a fresh complete image proves a master-only, allowed transition.
+    if (masterStarted && transport.state === 'ready') {
+      try {
+        progress?.('Checking whether guarded master restoration is possible…');
+        await recoverMaster(transport, mp2, baseline);
+        report.masterRecovery = 'verified';
+        for (const id of ['master.restore', 'image.restore']) {
+          const result = results.find((r) => r.id === id)!;
+          if (result.status !== 'fail') result.status = 'pass';
+        }
+      } catch {
+        report.masterRecovery = 'required';
+      }
+    }
     for (const result of results) {
       if (result.status === 'skipped' && !result.detail) result.detail = 'Run stopped before this test.';
     }

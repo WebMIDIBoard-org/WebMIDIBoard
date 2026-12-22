@@ -28,6 +28,7 @@ export async function prepareVerificationBackup(
 
 export function writeMemory(
   transport: MidiTransport, address: number, bytes: ArrayLike<number>, mp2: number,
+  allowedReplyIds?: readonly number[],
 ): Promise<void> {
   if (transport.state !== 'ready') return Promise.reject(new Error('Device disconnected.'));
   const message = buildWrite(address, bytes, mp2);
@@ -52,7 +53,8 @@ export function writeMemory(
       if (reply.length < HEADER_SIZE || reply[0] !== SOX ||
           reply[1] !== MANUFACTURER_ID || reply[3] !== PRODUCT_ID) return;
       const ack = parseAck(reply);
-      if (!ack || (ack.mp2 !== mp2 && ack.mp2 !== 0 && mp2 !== 0)) {
+      if (!ack || (allowedReplyIds && !allowedReplyIds.includes(ack.mp2)) ||
+          (ack.mp2 !== mp2 && ack.mp2 !== 0 && mp2 !== 0)) {
         finish(new Error('Unexpected device reply during write.'));
         return;
       }

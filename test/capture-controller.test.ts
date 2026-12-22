@@ -73,8 +73,10 @@ describe('CaptureController (scaffold)', () => {
     const probesBefore = board.sent.length;
     controller.selectInput('mock-input');
     controller.selectOutput('mock-output');
-    // Re-selecting the same ports does not re-probe.
-    expect(board.sent.length).toBe(probesBefore);
+    // Re-selection refreshes the working ID after a master write.
+    expect(board.sent.length).toBe(probesBefore + 2);
+    await Promise.resolve();
+    expect(controller.snapshot.transportState).toBe('ready');
   });
 
   it('rejects an unknown port selection', async () => {
