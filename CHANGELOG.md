@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Verify firmware layout boundaries with synthetic vectors and include the pinned firmware revision in generated layout data.
+
 - Remove the unused browser capability page and its test runbook.
 
 - Put hardware capture steps and a short results template in the [hardware capture guide](docs/hardware-validation.md).
