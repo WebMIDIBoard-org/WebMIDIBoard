@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Add a published hardware verification route with sampled scratch-record checks, restoration and a downloadable report. Global settings and physical behavior remain outside automated coverage.
+- Add a published hardware verification route with sampled scratch-record checks, restoration and a downloadable report. Extend it to global master settings with guarded ID-change recovery. Physical behavior remains outside automated coverage.
 
 - Verify tempo, destination and shared setup field encodings against source-derived vectors.
 
