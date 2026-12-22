@@ -116,7 +116,7 @@ for (const table of tables.filter(t => ['2.4.26','2.4.27','2.4.28'].includes(t.s
       const encoding = description.match(/\*\*(raw|offset|scaled|other)\*\*/)?.[1] ?? null;
       const range = description.match(/(?:\(|, |= )(\d+[–…-]\d+)/)?.[1];
       fields.push({ id, recordType: kind, offset, size: null,
-        encoding, range: range ? parseRange(range) : null, evidence: 'src', section: table.section,
+        encoding, range: range ? parseRange(range) : { text: description }, evidence: 'src', section: table.section,
         description, reference, label, stored: !description.includes('not stored') });
       // Packed fields occupy a byte; derive its size from the adjacent byte offsets.
       const field = fields.at(-1);

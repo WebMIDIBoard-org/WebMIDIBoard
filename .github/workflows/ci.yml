@@ -55,6 +55,9 @@ jobs:
       - name: Check docs (check-docs)
         run: npm run check:docs
 
+      - name: Check generated layout data
+        run: npm run check:layout-data
+
   typecheck:
     name: TypeScript typecheck
     runs-on: ubuntu-latest
