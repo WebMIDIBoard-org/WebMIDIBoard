@@ -4,5 +4,5 @@ blank_issues_enabled: true
 # Add contact links here once community channels exist, e.g.:
 # contact_links:
 #   - name: Community forum
-#     url: https://github.com/seanrutsch/WebMIDIBoard/discussions
+#     url: https://github.com/WebMIDIBoard-org/WebMIDIBoard/discussions
 #     about: Please ask and answer questions here.

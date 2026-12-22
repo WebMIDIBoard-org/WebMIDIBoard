@@ -1,6 +1,6 @@
 # Contributing to WebMIDIBoard
 
-WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBOARD: a TypeScript + Vite app with a vanilla-DOM UI, zero runtime dependencies, and a Vitest test suite. It is published as a static site on [GitHub Pages](https://seanrutsch.github.io/WebMIDIBoard/) — end users install nothing, they just open the site.
+WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBOARD: a TypeScript + Vite app with a vanilla-DOM UI, zero runtime dependencies, and a Vitest test suite. It is published as a static site on [GitHub Pages](https://webmidiboard-org.github.io/WebMIDIBoard/) — end users install nothing, they just open the site.
 
 If you are an AI/LLM coding agent, read [AGENTS.md](AGENTS.md) before making any changes.
 
@@ -13,7 +13,7 @@ If you are an AI/LLM coding agent, read [AGENTS.md](AGENTS.md) before making any
 
 ## Prerequisites
 
-You only need to install anything if you are working on the repository itself. People who just use the app need nothing: they open the [GitHub Pages site](https://seanrutsch.github.io/WebMIDIBoard/) in a current browser.
+You only need to install anything if you are working on the repository itself. People who just use the app need nothing: they open the [GitHub Pages site](https://webmidiboard-org.github.io/WebMIDIBoard/) in a current browser.
 
 For development:
 
@@ -62,7 +62,7 @@ WebMIDI SysEx only works from a secure HTTPS origin, so any testing with a real 
 
 Before you plug anything in:
 
-1. Open the deployed site and run the capability probe: <https://seanrutsch.github.io/WebMIDIBoard/check.html> (runbook: [`docs/testing/origin-check.md`](docs/testing/origin-check.md)) — it confirms that your browser and origin support WebMIDI SysEx and local storage.
+1. Open the deployed site and run the capability probe: <https://webmidiboard-org.github.io/WebMIDIBoard/check.html> (runbook: [`docs/testing/origin-check.md`](docs/testing/origin-check.md)) — it confirms that your browser and origin support WebMIDI SysEx and local storage.
 2. **Back up the unit's full memory first, and validate that backup before writing anything.**
 3. Direct any test writes at the scratch item only — never overwrite setups or other user data you care about.
 4. Treat the unit's contents as personal data: never paste them into issues, pull requests, or commits.
@@ -71,7 +71,7 @@ Recorded hardware sessions (what was run against a real unit and what came back)
 
 ## Deployment
 
-Merging to `main` is what ships the site. The [Deploy to GitHub Pages](.github/workflows/pages.yml) workflow runs on every push to `main`: it typechecks and runs the test suite, builds the site with the commit stamp, validates the build (`check:dist`), smoke tests it in headless Chrome, and then deploys `dist/` to <https://seanrutsch.github.io/WebMIDIBoard/>.
+Merging to `main` is what ships the site. The [Deploy to GitHub Pages](.github/workflows/pages.yml) workflow runs on every push to `main`: it typechecks and runs the test suite, builds the site with the commit stamp, validates the build (`check:dist`), smoke tests it in headless Chrome, and then deploys `dist/` to <https://webmidiboard-org.github.io/WebMIDIBoard/>.
 
 To re-run the deployment manually, use the **Run workflow** button on the workflow's page in the repository's **Actions** tab.
 

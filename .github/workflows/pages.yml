@@ -4,7 +4,7 @@ name: Deploy to GitHub Pages
 # cannot perform these):
 # 1. Set repository Settings -> Pages -> Source to "GitHub Actions", so the
 #    deploy job below can publish the site.
-# 2. After the first deploy, open https://seanrutsch.github.io/WebMIDIBoard/check.html
+# 2. After the first deploy, open https://webmidiboard-org.github.io/WebMIDIBoard/check.html
 #    in Chrome, Edge, and Firefox (no device needed), press "Request MIDI
 #    (SysEx)" and "Copy results", and record the results in the plan status
 #    file under Decisions.

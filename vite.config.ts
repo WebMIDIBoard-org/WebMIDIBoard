@@ -9,7 +9,7 @@ import type { HtmlTagDescriptor, Plugin } from 'vite';
 declare const process: { env: Record<string, string | undefined> };
 
 // The deployed app is a GitHub Pages project site —
-// `https://seanrutsch.github.io/WebMIDIBoard/` — so production builds must emit
+// `https://webmidiboard-org.github.io/WebMIDIBoard/` — so production builds must emit
 // base-relative asset URLs. Vite runs `vite build` and `vite preview` in
 // production mode and `vite dev` in development mode, so `mode` is the
 // serve/build discriminator. `BASE_PATH` overrides the production base for
