@@ -1,7 +1,7 @@
 {
   "source": {
     "path": "docs/memory-layout.md",
-    "sha256": "3d12f6b1c6dd40c5fc19ac4bfab5f657ec79797c86289025d6e0578236446d74",
+    "sha256": "15d147554d6144452c49ff8adb413ddfed439e13445b001c1313f11d7087511e",
     "firmwareCommit": "2989d47"
   },
   "regions": [
