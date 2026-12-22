@@ -1,30 +1,47 @@
-// Application entry: mount the read-only hardware capture page (plan step 29)
-// at the site root and mark the page ready for the smoke test. The shell step
-// (plan step 63) moves the capture page under Diagnostics.
+// One static Pages entry point. Hash navigation works on GitHub Pages without
+// server rewrites and keeps a single MIDI connection across views.
 import { versionFooterText } from './version';
 import { WebMidiTransport } from './transport';
-import { createCapturePage, MockBoardTransport } from './ui/diagnostics/capture';
+import { createCapturePage, CaptureController, MockBoardTransport } from './ui/diagnostics/capture';
 
 const app = document.getElementById('app');
 if (app) {
-  // `?mock` runs the page against the scripted in-memory board instead of a
-  // real unit — for local development, where WebMIDI SysEx cannot work
-  // (http://localhost is not a secure origin). Dev-only: Vite replaces
-  // `import.meta.env.DEV` with `false` with tree-shaking removing the mock
-  // from the shipped page.
-  const useMock =
-    import.meta.env.DEV &&
-    new URLSearchParams(window.location.search).has('mock');
+  const useMock = import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock');
+  const transport = useMock ? new MockBoardTransport({ allowWrites: true }) : new WebMidiTransport();
+  const controller = new CaptureController(transport, { isMock: useMock });
+  const nav = document.createElement('nav');
+  nav.setAttribute('aria-label', 'Main navigation');
+  const homeLink = document.createElement('a');
+  homeLink.href = '#/';
+  homeLink.textContent = 'Editor';
+  const diagnosticLink = document.createElement('a');
+  diagnosticLink.href = '#/diagnostics';
+  diagnosticLink.textContent = 'Hardware verification';
+  nav.append(homeLink, ' | ', diagnosticLink);
+  const home = createCapturePage(transport, { isMock: useMock, controller });
+  const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const footer = document.createElement('footer');
   footer.id = 'version-footer';
   footer.replaceChildren(versionFooterText());
-  const transport = useMock ? new MockBoardTransport() : new WebMidiTransport();
-  const page = createCapturePage(transport, { isMock: useMock });
-  app.replaceChildren(page, footer);
-  // Pages-safe contract (plan step 17): once initialization has completed,
-  // the root element carries data-app-ready="true". The CI site job
-  // (tools/smoke-site.mjs) and the Pages deploy check (plan step 18) assert
-  // this marker on the deployed document; a build whose entry script fails
-  // to run will be missing it.
+  let activeRoute = '#/';
+  function navigate(): void {
+    const requested = window.location.hash === '#/diagnostics' ? '#/diagnostics' : '#/';
+    if (controller.snapshot.busy && requested !== activeRoute) {
+      window.history.replaceState(null, '', activeRoute);
+      return;
+    }
+    activeRoute = requested;
+    app!.dataset.route = requested === '#/diagnostics' ? 'diagnostics' : 'editor';
+    home.hidden = requested !== '#/';
+    diagnostics.hidden = requested !== '#/diagnostics';
+    homeLink.setAttribute('aria-current', requested === '#/' ? 'page' : 'false');
+    diagnosticLink.setAttribute('aria-current', requested === '#/diagnostics' ? 'page' : 'false');
+  }
+  window.addEventListener('hashchange', navigate);
+  window.addEventListener('beforeunload', (event) => {
+    if (controller.snapshot.busy) { event.preventDefault(); event.returnValue = ''; }
+  });
+  app.replaceChildren(nav, home, diagnostics, footer);
+  navigate();
   app.setAttribute('data-app-ready', 'true');
 }

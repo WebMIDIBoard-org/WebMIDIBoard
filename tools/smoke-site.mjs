@@ -328,7 +328,7 @@ export function checkNotFound(site) {
  * and collect every assertion's errors. Never throws; resolves with
  * `{ ok, errors, notFound }`.
  */
-export async function runSmokeTest({ distDir, base = DEFAULT_BASE, runner } = {}) {
+export async function runSmokeTest({ distDir, base = DEFAULT_BASE, runner, verifyNavigation = false } = {}) {
   if (typeof runner !== 'function') {
     return { ok: false, errors: ['a runner function is required (url) => dumped DOM'], notFound: [] };
   }
@@ -351,6 +351,20 @@ export async function runSmokeTest({ distDir, base = DEFAULT_BASE, runner } = {}
       ...(expectedTitle === null ? [] : checkTitle(dumpedDom, expectedTitle)),
       ...checkNotFound(site),
     ];
+    if (verifyNavigation) {
+      if (!/href=["']#\/diagnostics["']/.test(dumpedDom)) errors.push('Missing hardware verification navigation link');
+      try {
+        const diagnosticDom = await runner(rootUrl + '#/diagnostics');
+        errors.push(...checkReadyMarker(diagnosticDom));
+        if (!/data-route=["']diagnostics["']/.test(diagnosticDom) ||
+            !diagnosticDom.includes('Download verification report')) {
+          errors.push('Hardware verification route did not initialize');
+        }
+      } catch (error) {
+        errors.push('Diagnostic browser run failed: ' + error.message);
+      }
+      errors.push(...checkNotFound(site));
+    }
     return { ok: errors.length === 0, errors, notFound: site.notFound };
   } finally {
     await site.close();
@@ -389,6 +403,7 @@ export async function main() {
     distDir,
     base,
     runner: (url) => runChrome(url, { bin: chromeBin }),
+    verifyNavigation: true,
   });
   if (result.ok) {
     console.log(

@@ -4,6 +4,7 @@
 // product surface.
 
 import type { MidiPortInfo } from '../../../transport';
+import { reportFile, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
 import {
   type CaptureSnapshot,
   type CaptureTransport,
@@ -14,6 +15,8 @@ import type { CaptureFile } from './downloads';
 export interface CapturePageOptions {
   /** `true` when the page runs against the dev mock board (`?mock`). */
   readonly isMock?: boolean;
+  readonly controller?: CaptureController;
+  readonly verification?: boolean;
 }
 
 /**
@@ -26,16 +29,18 @@ export function createCapturePage(
   transport: CaptureTransport,
   options: CapturePageOptions = {},
 ): HTMLElement {
-  const controller = new CaptureController(transport, options);
+  const controller = options.controller ?? new CaptureController(transport, options);
 
   const el = document.createElement('section');
   el.className = 'capture';
 
-  const title = element('h1', { text: 'Hardware capture' });
+  const title = element('h1', { text: options.verification ? 'Hardware verification' : 'WebMIDIBoard' });
   const caption = element('p', {
     className: 'capture-caption',
     text:
-      'A read-only diagnostic tool. It reads the unit’s 8192-byte Setup memory over MIDI SysEx — it never writes to the unit.',
+      options.verification
+        ? 'Automated scratch-record storage checks. The test writes to the selected records and restores them on success.'
+        : 'Connect to read and export the unit’s memory, or open Hardware verification above. The editor is under construction.',
   });
   const mockBadge = element('p', {
     className: 'capture-mock',
@@ -88,6 +93,44 @@ export function createCapturePage(
     ...downloadButtons,
   );
 
+  const testSection = element('section', { className: 'capture-test' });
+  const prepareButton = element('button', { text: 'Prepare backup' });
+  const backupButton = element('button', { text: 'Download test backup .bin' });
+  const slotInputs = {
+    setup: slotInput('setup', 99, 99),
+    instrument: slotInput('instrument', 89, 89),
+    list: slotInput('list', 10, 9),
+    arp: slotInput('arp', 10, 10),
+  };
+  const firmwareInput = element('input', { attrs: {
+    id: 'test-firmware', type: 'text', placeholder: 'e.g. 3.01', maxlength: '12',
+  } });
+  const savedInput = element('input', { attrs: { id: 'test-saved', type: 'checkbox' } });
+  const runButton = element('button', { text: 'Run verification' });
+  const reportButton = element('button', { text: 'Download verification report' });
+  const testStatus = element('p', { className: 'capture-status' });
+  const results = element('pre');
+  testStatus.setAttribute('role', 'status');
+  testSection.append(
+    element('h2', { text: 'Scratch records' }),
+    element('p', { text: 'Choose expendable main-bank records. The two list slots must differ. Keep the unit idle and connected. This may take several minutes. MIDI writes may bypass Memory Protect.' }),
+    prepareButton, backupButton,
+    labelFor('Setup', 'slot-setup'), slotInputs.setup,
+    labelFor('Instrument', 'slot-instrument'), slotInputs.instrument,
+    labelFor('MIDI list', 'slot-list'), slotInputs.list,
+    labelFor('Arpeggiator list', 'slot-arp'), slotInputs.arp,
+    labelFor('Firmware version (optional)', 'test-firmware'), firmwareInput,
+    savedInput, labelFor('I saved the private backup', 'test-saved'),
+    runButton, reportButton, testStatus, results,
+  );
+  testSection.hidden = !options.verification;
+
+  if (options.verification) {
+    readRow.hidden = true;
+    hexPre.hidden = true;
+    comparisonLine.hidden = true;
+    sessionStatus.hidden = true;
+  }
   el.append(
     style(),
     title,
@@ -100,6 +143,7 @@ export function createCapturePage(
     comparisonLine,
     sessionStatus,
     hexPre,
+    testSection,
     closeButton,
   );
 
@@ -109,7 +153,35 @@ export function createCapturePage(
   const outputKey: { current: string } = { current: '' };
   let lastHexRaw: Uint8Array | null = null;
 
+  const readSlots = (): ScratchSlots => ({
+    setup: Number(slotInputs.setup.value), instrument: Number(slotInputs.instrument.value),
+    list: Number(slotInputs.list.value), arp: Number(slotInputs.arp.value),
+  });
+  let lastReport: VerificationReport | null = null;
+  function renderTestControls(snapshot: CaptureSnapshot): void {
+    prepareButton.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    backupButton.disabled = !snapshot.verificationReady;
+    for (const input of Object.values(slotInputs)) input.disabled = snapshot.busy;
+    firmwareInput.disabled = snapshot.busy;
+    savedInput.disabled = !snapshot.verificationReady;
+    const slots = readSlots();
+    const valid = Object.entries(slots).every(([key, value]) => Number.isInteger(value) &&
+      value >= 1 && value <= (key === 'setup' ? 99 : key === 'instrument' ? 89 : 10)) &&
+      slots.list !== slots.arp;
+    runButton.disabled = !snapshot.verificationReady || !savedInput.checked || !valid;
+    reportButton.disabled = !snapshot.verificationReport || snapshot.busy;
+    testStatus.textContent = snapshot.verificationStatus;
+    if (lastReport !== snapshot.verificationReport) {
+      lastReport = snapshot.verificationReport;
+      results.textContent = lastReport ? lastReport.outcome + '\n' +
+        lastReport.results.map((r) => r.id + (r.sample === undefined ? '' : ' [' + r.sample + ']') +
+          ' ' + r.status + (r.detail ? ' — ' + r.detail : '')).join('\n') : '';
+    }
+    results.hidden = !lastReport;
+  }
+
   function render(snapshot: CaptureSnapshot): void {
+    renderTestControls(snapshot);
     transportStatus.textContent = snapshot.transportStatus;
     renderSelect(
       inputSelect,
@@ -137,7 +209,7 @@ export function createCapturePage(
       lastHexRaw = snapshot.raw;
       if (snapshot.hexView !== null) {
         hexPre.replaceChildren(snapshot.hexView);
-        hexPre.hidden = false;
+        hexPre.hidden = !!options.verification;
       } else {
         hexPre.replaceChildren();
         hexPre.hidden = true;
@@ -183,6 +255,29 @@ export function createCapturePage(
       .find((candidate) => candidate.name.endsWith(`.${extension}`));
     if (file !== undefined) triggerDownload(file);
   };
+  prepareButton.addEventListener('click', () => {
+    savedInput.checked = false;
+    void controller.prepareVerification();
+  });
+  backupButton.addEventListener('click', () => {
+    const file = controller.verificationBackupFile();
+    if (file) triggerDownload(file);
+  });
+  for (const input of Object.values(slotInputs)) {
+    input.addEventListener('input', () => renderTestControls(controller.snapshot));
+  }
+  savedInput.addEventListener('change', () => renderTestControls(controller.snapshot));
+  runButton.addEventListener('click', () => {
+    if (runButton.disabled) return;
+    void controller.runVerification(readSlots(), savedInput.checked, firmwareInput.value.trim());
+    savedInput.checked = false;
+  });
+  reportButton.addEventListener('click', () => {
+    const report = controller.snapshot.verificationReport;
+    if (report) triggerDownload({
+      name: 'report.json', mime: 'application/json', data: reportFile(report),
+    });
+  });
   binButton.addEventListener('click', () => downloadFile('bin'));
   syxButton.addEventListener('click', () => downloadFile('syx'));
   logButton.addEventListener('click', () => downloadFile('log'));
@@ -190,6 +285,11 @@ export function createCapturePage(
     controller.close();
   });
 
+  if (options.verification) {
+    // Both views share a controller and document, so label targets must be unique.
+    for (const node of el.querySelectorAll<HTMLElement>('[id]')) node.id = 'diagnostics-' + node.id;
+    for (const label of el.querySelectorAll<HTMLLabelElement>('label[for]')) label.htmlFor = 'diagnostics-' + label.htmlFor;
+  }
   return el;
 }
 
@@ -212,6 +312,7 @@ function triggerDownload(file: CaptureFile): void {
 const style = (): HTMLStyleElement => {
   const node = document.createElement('style');
   node.textContent = [
+    'section.capture [hidden]{display:none!important}',
     'section.capture{max-width:46rem;margin:2rem auto;padding:0 1rem;font-family:system-ui,-apple-system,sans-serif}',
     'section.capture .capture-caption{color:#555}',
     'section.capture .capture-mock{font-size:0.9rem;color:#8a6d00;background:#fff8e1;border:1px solid #e6d391;border-radius:6px;padding:0.3rem 0.6rem;display:inline-block}',
@@ -224,6 +325,14 @@ const style = (): HTMLStyleElement => {
   ].join('\n');
   return node;
 };
+
+function slotInput(name: string, max: number, initial: number): HTMLInputElement {
+  const input = element('input', { attrs: {
+    id: 'slot-' + name, type: 'number', min: '1', max: String(max), step: '1',
+  } });
+  input.value = String(initial);
+  return input;
+}
 
 function labelFor(text: string, forId: string): HTMLLabelElement {
   const label = document.createElement('label');

@@ -9,6 +9,9 @@
 
 import type { DeviceSessionOptions, DeviceSessionState } from '../../../sync';
 import { DeviceSession } from '../../../sync';
+import { prepareVerificationBackup } from '../../../verification/transport';
+import { runVerification, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
+import { APP_COMMIT, APP_VERSION } from '../../../version';
 import type {
   MidiPortInfo,
   MidiTransport,
@@ -66,6 +69,9 @@ export interface CaptureSnapshot {
   readonly canSelectPorts: boolean;
   readonly canRead: boolean;
   readonly canDownload: boolean;
+  readonly verificationReady: boolean;
+  readonly verificationStatus: string;
+  readonly verificationReport: VerificationReport | null;
   readonly canClose: boolean;
   readonly sessionState: DeviceSessionState;
   readonly sessionStatus: string;
@@ -107,6 +113,11 @@ export class CaptureController {
   private readonly session: DeviceSession;
   private readonly isMock: boolean;
   private busy = false;
+  private verificationBackup: Uint8Array | null = null;
+  private verificationStatus = '';
+  private verificationReport: VerificationReport | null = null;
+  private hexRaw: Uint8Array | null = null;
+  private hexText: string | null = null;
   private lastRaw: Uint8Array | null = null;
   private lastReads: Uint8Array[] = [];
   private comparison: ReadComparison | null = null;
@@ -131,7 +142,10 @@ export class CaptureController {
       },
     });
     this.unsubs.push(
-      this.transport.onState(() => this.emit()),
+      this.transport.onState((state) => {
+        if (state !== 'ready') this.verificationBackup = null;
+        this.emit();
+      }),
       this.transport.onPorts(() => this.emit()),
       this.session.onState(() => this.emit()),
     );
@@ -144,6 +158,10 @@ export class CaptureController {
       state === 'probing' ||
       state === 'ready' ||
       state === 'device-lost';
+    if (this.hexRaw !== this.lastRaw) {
+      this.hexRaw = this.lastRaw;
+      this.hexText = this.lastRaw ? formatHexView(this.lastRaw) : null;
+    }
     return {
       isMock: this.isMock,
       transportState: state,
@@ -159,13 +177,16 @@ export class CaptureController {
       canSelectPorts: !this.busy && sessionActive,
       canRead: !this.busy && state === 'ready',
       canDownload: this.lastRaw !== null && !this.busy,
+      verificationReady: this.verificationBackup !== null && state === 'ready' && !this.busy,
+      verificationStatus: this.verificationStatus,
+      verificationReport: this.verificationReport,
       canClose: !this.busy && sessionActive,
       sessionState: this.session.state,
       sessionStatus: sessionStatusText(this.session.state, this.lastError),
       error: this.lastError,
       progress: this.progress,
       raw: this.lastRaw,
-      hexView: this.lastRaw ? formatHexView(this.lastRaw) : null,
+      hexView: this.hexText,
       comparison: this.comparison,
       comparisonText: this.comparison ? comparisonReport(this.lastReads) : '',
     };
@@ -188,11 +209,13 @@ export class CaptureController {
   }
 
   selectInput(id: string): void {
+    this.verificationBackup = null;
     this.transport.selectInput(id);
     this.emit();
   }
 
   selectOutput(id: string): void {
+    this.verificationBackup = null;
     this.transport.selectOutput(id);
     this.emit();
   }
@@ -271,18 +294,70 @@ export class CaptureController {
     }
   }
 
-  /** Re-emit the current snapshot (the view calls this after a rejected user action). */
-  refresh(): void {
+  /** Read two matching images before enabling the write test. */
+  async prepareVerification(): Promise<void> {
+    const id = this.transport.unitId;
+    if (this.busy || this.transport.state !== 'ready' || id === null) return;
+    this.busy = true;
+    this.verificationBackup = null;
+    this.verificationReport = null;
+    this.verificationStatus = 'Reading and validating backup twice…';
     this.emit();
+    try {
+      const backup = await prepareVerificationBackup(this.recorder, id);
+      if (this.transport.state !== 'ready' || this.transport.unitId !== id) {
+        throw new Error('Device changed during preparation.');
+      }
+      this.verificationBackup = backup;
+      this.lastRaw = Uint8Array.from(backup);
+      this.verificationStatus = 'Backup validated. Download the .bin privately before running the test.';
+    } catch (error) {
+      this.verificationStatus = 'Preparation failed. No write sent. ' + String(error);
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
   }
 
-  /** Close the session and the transport. The page offers this once a session is active. */
+  refresh(): void { this.emit(); }
+
   close(): void {
+    this.verificationBackup = null;
     this.session.close();
     this.transport.close();
     for (const unsubscribe of this.unsubs.splice(0)) unsubscribe();
     this.busy = false;
     this.emit();
+  }
+
+  async runVerification(slots: ScratchSlots, backupSaved: boolean, firmwareVersion?: string): Promise<void> {
+    const id = this.transport.unitId;
+    const backup = this.verificationBackup;
+    if (this.busy || !backupSaved || !backup || id === null || this.transport.state !== 'ready') return;
+    this.busy = true;
+    this.verificationBackup = null;
+    this.verificationReport = null;
+    this.verificationStatus = 'Checking the prepared backup…';
+    this.emit();
+    try {
+      this.verificationReport = await runVerification(this.recorder, id, slots, backup, {
+        appVersion: APP_VERSION, appCommit: APP_COMMIT, mode: this.isMock ? 'mock' : 'hardware', firmwareVersion,
+      }, (message) => { this.verificationStatus = message; this.emit(); });
+      this.verificationStatus = this.verificationReport.outcome === 'failed'
+        ? 'Verification stopped. Memory may have changed. Keep the backup and inspect the unit before recovery.'
+        : 'Verification finished and the full image was restored. Download the report.';
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** The exact prepared backup, even if another capture was read afterward. */
+  verificationBackupFile(): CaptureFile | null {
+    if (!this.verificationBackup || this.busy) return null;
+    return buildCaptureFiles(
+      this.verificationBackup, this.transport.unitId ?? 0, '', 'verification-backup',
+    ).find((file) => file.name.endsWith('.bin')) ?? null;
   }
 
   /** The recorded wire-level session log (JSON Lines) — everything since the page loaded. */

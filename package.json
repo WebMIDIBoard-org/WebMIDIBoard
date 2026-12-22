@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "check:dist": "node tools/check-dist.mjs",
     "check:docs": "node tools/check-docs.mjs",
-    "check:layout-data": "node tools/layout-data.mjs --check"
+    "check:layout-data": "node tools/layout-data.mjs --check",
+    "review:verification": "node tools/review-verification.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

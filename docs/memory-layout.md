@@ -376,6 +376,10 @@ boundary. Tag `src`.
 doc §4.1 contradict them; the code tables win (they are what v3.01 executes). Tag
 `src`.
 
+The offline encoding review compares the documented mappings in both directions
+with source-derived vectors. Reserved values remain explicit and physical
+behavior remains unverified.
+
 ### 2.2 Simple setup parameters (P20/P21/P22/P30)
 
 These four are the "simple" setup parameters: small integers with no piecewise scale.

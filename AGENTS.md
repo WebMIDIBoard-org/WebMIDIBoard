@@ -49,11 +49,12 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.ts` | Entry: mounts the read-only capture page (the dev mock board behind `?mock`) at the `#app` root and sets `data-app-ready`. |
+| `src/main.ts` | Entry: shared MIDI connection and hash navigation for capture and hardware verification; sets `data-app-ready`. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
+| `src/verification/` | Source-derived scratch-record probes, backup preparation, acknowledged writes, and report runner. |
 | `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes). |
-| `src/ui/diagnostics/capture/` | Read-only hardware capture page (the only existing UI): connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, optional read-×3 stability check; the scripted mock board behind `?mock`. |
+| `src/ui/diagnostics/capture/` | Hardware capture and differential verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
 | `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |
@@ -67,7 +68,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 Do not assume these modules exist:
 
-- `src/schema` — typed device data model · `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor's schema-generated forms (`src/ui/diagnostics/` already exists as the read-only capture page; the shell step, plan 63, restructures the UI) · `test/fixtures` — capture-derived test vectors.
+- `src/schema` — typed device data model · `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor's schema-generated forms (`src/ui/diagnostics/` already contains capture and verification views; the shell step, plan 63, preserves their navigation) · `test/fixtures` — capture-derived test vectors.
 
 ### Root
 
@@ -88,7 +89,7 @@ Only mark observations from a real unit as `hw`.
 Do not assume access to a MIDIBOARD unit — the maintainer has one, agents generally do not. When a unit is attached and being exercised:
 
 - never write to the device without first taking a full backup and validating it;
-- direct test writes at the scratch slot only;
+- direct test writes at explicitly selected scratch records only;
 - stop and report on any unexpected device reply — do not retry blindly;
 - treat all device memory as user data: never paste it into commits, tests, docs, or logs.
 
@@ -99,3 +100,9 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 - Update `README.md`, `CONTRIBUTING.md`, this file, and `CHANGELOG.md` (`[Unreleased]`) together whenever commands or behavior change.
 - Done = the checks pass: `npm run typecheck`, `npm test`, `npx markdownlint-cli2 "**/*.md"` (and `actionlint` if workflow files were touched); PR bodies use plain Markdown — no raw angle-bracket tags.
 - Do not commit secrets, credentials, or personal data (real device names, user settings).
+
+## Verification reports
+
+Review `docs/hardware-verification/report.json` with `npm run review:verification`
+after the maintainer runs the published test. Preserve private backups outside
+the repository. Review failures and limitations before updating evidence tags.

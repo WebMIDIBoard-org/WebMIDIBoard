@@ -24,6 +24,7 @@ import {
   HEADER_SIZE,
   MANUFACTURER_ID,
   MSG_READ,
+  MSG_ACK,
   MSG_WRITE,
   NVRAM_SIZE,
   PRODUCT_ID,
@@ -80,6 +81,8 @@ export interface MockBoardOptions {
    * the page's read-timeout path without real hardware.
    */
   readonly respondToReads?: boolean;
+  /** Enable simulated writes for the differential test. Defaults to false. */
+  readonly allowWrites?: boolean;
 }
 
 /**
@@ -92,6 +95,7 @@ export class MockBoardTransport implements MidiTransport {
   private current: MidiTransportState = 'idle';
   private readonly region = createMockBoardRegion();
   private readonly respondToReads: boolean;
+  private readonly allowWrites: boolean;
   private inputPortSelected = false;
   private outputPortSelected = false;
   private confirmedUnitId: number | null = null;
@@ -105,6 +109,7 @@ export class MockBoardTransport implements MidiTransport {
 
   constructor(options: MockBoardOptions = {}) {
     this.respondToReads = options.respondToReads ?? true;
+    this.allowWrites = options.allowWrites ?? false;
     // Observe the probe reply this board sends in answer to its own probe
     // request, and confirm the unit from it — as the webmidi layer does.
     this.messageListeners.add((message) => this.handleProbeReply(message));
@@ -306,7 +311,7 @@ export class MockBoardTransport implements MidiTransport {
     this.setState('ready');
   }
 
-  /** The board answers Read requests only (see the file header). */
+  /** Answer reads, and optionally simulate a write and checksum update. */
   private respondTo(message: Uint8Array): Uint8Array | null {
     if (
       message.length < HEADER_SIZE + 8 + 1 ||
@@ -316,9 +321,25 @@ export class MockBoardTransport implements MidiTransport {
     ) {
       return null;
     }
-    if (message[4] !== MSG_READ) {
-      return null; // the board does not answer anything the read-only page would not send
+    if (message[4] === MSG_WRITE && this.allowWrites) {
+      if (message[message.length - 1] !== 0xf7) return null;
+      try {
+        const header = unpackNibbles(message.subarray(HEADER_SIZE, HEADER_SIZE + 8));
+        const address = (header[0] << 8) | header[1];
+        const count = (header[2] << 8) | header[3];
+        if (address < REGION_START || address + count > REGION_START + REGION_SIZE ||
+            message.length !== HEADER_SIZE + 8 + count * 2 + 1) return null;
+        const data = unpackNibbles(message.subarray(HEADER_SIZE + 8, message.length - 1));
+        this.region.set(data, address - REGION_START);
+        const checksum = computeNvrsumRange(this.region, 0, CHECKSUM_COVERED);
+        this.region[CHECKSUM_OFFSET] = checksum & 0xff;
+        this.region[CHECKSUM_OFFSET + 1] = checksum >> 8;
+        return Uint8Array.of(SOX, MANUFACTURER_ID, MOCK_UNIT_ID, PRODUCT_ID, MSG_ACK, 0xf7);
+      } catch {
+        return null;
+      }
     }
+    if (message[4] !== MSG_READ) return null;
     if (!this.isProbe(message) && !this.respondToReads) {
       return null;
     }

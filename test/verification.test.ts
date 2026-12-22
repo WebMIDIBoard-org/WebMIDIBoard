@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { reviewReport } from '../tools/review-verification.mjs';
+import { encodeTempo, PROBES } from '../src/verification/catalog';
+import { reportFile, runVerification, scratchOffsets } from '../src/verification/runner';
+import { prepareVerificationBackup } from '../src/verification/transport';
+import { readAll } from '../src/sync';
+import { HEADER_SIZE, MSG_WRITE, unpackNibbles } from '../src/sysex';
+import { MockBoardTransport, MOCK_UNIT_ID } from '../src/ui/diagnostics/capture';
+
+const slots = { setup: 99, instrument: 89, list: 9, arp: 10 };
+const identity = { appVersion: 'test', appCommit: 'test', mode: 'mock' as const };
+async function setupBoard(board = new MockBoardTransport({ allowWrites: true })) {
+  await board.connect();
+  const backup = await prepareVerificationBackup(board, MOCK_UNIT_ID);
+  return { board, backup };
+}
+function writes(board: MockBoardTransport) {
+  return board.sent.filter((message) => message[4] === MSG_WRITE);
+}
+
+describe('verification catalog', () => {
+  it('accounts for every documented parameter position', () => {
+    for (const [group, ids] of Object.entries({
+      setup: [1, 2, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+      instrument: Array.from({ length: 48 }, (_, i) => i + 1),
+      list: Array.from({ length: 30 }, (_, i) => i + 1),
+      arp: Array.from({ length: 27 }, (_, i) => i + 1),
+    })) {
+      for (const id of ids) {
+        expect(PROBES.some((p) => p.group === group && (p.id === 'P' + id || p.id.startsWith('P' + id + '.')))).toBe(true);
+      }
+    }
+    expect(PROBES.filter((p) => p.group === 'master').every((p) => p.unavailable)).toBe(true);
+    expect(new Set(PROBES.map((p) => p.group + '.' + p.id)).size).toBe(PROBES.length);
+  });
+
+  it('matches source tempo vectors and rejects reserved entries', () => {
+    expect([1, 14, 40, 60, 100, 101, 150, 250, 255, 400, 500, 510, 800, 990, 999].map(encodeTempo))
+      .toEqual([0, 13, 20, 40, 80, 81, 105, 155, 156, 185, 205, 206, 235, 254, 255]);
+    for (const value of [0, 15, 39, 1000, 40.5]) expect(() => encodeTempo(value)).toThrow();
+  });
+
+  it('packs split fields without overwriting neighbors', () => {
+    const record = new Uint8Array(18).fill(0x55);
+    const shift = PROBES.find((p) => p.group === 'setup' && p.id === 'P25')!;
+    shift.apply!(record, -12);
+    expect(record[12]).toBe(0xd5);
+    expect(record[13]).toBe(0x5c);
+    const map = PROBES.find((p) => p.group === 'instrument' && p.id === 'P45')!;
+    const instrument = new Uint8Array(32).fill(0x35);
+    map.apply!(instrument, 4);
+    expect(instrument[27]).toBe(0xb5);
+    expect(instrument[28]).toBe(0xb5);
+  });
+
+  it('validates scratch locations and separates list slots', () => {
+    expect(scratchOffsets(slots)).toEqual({ setup: 1796, instrument: 5230, list: 2054, arp: 2084 });
+    expect(() => scratchOffsets({ ...slots, arp: 9 })).toThrow();
+    expect(() => scratchOffsets({ ...slots, instrument: 90 })).toThrow();
+  });
+});
+
+describe('verification runner', () => {
+  it('checks every sample, restores all records and produces a private report', async () => {
+    const { board, backup } = await setupBoard();
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(report.outcome).toBe('passed-with-limitations');
+    expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(0);
+    expect(report.results.filter((r) => r.status === 'skipped').map((r) => r.id))
+      .toEqual(['arp.P2', 'master.MP1', 'master.MP2']);
+    expect(report.results.filter((r) => r.status === 'pass').length).toBeGreaterThan(300);
+    expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
+    expect(JSON.parse(reportFile(report)).format).toBe('webmidiboard-verification-v1');
+    const offsets = scratchOffsets(slots);
+    const addresses = writes(board).map((m) => {
+      const h = unpackNibbles(m.subarray(HEADER_SIZE, HEADER_SIZE + 8));
+      return (h[0] << 8 | h[1]) - 0x2000;
+    });
+    expect(addresses.every((a) => Object.values(offsets).includes(a))).toBe(true);
+    expect(reportFile(report)).not.toContain('MIDIBoard (mock)');
+  });
+
+  it('reviews report coverage and rejects mock or incomplete evidence', async () => {
+    const { board, backup } = await setupBoard();
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(reviewReport(report).errors).toContain('Report is not from physical hardware.');
+    const structuralFixture = { ...report, mode: 'hardware', appCommit: 'abcdef1234567' };
+    expect(reviewReport(structuralFixture).errors).toEqual([]);
+    structuralFixture.results = structuralFixture.results.filter((r) => r.id !== 'instrument.P48');
+    expect(reviewReport(structuralFixture).errors).toContain('Missing coverage: instrument.P48');
+  });
+
+  it('refuses stale backups and invalid slots without writes', async () => {
+    const { board, backup } = await setupBoard();
+    const invalid = await runVerification(board, MOCK_UNIT_ID, { ...slots, arp: 9 }, backup, identity);
+    expect(invalid.outcome).toBe('failed');
+    backup[0] ^= 1;
+    const stale = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(stale.results[0].detail).toContain('No writes sent');
+    expect(writes(board)).toHaveLength(0);
+  });
+
+  it('stops on the first mismatch and marks remaining tests skipped', async () => {
+    class CorruptBoard extends MockBoardTransport {
+      override send(bytes: ArrayLike<number>): void {
+        const message = Uint8Array.from(bytes);
+        if (message[4] === MSG_WRITE) message[HEADER_SIZE + 9] ^= 1;
+        super.send(message);
+      }
+    }
+    const { board, backup } = await setupBoard(new CorruptBoard({ allowWrites: true }));
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(report.outcome).toBe('failed');
+    expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(1);
+    expect(report.results.some((r) => r.status === 'skipped' && r.detail?.includes('stopped'))).toBe(true);
+    expect(writes(board)).toHaveLength(1);
+  });
+});

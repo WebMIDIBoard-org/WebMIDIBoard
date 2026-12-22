@@ -1,6 +1,6 @@
 # WebMIDIBoard
 
-WebMIDIBoard is a free, open source editor for the Kurzweil MIDIBoard that runs entirely in your web browser. It reads and writes your unit's settings over MIDI System Exclusive (SysEx) messages, sent through a standard USB-MIDI interface.
+WebMIDIBoard is a free, open source editor for the Kurzweil MIDIBoard that runs entirely in your web browser. It communicates with your unit over MIDI System Exclusive (SysEx) messages, sent through a standard USB-MIDI interface.
 
 It supports the Kurzweil MIDIBoard running **software v3.0**.
 
@@ -37,7 +37,7 @@ WebMIDIBoard needs the [Web MIDI API](https://developer.mozilla.org/en-US/docs/W
 
 Open the app from the HTTPS site address in the [Quick start](#quick-start), not from a downloaded copy or any local file.
 
-For a read-only check and instructions for saving a backup, see the
+For read checks, backup instructions, and automated hardware verification, see the
 [hardware capture guide](docs/hardware-validation.md).
 
 ## Privacy
@@ -46,7 +46,12 @@ Everything runs locally in your browser. The page makes no network requests of i
 
 ## Status
 
-WebMIDIBoard is in early development. The site is live and the project's foundation is in place — the build toolchain, the GitHub Pages deployment, production-build validation, and a device memory layout documented from the Kurzweil's own firmware source — but the editor itself is still under construction: the deployed page is a read-only capture tool — it can connect to a MIDIBoard, read the unit's 8192-byte Setup memory, save the read as a file (raw bytes, SysEx bulk dump, or session log), and optionally check that repeated reads agree — but it cannot edit anything yet. The [Quick start](#quick-start) above describes the experience as those features land.
+WebMIDIBoard is in early development. The current site provides memory capture
+and a [Hardware verification page](https://webmidiboard-org.github.io/WebMIDIBoard/#/diagnostics).
+The diagnostic tests sampled values in scratch records and downloads a
+per-test report. It requires a private backup and restores the records after
+successful checks. The full editor remains under construction. Physical
+verification is pending.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).
 
