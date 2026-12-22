@@ -3,7 +3,7 @@
  * Post-build validator for the GitHub Pages production build (plan step 16).
  *
  * Runs after `npm run build` and fails (exit 1) if `dist/` is not ready to be
- * deployed to https://seanrutsch.github.io/WebMIDIBoard/:
+ * deployed to https://webmidiboard-org.github.io/WebMIDIBoard/:
  *
  *   1. `dist/index.html` exists (otherwise the site is 404/403 on Pages).
  *   2. Every asset URL in `dist/index.html` starts with the base path
@@ -21,7 +21,7 @@ import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'n
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Base path of the GitHub Pages deployment: https://seanrutsch.github.io/WebMIDIBoard/ */
+/** Base path of the GitHub Pages deployment: https://webmidiboard-org.github.io/WebMIDIBoard/ */
 export const DEFAULT_BASE = '/WebMIDIBoard/';
 
 /**
