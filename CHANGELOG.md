@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Verify tempo, destination and shared setup field encodings against source-derived vectors.
+
 - Check assembler-derived record sizes and bank boundaries against the generated layout and offset helper.
 
 - Verify SysEx framing and checksum vectors against the firmware, correct the address and count nibble descriptions, and distinguish invalid nibbles from unpaired ones in dump errors.
