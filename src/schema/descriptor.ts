@@ -5,6 +5,7 @@ export interface ValueRange {
   readonly min: number;
   readonly max: number;
   readonly extras?: readonly number[];
+  readonly intervals?: readonly { readonly min: number; readonly max: number }[];
 }
 export interface Transform {
   readonly range: ValueRange;
@@ -23,11 +24,15 @@ export interface Descriptor {
   readonly transform: Transform;
   readonly evidence: Evidence;
   readonly readOnly?: boolean;
+  readonly labels?: Readonly<Record<number, string>>;
+  /** A sign bit at offset/shift and a magnitude in a separate field. */
+  readonly magnitude?: { readonly offset: number; readonly shift: number; readonly width: number };
 }
 
 export function contains(range: ValueRange, value: number): boolean {
   return Number.isInteger(value) && ((value >= range.min && value <= range.max) ||
-    (range.extras?.includes(value) ?? false));
+    (range.extras?.includes(value) ?? false) ||
+    (range.intervals?.some(r => value >= r.min && value <= r.max) ?? false));
 }
 
 function requireValue(range: ValueRange, value: number): number {
@@ -62,6 +67,12 @@ export function findDescriptor(descriptors: readonly Descriptor[], id: string): 
 export function readValue(record: Uint8Array, descriptor: Descriptor): number {
   const { offset, shift, width, transform } = descriptor;
   if (offset >= record.length) throw new RangeError('Record is too short');
+  if (descriptor.magnitude) {
+    const m = descriptor.magnitude;
+    if (m.offset >= record.length) throw new RangeError('Record is too short');
+    const value = (record[m.offset] >> m.shift) & ((1 << m.width) - 1);
+    return transform.decode((record[offset] & (1 << shift)) ? -value : value);
+  }
   return transform.decode((record[offset] >> shift) & ((1 << width) - 1));
 }
 
@@ -70,6 +81,15 @@ export function writeValue(record: Uint8Array, descriptor: Descriptor, panel: nu
   if (readOnly) throw new RangeError('Parameter is read-only: ' + descriptor.id);
   if (offset >= record.length) throw new RangeError('Record is too short');
   const stored = transform.encode(panel);
+  if (descriptor.magnitude) {
+    const m = descriptor.magnitude;
+    const max = (1 << m.width) - 1;
+    if (m.offset >= record.length || !Number.isInteger(stored) || Math.abs(stored) > max)
+      throw new RangeError('Stored value does not fit');
+    record[offset] = (record[offset] & ~(1 << shift)) | (stored < 0 ? 1 << shift : 0);
+    record[m.offset] = (record[m.offset] & ~(max << m.shift)) | (Math.abs(stored) << m.shift);
+    return;
+  }
   const max = (1 << width) - 1;
   if (!Number.isInteger(stored) || stored < 0 || stored > max) throw new RangeError('Stored value does not fit');
   const mask = max << shift;
