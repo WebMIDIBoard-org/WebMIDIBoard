@@ -2272,3 +2272,11 @@ timeout, ~0.2 s Setup-write Ack) are in §4.2.3; the recommended chunk size
 (512 bytes) cites its evidence in §4.2.4 and is flagged for hardware tuning at
 gate G2, per the step. Every fact is tagged `src`/`doc` against commit
 `2989d47` or doc §6.4.
+
+### Hardware verification review, 2026-12-23
+
+The saved verification failed at Setup P1 sample 21 before any passing
+observations. The source-derived byte position and encoding remain unchanged.
+The run did not verify restoration or MP1/MP2 samples. See the
+[report review](hardware-verification/README.md) for recovery and follow-up.
+No new `hw` evidence is established by this run.

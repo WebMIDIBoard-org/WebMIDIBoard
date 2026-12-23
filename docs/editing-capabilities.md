@@ -813,3 +813,7 @@ what the MIDIBoard outputs with it.
 | MIDIscope (8) | **Live monitor** — WebMIDI in/out inspector of the device's traffic, 100-event ring buffer, SysEx window |
 | Arp engine semantics (5.5) | Optional **arp preview** — in-browser arpeggiation for quick what-ifs (latch modes, play orders, shift/limit); the user's real device + synth chain is always available for authoritative audition |
 | Memory Protect (6.2) | **Protect handling** — `40 err` recovery flow (physical switch on the unit) + optional client-side write gate |
+
+The [2026-12-23 verification review](hardware-verification/README.md) stopped
+at the first Setup left-split sample. Panel semantics, auxiliary banks and
+runtime behavior remain unverified by this test.
