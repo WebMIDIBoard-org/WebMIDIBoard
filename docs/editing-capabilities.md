@@ -814,6 +814,7 @@ what the MIDIBoard outputs with it.
 | Arp engine semantics (5.5) | Optional **arp preview** — in-browser arpeggiation for quick what-ifs (latch modes, play orders, shift/limit); the user's real device + synth chain is always available for authoritative audition |
 | Memory Protect (6.2) | **Protect handling** — `40 err` recovery flow (physical switch on the unit) + optional client-side write gate |
 
-The [2026-12-23 verification review](hardware-verification/README.md) stopped
-at the first Setup left-split sample. Panel semantics, auxiliary banks and
-runtime behavior remain unverified by this test.
+The [2026-12-23 replacement verification review](hardware-verification/README.md)
+passed sampled main-bank storage and master checks with verified restoration.
+Panel semantics, auxiliary banks and runtime behavior remain unverified by
+this test.

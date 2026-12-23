@@ -17,7 +17,7 @@ legacy v1 report does not establish master coverage. Keep any separate
 `master-recovery.json` receipt with the report after a recovery attempt. A
 receipt documents recovery only and does not turn a failed test into a pass.
 
-## Review of the 2026-12-23 report
+## Historical review of the failed 2026-12-23 report
 
 The saved v2 report identifies hardware mode, firmware 3.0 and deployed
 commit `1443cdbc82e93492dee00e9fb30b736e3279447b`. It contains one failure,
@@ -77,3 +77,44 @@ incoming and outgoing SysEx messages as timestamped hex. Comparison failures
 also include the first differing byte offset and the expected and actual bytes.
 The wire history is limited to the last 16 messages. Older reports may lack
 traces. Use the trace to reproduce the failure and add a regression test.
+
+## Replacement report review, 2026-12-23
+
+The saved v2 report identifies hardware mode, firmware 3.0 and deployed commit
+`0ec1b14e534e638fd58ea8e59b9092b491619f08`. The run lasted from
+00:34:42 to 00:37:55 UTC. `npm run review:verification` reports
+422 passes, zero failures and one skip. The report is owner-supplied evidence
+and its hardware origin cannot be authenticated by the review command.
+
+The individual parameter IDs, sample values and outcomes are recorded in
+[report.json](report.json). Comparison with the diagnostic catalog confirms
+all 408 planned probe results are present. The reviewed coverage is
+
+| Parameters | Samples and outcome |
+| --- | --- |
+| Setup P1/P2, P10–P14, P20–P30 | 65 passed, including P1/P2 at 21, 64 and 108 |
+| Setup item references 1–8 | 1 and 129 passed for each slot |
+| Instrument P1–P48 | 134 passed at the catalog samples |
+| MIDI list P1–P30 | 90 passed at the catalog samples |
+| Arpeggiator list P1, P3–P27 | 102 passed, including separate high and low velocity nibbles |
+| Arpeggiator list P2 | Skipped as an independent field, fixed at 99 in every arp probe |
+| MP1 | 0, 8, 16 and 99 passed |
+| MP2 | 0, 1, 64 and 127 passed |
+
+Setup 99, Instrument 89, MIDI list 9 and arp list 10 were the selected
+main-bank scratch slots. All four scratch restorations, the full image
+comparison after scratch restoration, master restoration and final full image
+comparison passed. The report marks master recovery verified. No failed samples
+or failure traces occur in the replacement report.
+
+The earlier Setup P1 sample 21 failure remains a historical failure without a
+wire trace. The echo issue was reproduced offline and fixed before this run;
+the replacement passes that sample. The original exchange and its precise
+cause remain unconfirmed. No further hardware rerun is needed for the reported
+sampled storage scope.
+
+The observations establish write/read-back persistence of the supplied bytes
+in these slots, including master stored values. They do not independently
+establish panel interpretation, editor codecs, runtime MIDI behavior, active
+ID change timing, auxiliary banks, every value or slot, physical controls,
+protect behavior, list capture or item operations. Those checks remain open.

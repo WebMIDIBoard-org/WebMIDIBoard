@@ -5,9 +5,8 @@
 > checksum, and SysEx framing. The source of truth for device facts; `src/` must
 > follow it.
 > **Audience.** Application code authors and maintainers; not end users.
-> **Status.** Normative. Every fact carries an evidence tag — `hw` (none yet), `src`
-> (v3.01 firmware), `doc` (manuals) — with `hw` > `src` > `doc` precedence. Facts on
-> the write path remain unverified until they are confirmed on hardware.
+> **Status.** Normative. Every fact carries an evidence tag — `hw` (sampled storage only), `src`
+> (v3.01 firmware), `doc` (manuals) — with `hw` > `src` > `doc` precedence. Write-path evidence is limited to the sampled storage review below.
 
 Byte-level map of the MIDIBoard's battery-backed setup memory, derived from the v3.01
 firmware source: local clone of `seanrutsch/MIDIBoard_Source`, commit
@@ -18,7 +17,7 @@ Every fact carries one evidence tag (plan index, "Evidence levels"):
 
 | Tag | Meaning here |
 | --- | --- |
-| `hw` | Confirmed on a real unit (none yet) |
+| `hw` | Confirmed on a real unit within the stated scope |
 | `src` | Derived from the v3.01 firmware source at the commit above (file + label cited per row) |
 | `doc` | Stated only in `docs/editing-capabilities.md` or the manuals |
 
@@ -2280,3 +2279,17 @@ observations. The source-derived byte position and encoding remain unchanged.
 The run did not verify restoration or MP1/MP2 samples. See the
 [report review](hardware-verification/README.md) for recovery and follow-up.
 No new `hw` evidence is established by this run.
+
+### Replacement hardware storage review, 2026-12-23
+
+The [replacement report](hardware-verification/README.md) records `hw`
+evidence for sampled scratch-record byte persistence in main-bank Setup 99,
+Instrument 89, MIDI list 9 and arp list 10, plus MP1 and MP2 stored bytes.
+The report lists each parameter and sample. All scratch and full-image
+restorations passed. The fixed arp marker was present during probes and was
+not independently varied.
+
+This evidence supports storage and read-back of the diagnostic's expected
+bytes. Panel meanings, runtime behavior, auxiliary banks and production
+editor encodings retain their existing source or documentation evidence.
+The earlier failed run remains unconfirmed at the wire level.
