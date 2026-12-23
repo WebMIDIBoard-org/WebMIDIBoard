@@ -42,9 +42,11 @@ interface ReviewedScope {
 }
 
 export interface WriteGateState {
-  scopes: Partial<Record<WriteScope, Readonly<ReviewedScope>>>;
+  devices: Readonly<Record<string, Readonly<{
+    scopes: Partial<Record<WriteScope, Readonly<ReviewedScope>>>;
+    recoveryRequired: boolean;
+  }>>>;
   storageAvailable: boolean;
-  recoveryRequired: boolean;
 }
 
 export const WRITE_GATE_STORAGE_KEY = 'webmidiboard.write-gate.v1';
@@ -93,32 +95,54 @@ export function validateWriteBackup(backup: ArrayLike<number>): void {
   }
 }
 
+interface DeviceGateRecord {
+  scopes: Partial<Record<WriteScope, ReviewedScope>>;
+  recoveryRequired: boolean;
+}
+
+interface LegacyGateRecord {
+  scopes: Partial<Record<WriteScope, ReviewedScope>>;
+  recoveryRequired: boolean;
+}
+
+type PersistedGateRecord = {
+  devices?: Record<string, DeviceGateRecord>;
+  legacy?: LegacyGateRecord;
+  scopes?: Partial<Record<WriteScope, ReviewedScope>>;
+  recoveryRequired?: boolean;
+};
+
+const SCOPES: readonly WriteScope[] = ['ordinary-save', 'diagnostic-scratch', 'master-recovery'];
+
 export class WriteGate {
   private readonly storage: WriteGateStorage | null;
-  private readonly scopes: Partial<Record<WriteScope, ReviewedScope>> = {};
-  private recoveryRequired = false;
+  private readonly devices = Object.create(null) as Record<string, DeviceGateRecord>;
+  private legacy: LegacyGateRecord | null = null;
 
   constructor(storage: WriteGateStorage | null = localStorageWriteGateStorage()) {
     this.storage = storage;
     if (!storage) return;
     try {
-      const saved = JSON.parse(storage.getItem(WRITE_GATE_STORAGE_KEY) ?? '{}') as {
-        scopes?: Partial<Record<WriteScope, ReviewedScope>>;
-        recoveryRequired?: boolean;
-      };
-      this.recoveryRequired = Boolean(saved.recoveryRequired);
-      for (const scope of ['ordinary-save', 'diagnostic-scratch', 'master-recovery'] as const) {
-        const record = saved.scopes?.[scope];
-        if (record && typeof record.backupHash === 'string'
-            && typeof record.reviewedAt === 'string') {
-          this.scopes[scope] = {
-            backupHash: record.backupHash,
-            reviewedAt: record.reviewedAt,
-            inProgress: false,
-            recoveryRequired: Boolean(record.recoveryRequired),
+      const saved = JSON.parse(storage.getItem(WRITE_GATE_STORAGE_KEY) ?? '{}') as PersistedGateRecord;
+      if (saved.devices && typeof saved.devices === 'object') {
+        for (const [deviceKey, record] of Object.entries(saved.devices)) {
+          if (!record || typeof record !== 'object') continue;
+          const restored = this.restoreScopes(record.scopes);
+          this.devices[deviceKey] = {
+            scopes: restored.scopes,
+            recoveryRequired: Boolean(record.recoveryRequired) || restored.recoveryRequired,
           };
-          if (record.inProgress || record.recoveryRequired) this.recoveryRequired = true;
         }
+      }
+      const legacy = saved.legacy ?? (saved.scopes
+        ? { scopes: saved.scopes, recoveryRequired: Boolean(saved.recoveryRequired) }
+        : null);
+      if (legacy) {
+        const restored = this.restoreScopes(legacy.scopes);
+        this.legacy = {
+          scopes: restored.scopes,
+          recoveryRequired: Boolean(legacy.recoveryRequired) || restored.recoveryRequired,
+        };
       }
     } catch {
       // Corrupt storage is fail-safe and leaves no persisted eligibility.
@@ -126,40 +150,48 @@ export class WriteGate {
   }
 
   get state(): WriteGateState {
+    const devices = Object.fromEntries(
+      Object.entries(this.devices).map(([key, record]) => [key, {
+        scopes: Object.fromEntries(
+          Object.entries(record.scopes).map(([scope, review]) => [scope, { ...review }]),
+        ),
+        recoveryRequired: record.recoveryRequired,
+      }]),
+    );
     return {
-      scopes: Object.fromEntries(
-        Object.entries(this.scopes).map(([scope, record]) => [scope, { ...record }]),
-      ),
+      devices,
       storageAvailable: this.storage !== null,
-      recoveryRequired: this.recoveryRequired,
     };
   }
 
   reviewBackup(
+    deviceKey: string,
     scope: WriteScope,
     backup: ArrayLike<number> | null | undefined,
     acknowledged: boolean,
   ): void {
-    if (Object.values(this.scopes).some((review) => review?.inProgress)) {
-      throw new WriteGateError('write-in-progress', 'A backup cannot be reviewed during an active device write.');
-    }
-    if (this.recoveryRequired && scope !== 'master-recovery') {
-      throw new WriteGateError(
-        'recovery-required',
-        'Recovery is required after an uncertain write before ordinary or other diagnostic writes.',
-      );
-    }
     if (!backup) {
       throw new WriteGateError('backup-missing', 'A validated full backup is required.');
     }
     validateWriteBackup(backup);
+    this.migrateLegacy(deviceKey, backup);
+    const device = this.ensureDevice(deviceKey);
+    if (Object.values(device.scopes).some((review) => review?.inProgress)) {
+      throw new WriteGateError('write-in-progress', 'A backup cannot be reviewed during an active device write.');
+    }
+    if (device.recoveryRequired && scope !== 'master-recovery') {
+      throw new WriteGateError(
+        'recovery-required',
+        'Recovery is required after an uncertain write for this device.',
+      );
+    }
     if (!acknowledged) {
       throw new WriteGateError(
         'acknowledgment-missing',
         'Explicitly acknowledge the saved backup before writes.',
       );
     }
-    this.scopes[scope] = {
+    device.scopes[scope] = {
       backupHash: backupHash(backup),
       reviewedAt: new Date().toISOString(),
       inProgress: false,
@@ -168,62 +200,69 @@ export class WriteGate {
     this.persist();
   }
 
-  assertCanWrite(scope: WriteScope, backup?: ArrayLike<number>): void {
-    if (this.recoveryRequired && scope !== 'master-recovery') {
-      throw new WriteGateError('recovery-required', 'Recovery is required after an uncertain write.');
-    }
-    const review = this.scopes[scope];
-    if (!review) {
-      throw new WriteGateError('scope-unreviewed', `The ${scope} write scope has not been reviewed.`);
-    }
+  assertCanWrite(deviceKey: string, scope: WriteScope, backup?: ArrayLike<number>): void {
     if (backup) {
       validateWriteBackup(backup);
+      this.migrateLegacy(deviceKey, backup);
+    }
+    const device = this.devices[this.validateDeviceKey(deviceKey)];
+    if (device?.recoveryRequired && scope !== 'master-recovery') {
+      throw new WriteGateError('recovery-required', 'Recovery is required after an uncertain write for this device.');
+    }
+    const review = device?.scopes[scope];
+    if (!review) {
+      throw new WriteGateError('scope-unreviewed', `The ${scope} write scope has not been reviewed for this device.`);
+    }
+    if (backup) {
       if (review.backupHash !== backupHash(backup)) {
         throw new WriteGateError('scope-unreviewed', 'The reviewed backup does not match this image.');
       }
     }
   }
 
-  beginWrite(scope: WriteScope, backup?: ArrayLike<number>): void {
-    this.assertCanWrite(scope, backup);
-    if (Object.values(this.scopes).some((review) => review?.inProgress)) {
+  beginWrite(deviceKey: string, scope: WriteScope, backup?: ArrayLike<number>): void {
+    this.assertCanWrite(deviceKey, scope, backup);
+    const device = this.devices[this.validateDeviceKey(deviceKey)];
+    if (Object.values(device.scopes).some((review) => review?.inProgress)) {
       throw new WriteGateError('write-in-progress', 'Another device write is already in progress.');
     }
-    const review = this.scopes[scope];
+    const review = device.scopes[scope];
     if (!review) return;
     review.inProgress = true;
     this.persist();
   }
 
-  finishWrite(scope: WriteScope): void {
-    const review = this.scopes[scope];
+  finishWrite(deviceKey: string, scope: WriteScope): void {
+    const device = this.devices[this.validateDeviceKey(deviceKey)];
+    const review = device?.scopes[scope];
     if (!review) return;
     review.inProgress = false;
-    review.recoveryRequired = false;
     this.persist();
   }
 
-  markUncertain(scope: WriteScope): void {
-    const review = this.scopes[scope];
+  markUncertain(deviceKey: string, scope: WriteScope): void {
+    const device = this.ensureDevice(deviceKey);
+    const review = device.scopes[scope];
     if (review) {
       review.inProgress = false;
       review.recoveryRequired = true;
     }
-    this.recoveryRequired = true;
+    device.recoveryRequired = true;
     this.persist();
   }
 
-  clearRecovery(backup: ArrayLike<number>): void {
-    this.assertCanWrite('master-recovery', backup);
-    const recoveryReview = this.scopes['master-recovery'];
+  clearRecovery(deviceKey: string, backup: ArrayLike<number>): void {
+    this.assertCanWrite(deviceKey, 'master-recovery', backup);
+    const device = this.devices[this.validateDeviceKey(deviceKey)];
+    const recoveryReview = device.scopes['master-recovery'];
     if (!recoveryReview?.inProgress) {
       throw new WriteGateError(
         'recovery-not-in-progress',
         'A reviewed master-recovery write must be in progress before recovery can be cleared.',
       );
     }
-    this.recoveryRequired = false;
-    for (const candidate of Object.values(this.scopes)) {
+    device.recoveryRequired = false;
+    for (const candidate of Object.values(device.scopes)) {
       if (candidate) {
         candidate.inProgress = false;
         candidate.recoveryRequired = false;
@@ -232,17 +271,75 @@ export class WriteGate {
     this.persist();
   }
 
-  revoke(scope: WriteScope): void {
-    delete this.scopes[scope];
+  revoke(deviceKey: string, scope: WriteScope): void {
+    const device = this.devices[this.validateDeviceKey(deviceKey)];
+    if (!device) return;
+    delete device.scopes[scope];
     this.persist();
+  }
+
+  private ensureDevice(deviceKey: string): DeviceGateRecord {
+    const key = this.validateDeviceKey(deviceKey);
+    return this.devices[key] ??= { scopes: {}, recoveryRequired: false };
+  }
+
+  private validateDeviceKey(deviceKey: string): string {
+    if (typeof deviceKey !== 'string' || deviceKey.trim().length === 0) {
+      throw new WriteGateError('scope-unreviewed', 'A stable device key is required for write eligibility.');
+    }
+    return deviceKey;
+  }
+
+  private migrateLegacy(deviceKey: string, backup: ArrayLike<number>): void {
+    if (!this.legacy) return;
+    const key = this.validateDeviceKey(deviceKey);
+    const hash = backupHash(backup);
+    const matching = SCOPES.filter((scope) => this.legacy?.scopes[scope]?.backupHash === hash);
+    if (matching.length === 0) return;
+    const device = this.ensureDevice(key);
+    for (const scope of matching) {
+      const old = this.legacy.scopes[scope];
+      if (!old) continue;
+      const interrupted = this.legacy.recoveryRequired || old.inProgress || old.recoveryRequired;
+      const existing = device.scopes[scope];
+      device.scopes[scope] = existing
+        ? { ...existing, recoveryRequired: existing.recoveryRequired || interrupted }
+        : { ...old, inProgress: false, recoveryRequired: interrupted };
+      if (interrupted) device.recoveryRequired = true;
+      delete this.legacy.scopes[scope];
+    }
+    if (Object.values(this.legacy.scopes).every((record) => !record)) {
+      this.legacy = null;
+    }
+    this.persist();
+  }
+
+  private restoreScopes(
+    scopes: Partial<Record<WriteScope, ReviewedScope>> | undefined,
+  ): { scopes: Partial<Record<WriteScope, ReviewedScope>>; recoveryRequired: boolean } {
+    const restored: Partial<Record<WriteScope, ReviewedScope>> = {};
+    let recoveryRequired = false;
+    for (const scope of SCOPES) {
+      const record = scopes?.[scope];
+      if (record && typeof record.backupHash === 'string' && typeof record.reviewedAt === 'string') {
+        restored[scope] = {
+          backupHash: record.backupHash,
+          reviewedAt: record.reviewedAt,
+          inProgress: false,
+          recoveryRequired: Boolean(record.recoveryRequired || record.inProgress),
+        };
+        if (record.recoveryRequired || record.inProgress) recoveryRequired = true;
+      }
+    }
+    return { scopes: restored, recoveryRequired };
   }
 
   private persist(): void {
     if (!this.storage) return;
     try {
       this.storage.setItem(WRITE_GATE_STORAGE_KEY, JSON.stringify({
-        scopes: this.scopes,
-        recoveryRequired: this.recoveryRequired,
+        devices: this.devices,
+        ...(this.legacy ? { legacy: this.legacy } : {}),
       }));
     } catch {
       // Storage failure leaves only the current in-memory state.

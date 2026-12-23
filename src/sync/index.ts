@@ -22,6 +22,7 @@ export { DeviceSession } from './session';
 export type {
   RegionWriteErrorCode,
   RegionWriteDirectOptions,
+  RegionWriteImageOptions,
   RegionWriteOptions,
   RegionWriteResult,
 } from './write-region';

@@ -53,6 +53,8 @@ SysEx unit ID, and downloads a per-test report. It requires a saved backup
 and provides guarded master recovery after an interruption. Each report and
 recovery receipt has a unique filename. See the
 [report guide](docs/hardware-verification/README.md) for reviewing a specific run.
+Pending recovery is isolated to the selected MIDI port pair and saved unit ID;
+use that same connection and backup to complete recovery.
 The full editor remains under construction. Physical
 verification is pending.
 The editor defines Setup, Instrument, Master and list models with schema-based range validation. Setup validation also checks item relationships and split ordering.

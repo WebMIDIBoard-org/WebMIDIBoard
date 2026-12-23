@@ -17,6 +17,8 @@ import {
 import { FakeTransport } from '../src/transport';
 import { SyncDisconnectError, SyncError, SyncTimeoutError } from '../src/sync';
 
+const deviceKey = 'write-region-test-device';
+
 function makeValidRegion(seed = 0): Uint8Array {
   const region = new Uint8Array(REGION_SIZE);
   for (let i = 0; i < CHECKSUM_COVERED; i++) {
@@ -32,7 +34,7 @@ function makeValidRegion(seed = 0): Uint8Array {
 
 function openGate(backup: Uint8Array): WriteGate {
   const gate = new WriteGate(null);
-  gate.reviewBackup('ordinary-save', backup, true);
+  gate.reviewBackup(deviceKey, 'ordinary-save', backup, true);
   return gate;
 }
 
@@ -43,7 +45,7 @@ describe('production region writes', () => {
 
     await expect(
       writeRegion(fake, 0x2020, [0x81], 0x32, {
-        mp2: 0x40, gate: openGate(original), backup: original,
+        mp2: 0x40, gate: openGate(original), backup: original, deviceKey,
       }),
     ).resolves.toEqual({ bytesWritten: 1, chunks: 1 });
 
@@ -63,6 +65,7 @@ describe('production region writes', () => {
     await expect(
       writeRegionImage(fake, original, pending, 0x32, {
         gate: openGate(original),
+        deviceKey,
         allowedReplyIds: [0x33],
       }),
     ).rejects.toBeInstanceOf(SyncError);
@@ -82,6 +85,7 @@ describe('production region writes', () => {
 
     const result = await writeRegionImage(fake, original, pending, 0x32, {
       gate: openGate(original),
+      deviceKey,
       chunkSize: 512,
       onProgress: (done) => progress.push(done),
     });
@@ -99,14 +103,14 @@ describe('production region writes', () => {
     const fake = new FakeTransport({ memory: original });
 
     await expect(
-      writeRegionImage(fake, original, pending, 0x32, { gate: openGate(original) }),
+      writeRegionImage(fake, original, pending, 0x32, { gate: openGate(original), deviceKey }),
     ).rejects.toMatchObject({ code: 'validation' });
     expect(fake.sent).toHaveLength(0);
 
     const stale = Uint8Array.from(original);
     stale[0x20] ^= 1;
     await expect(
-      writeRegionImage(fake, stale, Uint8Array.from(stale), 0x32, { gate: openGate(original) }),
+      writeRegionImage(fake, stale, Uint8Array.from(stale), 0x32, { gate: openGate(original), deviceKey }),
     ).rejects.toMatchObject({ code: 'validation' });
     expect(fake.sent).toHaveLength(0);
   });
@@ -121,7 +125,7 @@ describe('production region writes', () => {
     try {
       const backup = fake.memory;
       const gate = openGate(backup);
-      const write = writeRegion(fake, 0x2020, [0x81], 0x32, { ackTimeoutMs: 4000, gate, backup });
+      const write = writeRegion(fake, 0x2020, [0x81], 0x32, { ackTimeoutMs: 4000, gate, backup, deviceKey });
       const assertion = expect(write).rejects.toBeInstanceOf(SyncTimeoutError);
       await vi.runAllTimersAsync();
       await assertion;
@@ -149,7 +153,7 @@ describe('production region writes', () => {
 
     await expect(
       writeRegion(fake, 0x2020, [0x81], 0x32, {
-        gate: openGate(fake.memory), backup: fake.memory,
+        gate: openGate(fake.memory), backup: fake.memory, deviceKey,
       }),
     ).rejects.toMatchObject({
       code: 'mismatch',
@@ -166,7 +170,7 @@ describe('production region writes', () => {
 
     await expect(
       writeRegion(fake, 0x2020, [0x81], 0x32, {
-        gate: openGate(fake.memory), backup: fake.memory,
+        gate: openGate(fake.memory), backup: fake.memory, deviceKey,
       }),
     ).rejects.toBeInstanceOf(SyncDisconnectError);
     expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(1);
@@ -183,7 +187,7 @@ describe('production region writes', () => {
     const fake = new FakeTransport({ memory: live });
 
     await expect(
-      writeRegionImage(fake, original, pending, 0x32, { gate: openGate(original) }),
+      writeRegionImage(fake, original, pending, 0x32, { gate: openGate(original), deviceKey }),
     ).rejects.toMatchObject({
       code: 'mismatch',
       message: expect.stringContaining('No writes'),
@@ -197,10 +201,10 @@ describe('production region writes', () => {
     const fake = new FakeTransport({ memory: changed });
     const gate = openGate(backup);
 
-    await expect(writeRegion(fake, 0x2020, [0x81], 0x32, { gate, backup }))
+    await expect(writeRegion(fake, 0x2020, [0x81], 0x32, { gate, backup, deviceKey }))
       .rejects.toMatchObject({ code: 'mismatch', message: expect.stringContaining('No writes') });
     expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(0);
-    expect(gate.state.scopes['ordinary-save']?.inProgress).toBe(false);
+    expect(gate.state.devices[deviceKey]?.scopes['ordinary-save']?.inProgress).toBe(false);
   });
 
   it('refuses direct region writes without the reviewed backup', async () => {
@@ -217,24 +221,24 @@ describe('production region writes', () => {
     const stale = makeValidRegion(1);
     const staleFake = new FakeTransport({ memory: stale });
     const staleGate = openGate(original);
-    await expect(writeRegionImage(staleFake, original, original, 0x32, { gate: staleGate }))
+    await expect(writeRegionImage(staleFake, original, original, 0x32, { gate: staleGate, deviceKey }))
       .rejects.toMatchObject({ code: 'mismatch' });
-    expect(staleGate.state.scopes['ordinary-save']?.inProgress).toBe(false);
+    expect(staleGate.state.devices[deviceKey]?.scopes['ordinary-save']?.inProgress).toBe(false);
 
     const fake = new FakeTransport({ memory: original });
     const gate = openGate(original);
-    await expect(writeRegion(fake, 0x2020, [], 0x32, { gate, backup: original }))
+    await expect(writeRegion(fake, 0x2020, [], 0x32, { gate, backup: original, deviceKey }))
       .resolves.toEqual({ bytesWritten: 0, chunks: 0 });
-    expect(gate.state.scopes['ordinary-save']?.inProgress).toBe(false);
+    expect(gate.state.devices[deviceKey]?.scopes['ordinary-save']?.inProgress).toBe(false);
   });
 
   it('validates address and rejects invalid write data', async () => {
     const fake = new FakeTransport({ memory: makeValidRegion() });
     const gate = openGate(fake.memory);
-    await expect(writeRegion(fake, 0x4000, [1], 0x32, { gate, backup: fake.memory })).rejects.toBeInstanceOf(RegionWriteError);
-    await expect(writeRegion(fake, 0x2020, [0x100], 0x32, { gate, backup: fake.memory })).rejects.toBeInstanceOf(RangeError);
-    await expect(writeRegion(fake, 0x2020, [1], 0x32, { gate, backup: fake.memory, chunkSize: 0 })).rejects.toBeInstanceOf(RangeError);
-    await expect(writeRegion(fake, 0x2020, [1], 0x32, { gate, backup: fake.memory, mp2: 0x80 })).rejects.toBeInstanceOf(RegionWriteError);
+    await expect(writeRegion(fake, 0x4000, [1], 0x32, { gate, backup: fake.memory, deviceKey })).rejects.toBeInstanceOf(RegionWriteError);
+    await expect(writeRegion(fake, 0x2020, [0x100], 0x32, { gate, backup: fake.memory, deviceKey })).rejects.toBeInstanceOf(RangeError);
+    await expect(writeRegion(fake, 0x2020, [1], 0x32, { gate, backup: fake.memory, deviceKey, chunkSize: 0 })).rejects.toBeInstanceOf(RangeError);
+    await expect(writeRegion(fake, 0x2020, [1], 0x32, { gate, backup: fake.memory, deviceKey, mp2: 0x80 })).rejects.toBeInstanceOf(RegionWriteError);
     expect(fake.sent).toHaveLength(0);
   });
 });

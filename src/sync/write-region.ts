@@ -52,6 +52,8 @@ export interface RegionWriteOptions {
   mp2?: number;
   /** Full reviewed baseline required for a single-region write. */
   backup?: ArrayLike<number>;
+  /** Stable browser/device identity used to isolate persisted write eligibility. */
+  deviceKey?: string;
   allowedReplyIds?: readonly number[];
   onProgress?: (bytesWritten: number, totalBytes: number) => void;
   gate?: WriteGate;
@@ -61,6 +63,12 @@ export interface RegionWriteOptions {
 export interface RegionWriteDirectOptions extends RegionWriteOptions {
   gate: WriteGate;
   backup: ArrayLike<number>;
+  deviceKey: string;
+}
+
+export interface RegionWriteImageOptions extends RegionWriteOptions {
+  gate: WriteGate;
+  deviceKey: string;
 }
 
 export interface RegionWriteResult {
@@ -244,6 +252,10 @@ export async function writeRegion(
     );
   }
   const scope = options.scope ?? 'ordinary-save';
+  if (!options.deviceKey) {
+    throw new WriteGateError('scope-unreviewed', 'A stable device key is required for region writes.');
+  }
+  const deviceKey = options.deviceKey;
   const baseline = validateImage('backup', options.backup);
   const effectiveMp2 = options.mp2 ?? mp2;
   validateMp2(effectiveMp2);
@@ -264,13 +276,13 @@ export async function writeRegion(
 
   const plan = planWrites(address, bytes, { chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE });
   if (plan.length === 0) {
-    options.gate.assertCanWrite(scope, baseline);
+    options.gate.assertCanWrite(deviceKey, scope, baseline);
     return { bytesWritten: 0, chunks: 0 };
   }
 
   const timeoutMs = options.timeoutMs ?? 2000;
   const ackTimeoutMs = options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS;
-  options.gate.beginWrite(scope, baseline);
+  options.gate.beginWrite(deviceKey, scope, baseline);
   let actualBaseline: Uint8Array;
   try {
     actualBaseline = await readAll(transport, {
@@ -279,11 +291,11 @@ export async function writeRegion(
       allowedReplyIds: options.allowedReplyIds,
     });
   } catch (error) {
-    options.gate.finishWrite(scope);
+    options.gate.finishWrite(deviceKey, scope);
     throw error;
   }
   if (!equal(actualBaseline, baseline)) {
-    options.gate.finishWrite(scope);
+    options.gate.finishWrite(deviceKey, scope);
     throw new RegionWriteError(
       'mismatch',
       'The live memory differs from the reviewed backup. No writes were sent.',
@@ -323,13 +335,20 @@ export async function writeRegion(
       options.onProgress?.(written, plan.reduce((n, item) => n + item.bytes.length, 0));
     }
   } catch (error) {
-    options.gate.markUncertain(scope);
+    options.gate.markUncertain(deviceKey, scope);
     throw error;
   }
-  options.gate.finishWrite(scope);
+  options.gate.finishWrite(deviceKey, scope);
   return { bytesWritten: written, chunks: plan.length };
 }
 
+export function writeRegionImage(
+  transport: MidiTransport,
+  original: ArrayLike<number>,
+  next: ArrayLike<number>,
+  mp2: number,
+  options: RegionWriteImageOptions,
+): Promise<RegionWriteResult>;
 export async function writeRegionImage(
   transport: MidiTransport,
   original: ArrayLike<number>,
@@ -344,6 +363,10 @@ export async function writeRegionImage(
     );
   }
   const scope = options.scope ?? 'ordinary-save';
+  if (!options.deviceKey) {
+    throw new WriteGateError('scope-unreviewed', 'A stable device key is required for image writes.');
+  }
+  const deviceKey = options.deviceKey;
   const baseline = validateImage('original', original);
   const pending = validateImage('next', next);
   const effectiveMp2 = options.mp2 ?? mp2;
@@ -374,7 +397,7 @@ export async function writeRegionImage(
       (!Number.isInteger(options.chunkSize) || options.chunkSize < 1 || options.chunkSize > 0xffff)) {
     throw new RegionWriteError('validation', 'chunkSize must be an integer 1-65535.');
   }
-  options.gate.beginWrite(scope, baseline);
+  options.gate.beginWrite(deviceKey, scope, baseline);
   let actualBaseline: Uint8Array;
   try {
     actualBaseline = await readAll(transport, {
@@ -383,11 +406,11 @@ export async function writeRegionImage(
       allowedReplyIds: options.allowedReplyIds,
     });
   } catch (error) {
-    options.gate.finishWrite(scope);
+    options.gate.finishWrite(deviceKey, scope);
     throw error;
   }
   if (!equal(actualBaseline, baseline)) {
-    options.gate.finishWrite(scope);
+    options.gate.finishWrite(deviceKey, scope);
     throw new RegionWriteError(
       'mismatch',
       'The live memory differs from the validated original image. No writes were sent.',
@@ -401,7 +424,7 @@ export async function writeRegionImage(
     }),
   );
   if (chunks.length === 0) {
-    options.gate.finishWrite(scope);
+    options.gate.finishWrite(deviceKey, scope);
     return { bytesWritten: 0, chunks: 0 };
   }
   const totalBytes = chunks.reduce((total, chunk) => total + chunk.bytes.length, 0);
@@ -434,9 +457,9 @@ export async function writeRegionImage(
       options.onProgress?.(written, totalBytes);
     }
   } catch (error) {
-    options.gate.markUncertain(scope);
+    options.gate.markUncertain(deviceKey, scope);
     throw error;
   }
-  options.gate.finishWrite(scope);
+  options.gate.finishWrite(deviceKey, scope);
   return { bytesWritten: written, chunks: chunks.length };
 }

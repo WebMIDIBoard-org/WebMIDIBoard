@@ -114,5 +114,7 @@ failure traces in reports. Review failures and limitations before updating
 evidence tags. Match the recorded backup filenames when reviewing recovery.
 See [the report guide](docs/hardware-verification/README.md).
 
-Master recovery requires the same isolated unit and its saved backup. The diagnostic
-refuses recovery when unrelated memory differs. Keep recovery receipts with reports.
+Master recovery requires the same isolated unit and its saved backup. Pending
+write and recovery state is isolated by selected MIDI port pair and saved unit
+ID. The diagnostic refuses recovery when unrelated memory differs. Keep recovery
+receipts with reports.

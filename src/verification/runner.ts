@@ -88,6 +88,7 @@ export async function runVerification(
   inputTransport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
   identity: { appVersion: string; appCommit: string; mode: 'hardware' | 'mock'; firmwareVersion?: string | null; backupFile?: string },
   gate: WriteGate,
+  deviceKey: string,
   progress?: (message: string) => void,
 ): Promise<VerificationReport> {
   const trace = traceVerification(inputTransport);
@@ -144,7 +145,7 @@ export async function runVerification(
   try {
     const offsets = scratchOffsets(slots);
     validateMasterBackup(baseline);
-    gate.beginWrite('diagnostic-scratch', baseline);
+    gate.beginWrite(deviceKey, 'diagnostic-scratch', baseline);
     gateStarted = true;
     progress?.('Checking the prepared baseline…');
     const current = await readAll(transport, { mp2 });
@@ -206,14 +207,14 @@ export async function runVerification(
     }
     active = results.find((r) => r.id === 'master.restore');
     progress?.('Restoring master settings…');
-    gate.finishWrite('diagnostic-scratch');
-    gate.reviewBackup('master-recovery', baseline, true);
-    gate.beginWrite('master-recovery', baseline);
+    gate.finishWrite(deviceKey, 'diagnostic-scratch');
+    gate.reviewBackup(deviceKey, 'master-recovery', baseline, true);
+    gate.beginWrite(deviceKey, 'master-recovery', baseline);
     try {
       await recoverMaster(transport, mp2, baseline);
-      gate.finishWrite('master-recovery');
+      gate.finishWrite(deviceKey, 'master-recovery');
     } catch (error) {
-      gate.markUncertain('master-recovery');
+      gate.markUncertain(deviceKey, 'master-recovery');
       throw error;
     }
     active!.status = 'pass';
@@ -226,10 +227,10 @@ export async function runVerification(
     }
     active!.status = 'pass';
     report.outcome = 'passed-with-limitations';
-    gate.finishWrite('diagnostic-scratch');
+    gate.finishWrite(deviceKey, 'diagnostic-scratch');
   } catch (error) {
-    if (writeStarted) gate.markUncertain('diagnostic-scratch');
-    else if (gateStarted) gate.finishWrite('diagnostic-scratch');
+    if (writeStarted) gate.markUncertain(deviceKey, 'diagnostic-scratch');
+    else if (gateStarted) gate.finishWrite(deviceKey, 'diagnostic-scratch');
     const message = error instanceof Error ? error.message : '';
     const detail = message === 'A valid v3 backup with legal master settings is required.' ||
       message === 'Memory changed since preparation. No writes sent.' ||
@@ -251,17 +252,17 @@ export async function runVerification(
     if (masterStarted && transport.state === 'ready') {
       try {
         progress?.('Checking whether guarded master restoration is possible…');
-        gate.reviewBackup('master-recovery', baseline, true);
-        gate.beginWrite('master-recovery', baseline);
+        gate.reviewBackup(deviceKey, 'master-recovery', baseline, true);
+        gate.beginWrite(deviceKey, 'master-recovery', baseline);
         await recoverMaster(transport, mp2, baseline);
         report.masterRecovery = 'verified';
-        gate.clearRecovery(baseline);
+        gate.clearRecovery(deviceKey, baseline);
         for (const id of ['master.restore', 'image.restore']) {
           const result = results.find((r) => r.id === id)!;
           if (result.status !== 'fail') result.status = 'pass';
         }
       } catch {
-        gate.markUncertain('master-recovery');
+        gate.markUncertain(deviceKey, 'master-recovery');
         report.masterRecovery = 'required';
       }
     }

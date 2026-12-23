@@ -53,6 +53,14 @@ export interface CaptureTransport extends MidiTransport {
   onPorts(callback: () => void): () => void;
 }
 
+function writeDeviceKey(transport: CaptureTransport, backup: Uint8Array): string {
+  return JSON.stringify([
+    transport.selectedInputId,
+    transport.selectedOutputId,
+    backup[31] & 0x7f,
+  ]) ?? `unit-${backup[31] & 0x7f}`;
+}
+
 /** Everything the view needs to render, in one plain object. */
 export interface CaptureSnapshot {
   /** `true` when running against the dev mock board (`?mock`). */
@@ -355,11 +363,12 @@ export class CaptureController {
     this.verificationStatus = 'Checking the prepared backup…';
     this.emit();
     try {
-      this.writeGate.reviewBackup('diagnostic-scratch', backup, backupSaved && globalConfirmed);
+      const deviceKey = writeDeviceKey(this.transport, backup);
+      this.writeGate.reviewBackup(deviceKey, 'diagnostic-scratch', backup, backupSaved && globalConfirmed);
       this.verificationReport = await runVerification(this.recorder, id, slots, backup, {
         appVersion: APP_VERSION, appCommit: APP_COMMIT, mode: this.isMock ? 'mock' : 'hardware', firmwareVersion,
         backupFile: this.verificationBackupName ?? undefined,
-      }, this.writeGate, (message) => { this.verificationStatus = message; this.emit(); });
+      }, this.writeGate, deviceKey, (message) => { this.verificationStatus = message; this.emit(); });
       this.diagnosticFiles = [...this.diagnosticFiles, {
         name: diagnosticFileName('verification', this.verificationReport.runId),
         mime: 'application/json', data: reportFile(this.verificationReport),
@@ -399,18 +408,19 @@ export class CaptureController {
     this.emit();
     const started = new Date().toISOString();
     const runId = diagnosticRunId(started);
+    const deviceKey = writeDeviceKey(this.transport, backup);
     let outcome: 'verified' | 'failed' = 'failed';
     let recoveryStarted = false;
     try {
-      this.writeGate.reviewBackup('master-recovery', backup, confirmed);
-      this.writeGate.beginWrite('master-recovery', backup);
+      this.writeGate.reviewBackup(deviceKey, 'master-recovery', backup, confirmed);
+      this.writeGate.beginWrite(deviceKey, 'master-recovery', backup);
       recoveryStarted = true;
       await recoverMaster(this.recorder, id, backup);
-      this.writeGate.clearRecovery(backup);
+      this.writeGate.clearRecovery(deviceKey, backup);
       outcome = 'verified';
       this.verificationStatus = 'Master settings and full image match the saved backup.';
     } catch (error) {
-      if (recoveryStarted) this.writeGate.markUncertain('master-recovery');
+      if (recoveryStarted) this.writeGate.markUncertain(deviceKey, 'master-recovery');
       this.verificationStatus = 'Recovery could not be verified. Stop and use your saved backup for manual recovery. ' +
         (error instanceof Error ? error.message : String(error));
     } finally {
