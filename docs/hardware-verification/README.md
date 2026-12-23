@@ -1,21 +1,38 @@
-# Hardware verification report
+# Hardware verification reports
 
-Save the downloaded report as `docs/hardware-verification/report.json` after
-running the published Hardware verification page. See
-[the hardware guide](../hardware-validation.md) for the procedure.
+Save each downloaded `verification-<run-id>.json` in this directory with its
+original name. Each run gets a new ID, and downloading the same report again
+uses the same name. Browser downloads may add a suffix to duplicate filenames.
+The page retains completed downloads for the current session. Save them before
+closing or reloading the page.
+See [the hardware guide](../hardware-validation.md) for the procedure.
 
 Include diagnostic JSON reports and relevant traces here. Device memory,
 backups and SysEx logs may be used as evidence. A mock run is not hardware evidence.
 
-The next agent step reviews the report with `npm run review:verification`,
-investigates failures and records the limits of the evidence. The command exits
+## Reviewing a specific run
+
+Give the agent the exact path, for example
+`docs/hardware-verification/verification-20261223T120000000Z-0123456789abcdef0123456789abcdef.json`.
+Run the following command with the actual filename in place of the example.
+
+```sh
+npm run review:verification -- docs/hardware-verification/verification-20261223T120000000Z-0123456789abcdef0123456789abcdef.json
+```
+
+The agent reviews that report, investigates failures and records the limits of
+the evidence. The command also accepts the original `report.json` by explicit
+path for historical reports. It exits
 nonzero for an invalid, incomplete, failed or mock report. A successful
 structural check still requires review of the reported scope and skipped tests.
 
 The current report format includes master samples and restoration status. A
 legacy v1 report does not establish master coverage. Keep any separate
-`master-recovery.json` receipt with the report after a recovery attempt. A
-receipt documents recovery only and does not turn a failed test into a pass.
+`master-recovery-<run-id>.json` receipt with the report after a recovery
+attempt. Recovery has its own ID. New reports and receipts include the backup
+filename. Match these names when recording the recovery in review notes.
+Keep the matching backup locally for recovery. A receipt documents recovery
+only and does not turn a failed test into a pass.
 
 ## Historical review of the failed 2026-12-23 report
 

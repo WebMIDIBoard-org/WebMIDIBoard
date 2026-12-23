@@ -50,7 +50,10 @@ WebMIDIBoard is in early development. The current site provides memory capture
 and a [Hardware verification page](https://webmidiboard-org.github.io/WebMIDIBoard/#/diagnostics).
 The diagnostic tests sampled record and global master values, including the
 SysEx unit ID, and downloads a per-test report. It requires a saved backup
-and provides guarded master recovery after an interruption. The full editor remains under construction. Physical
+and provides guarded master recovery after an interruption. Each report and
+recovery receipt has a unique filename. See the
+[report guide](docs/hardware-verification/README.md) for reviewing a specific run.
+The full editor remains under construction. Physical
 verification is pending.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).

@@ -61,7 +61,9 @@ The test suite runs with Vitest and **needs no hardware and no MIDI device**. Al
 Run source-derived checks and the fake-transport tests first. For physical
 behavior, follow the [hardware capture guide](docs/hardware-validation.md).
 It includes automated record and master verification, guarded recovery and the report location.
-After a hardware run, use `npm run review:verification` to check the report.
+After a hardware run, retain the uniquely named download and use
+`npm run review:verification -- <path-to-report.json>` to check that report.
+See the [report guide](docs/hardware-verification/README.md) for agent handoff.
 Include diagnostic traces with failed hardware reports. Device dumps and logs may be committed.
 
 ## Deployment

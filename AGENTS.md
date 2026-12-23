@@ -103,8 +103,12 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 
 ## Verification reports
 
-Review `docs/hardware-verification/report.json` with `npm run review:verification`
-after the maintainer runs the published test. Include failure traces in reports. Review failures and limitations before updating evidence tags.
+Ask the maintainer for the specific downloaded report path when it is not
+provided. Review it with `npm run review:verification -- <path-to-report.json>`.
+Keep each uniquely named report and any associated recovery receipt. Include
+failure traces in reports. Review failures and limitations before updating
+evidence tags. Match the recorded backup filenames when reviewing recovery.
+See [the report guide](docs/hardware-verification/README.md).
 
 Master recovery requires the same isolated unit and its saved backup. The diagnostic
 refuses recovery when unrelated memory differs. Keep recovery receipts with reports.
