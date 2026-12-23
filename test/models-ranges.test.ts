@@ -57,6 +57,18 @@ describe('schema range validation', () => {
   it('checks addresses, auxiliary references and list variants', () => {
     expect(validateSetup(setup())).toEqual([]);
     expect(validateInstrument(instrument())).toEqual([]);
+    expect(validateInstrument({
+      ...instrument(),
+      params: { ...instrument().params, P5: 2, P6: 0 },
+    })).toContainEqual(expect.objectContaining({ path: 'params.P5/P6', code: 'shape' }));
+    expect(validateInstrument({
+      ...instrument(),
+      params: { ...instrument().params, P5: 0, P6: 2 },
+    })).toContainEqual(expect.objectContaining({ path: 'params.P5/P6', code: 'shape' }));
+    expect(validateInstrument({
+      ...instrument(),
+      params: { ...instrument().params, P5: 1, P6: 2 },
+    })).toEqual([]);
     expect(validateMaster({ params: { MP1: 99, MP2: 127 } })).toEqual([]);
     expect(validateList(list('midi'))).toEqual([]);
     expect(validateList(list('arp'))).toEqual([]);

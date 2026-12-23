@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Reject Instrument P5/P6 combinations that cannot share their mode-send enable
+  without silently losing one mode.
+
 - Reject invalid Setup relationships during record encoding.
 
 - Add Setup and Master record codecs that preserve the stored sign of zero note shifts.

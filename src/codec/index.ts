@@ -10,3 +10,23 @@ export {
   decodeMasterRecord,
   encodeMasterRecord,
 } from './setup-master';
+export {
+  INSTRUMENT_RECORD_LENGTH,
+  LIST_RECORD_LENGTH,
+  decodeInstrument,
+  encodeInstrument,
+  decodeMidiList,
+  encodeMidiList,
+  decodeArpNoteList,
+  encodeArpNoteList,
+  decodeList,
+  encodeList,
+  decodeInstrumentRecord,
+  encodeInstrumentRecord,
+  decodeMidiListRecord,
+  encodeMidiListRecord,
+  decodeArpNoteListRecord,
+  encodeArpNoteListRecord,
+  decodeListRecord,
+  encodeListRecord,
+} from './instrument-lists';
