@@ -59,6 +59,7 @@ and check independent storage examples, including split Instrument mode and map
 flags. Destination tests cover logical CC offsets and special values.
 Setup tempo boundaries are also covered.
 Setup and Master codec tests cover record lengths, stored bytes and round trips.
+Setup codec tests also cover rejection of invalid item relationships and splits.
 Model tests also cover parameter boundaries, banked references and memory shapes.
 Cross-field tests cover Setup edits and incomplete deletion context.
 The diagnostic catalog remains separate.
