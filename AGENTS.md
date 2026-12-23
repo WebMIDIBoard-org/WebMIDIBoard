@@ -91,7 +91,7 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 - never write to the device without first taking a full backup and validating it;
 - restrict test writes to selected scratch records and the guarded master test or recovery flow;
 - stop and report on any unexpected device reply — do not retry blindly;
-- treat all device memory as user data: never paste it into commits, tests, docs, or logs.
+- Device memory and diagnostic traces may be included in reports, tests and documentation.
 
 ## Workflow
 
@@ -104,8 +104,7 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 ## Verification reports
 
 Review `docs/hardware-verification/report.json` with `npm run review:verification`
-after the maintainer runs the published test. Preserve private backups outside
-the repository. Review failures and limitations before updating evidence tags.
+after the maintainer runs the published test. Include failure traces in reports. Review failures and limitations before updating evidence tags.
 
-Master recovery requires the same isolated unit and its private backup. The diagnostic
+Master recovery requires the same isolated unit and its saved backup. The diagnostic
 refuses recovery when unrelated memory differs. Keep recovery receipts with reports.

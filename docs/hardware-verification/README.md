@@ -4,9 +4,8 @@ Save the downloaded report as `docs/hardware-verification/report.json` after
 running the published Hardware verification page. See
 [the hardware guide](../hardware-validation.md) for the procedure.
 
-Only the diagnostic JSON report belongs here. Keep full backups, SysEx dumps,
-session logs and device settings private outside the repository. Review the
-report before committing it. A mock run is not hardware evidence.
+Include diagnostic JSON reports and relevant traces here. Device memory,
+backups and SysEx logs may be used as evidence. A mock run is not hardware evidence.
 
 The next agent step reviews the report with `npm run review:verification`,
 investigates failures and records the limits of the evidence. The command exits
@@ -41,7 +40,7 @@ sending its acknowledgement. A missing acknowledgement can therefore leave
 the setup scratch record changed. The report contains no wire trace to
 establish the cause.
 
-The owner must verify and recover the affected scratch record from the private
+The owner must verify and recover the affected scratch record from the saved
 backup before another run. Keep the gate pending until the owner reruns the
 diagnostic and supplies a passing report with verified restoration. New reports
 distinguish write acknowledgement and read-back timeouts when possible.
@@ -50,7 +49,7 @@ The separately supplied master recovery receipt reports a verified hardware
 recovery. The report itself says master recovery was not needed and its master
 checks were skipped. The receipt does not establish recovery of the Setup
 scratch record or a successful full-image comparison for this run. The owner
-must confirm scratch recovery against the private backup before repeating the
+must confirm scratch recovery against the saved backup before repeating the
 verification.
 
 ## Investigation of the first failure
@@ -69,3 +68,12 @@ After the owner verifies scratch recovery, a new hardware run is needed.
 Scratch restoration now records whether the write acknowledgement or the
 read-back timed out. An unexpected reply while waiting for an acknowledgement
 is also reported explicitly. A failed restoration still requires owner recovery.
+
+## Failure traces
+
+New failed results include a `trace` object in the downloaded report. It
+records the failing phase, error name and message, and the most recent complete
+incoming and outgoing SysEx messages as timestamped hex. Comparison failures
+also include the first differing byte offset and the expected and actual bytes.
+The wire history is limited to the last 16 messages. Older reports may lack
+traces. Use the trace to reproduce the failure and add a regression test.

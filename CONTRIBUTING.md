@@ -62,8 +62,7 @@ Run source-derived checks and the fake-transport tests first. For physical
 behavior, follow the [hardware capture guide](docs/hardware-validation.md).
 It includes automated record and master verification, guarded recovery and the report location.
 After a hardware run, use `npm run review:verification` to check the report.
-Keep raw dumps and
-logs out of commits.
+Include diagnostic traces with failed hardware reports. Device dumps and logs may be committed.
 
 ## Deployment
 

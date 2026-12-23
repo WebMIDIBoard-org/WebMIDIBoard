@@ -49,7 +49,7 @@ Everything runs locally in your browser. The page makes no network requests of i
 WebMIDIBoard is in early development. The current site provides memory capture
 and a [Hardware verification page](https://webmidiboard-org.github.io/WebMIDIBoard/#/diagnostics).
 The diagnostic tests sampled record and global master values, including the
-SysEx unit ID, and downloads a per-test report. It requires a private backup
+SysEx unit ID, and downloads a per-test report. It requires a saved backup
 and provides guarded master recovery after an interruption. The full editor remains under construction. Physical
 verification is pending.
 
