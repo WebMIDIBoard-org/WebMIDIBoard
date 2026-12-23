@@ -106,6 +106,11 @@ Padding / unused bytes: the only padding in the region is the 76-byte tail after
 `NVRCSUM` ($3FB4..$3FFF, §1.2). There is no inter-record padding — every section starts
 where the previous one ends.
 
+The replacement hardware report samples storage in main-bank scratch records
+and the two master bytes. It does not verify auxiliary-bank addressing or every
+record slot. See the [replacement review](hardware-verification/README.md#replacement-report-review-2026-12-23)
+for the observed scope and restoration results.
+
 ### 1.4 Setup item-reference encoding (bank + number + A flag)
 
 Each setup's `SINSTRS` field holds 8 reference bytes, one per positional item slot
@@ -1431,6 +1436,19 @@ identity (panel = stored, both directions); they need no table.
 id appears exactly once in the consolidated tables (§2.4.26: Setup P1–P30; §2.4.27:
 Instrument P1–P48; §2.4.28: Master + list fields), and every non-identity class above
 has a round-trip table. Encoding sweep complete.
+
+#### 2.4.30 Replacement hardware evidence
+
+The [replacement report](hardware-verification/report.json) passed 422 checks
+with one fixed-marker skip. The catalog covers 65 Setup parameter samples,
+16 item-reference samples, 134 Instrument samples, 90 MIDI-list samples and
+102 arp-list samples. MP1 and MP2 each passed four samples. Scratch and full-image
+restoration passed. These observations establish persistence of the tested bytes
+in the selected main-bank slots and master storage. Panel interpretation,
+auxiliary banks, runtime behavior, physical protect behavior and production
+codecs remain unverified. The earlier failed sample lacks a wire trace, so its
+precise cause remains unconfirmed. The [review](hardware-verification/README.md#replacement-report-review-2026-12-23)
+records the limitations.
 
 ## 3. Dump checksum (`NVRCSUM`) — step 07
 
