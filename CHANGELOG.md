@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Require a validated, acknowledged full backup and scoped write eligibility
+  before live writes; enter recovery-required state after uncertain writes.
+
 - Add validated, acknowledged, read-back-verified Setup-memory region writes
   with chunk progress and no ordinary live UI entry point.
 

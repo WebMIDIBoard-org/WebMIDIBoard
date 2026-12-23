@@ -7,6 +7,7 @@ import { ComparisonError, traceVerification, type FailureTrace } from './trace';
 import { PROBES, type Group } from './catalog';
 import { MASTER_SAMPLES, readMasterImage, recoverMaster, validateMasterBackup, writeMasterByte } from './master';
 import { diagnosticRunId } from './report-name';
+import type { WriteGate } from '../sync/write-gate';
 
 export interface ScratchSlots {
   setup: number;
@@ -87,6 +88,7 @@ export async function runVerification(
   inputTransport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
   identity: { appVersion: string; appCommit: string; mode: 'hardware' | 'mock'; firmwareVersion?: string | null; backupFile?: string },
   progress?: (message: string) => void,
+  gate?: WriteGate,
 ): Promise<VerificationReport> {
   const trace = traceVerification(inputTransport);
   const transport = trace.transport;
@@ -135,15 +137,19 @@ export async function runVerification(
   results.push(...pending);
   let active: TestResult | undefined;
   let masterStarted = false;
+  let writeStarted = false;
   let phase: 'write' | 'read' | undefined;
   const baseline = Uint8Array.from(backup);
   try {
     const offsets = scratchOffsets(slots);
     validateMasterBackup(baseline);
+    gate?.reviewBackup('diagnostic-scratch', baseline, true);
+    gate?.beginWrite('diagnostic-scratch', baseline);
     progress?.('Checking the prepared baseline…');
     const current = await readAll(transport, { mp2 });
     if (!equal(current, baseline)) throw new Error('Memory changed since preparation. No writes sent.');
     for (const group of GROUPS) {
+      writeStarted = true;
       const offset = offsets[group], address = REGION_START + offset;
       const original = baseline.slice(offset, offset + SIZES[group]);
       for (const p of PROBES.filter((candidate) => candidate.group === group && candidate.apply)) {
@@ -208,7 +214,9 @@ export async function runVerification(
     }
     active!.status = 'pass';
     report.outcome = 'passed-with-limitations';
+    gate?.finishWrite('diagnostic-scratch');
   } catch (error) {
+    if (writeStarted) gate?.markUncertain('diagnostic-scratch');
     const message = error instanceof Error ? error.message : '';
     const detail = message === 'A valid v3 backup with legal master settings is required.' ||
       message === 'Memory changed since preparation. No writes sent.' ||

@@ -29,3 +29,17 @@ export {
   writeRegion,
   writeRegionImage,
 } from './write-region';
+export type {
+  WriteGateErrorCode,
+  WriteGateStorage,
+  WriteGateState,
+  WriteScope,
+} from './write-gate';
+export {
+  backupHash,
+  localStorageWriteGateStorage,
+  validateWriteBackup,
+  WRITE_GATE_STORAGE_KEY,
+  WriteGate,
+  WriteGateError,
+} from './write-gate';
