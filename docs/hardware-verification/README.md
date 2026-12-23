@@ -52,3 +52,16 @@ checks were skipped. The receipt does not establish recovery of the Setup
 scratch record or a successful full-image comparison for this run. The owner
 must confirm scratch recovery against the private backup before repeating the
 verification.
+
+## Investigation of the first failure
+
+The firmware MIDI merge path (`MB_IOSUBS.A`, `MIMRGX3`) forwards incoming
+SysEx bytes to MIDI Out before processing them. The write waiter previously
+treated that echoed Write Memory frame as an invalid acknowledgement and
+failed immediately. This reproduces the report’s generic first-sample failure
+with an echoing mock. The waiter now ignores an exact echo and still requires
+the device acknowledgement and read-back.
+
+The saved report has no wire trace, so this is a reproduced software failure
+mode and a likely explanation. The actual exchange remains unconfirmed.
+After the owner verifies scratch recovery, a new hardware run is needed.
