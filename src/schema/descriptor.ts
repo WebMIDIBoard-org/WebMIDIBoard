@@ -23,6 +23,11 @@ export interface Descriptor {
   readonly transform: Transform;
   readonly evidence: Evidence;
   readonly readOnly?: boolean;
+  /** Optional storage access for parameters split across record bytes. */
+  readonly storage?: {
+    readonly read: (record: Uint8Array) => number;
+    readonly write: (record: Uint8Array, stored: number) => void;
+  };
 }
 
 export function contains(range: ValueRange, value: number): boolean {
@@ -62,6 +67,7 @@ export function findDescriptor(descriptors: readonly Descriptor[], id: string): 
 export function readValue(record: Uint8Array, descriptor: Descriptor): number {
   const { offset, shift, width, transform } = descriptor;
   if (offset >= record.length) throw new RangeError('Record is too short');
+  if (descriptor.storage) return transform.decode(descriptor.storage.read(record));
   return transform.decode((record[offset] >> shift) & ((1 << width) - 1));
 }
 
@@ -70,6 +76,10 @@ export function writeValue(record: Uint8Array, descriptor: Descriptor, panel: nu
   if (readOnly) throw new RangeError('Parameter is read-only: ' + descriptor.id);
   if (offset >= record.length) throw new RangeError('Record is too short');
   const stored = transform.encode(panel);
+  if (descriptor.storage) {
+    descriptor.storage.write(record, stored);
+    return;
+  }
   const max = (1 << width) - 1;
   if (!Number.isInteger(stored) || stored < 0 || stored > max) throw new RangeError('Stored value does not fit');
   const mask = max << shift;
