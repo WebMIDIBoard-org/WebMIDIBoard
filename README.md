@@ -55,8 +55,7 @@ recovery receipt has a unique filename. See the
 [report guide](docs/hardware-verification/README.md) for reviewing a specific run.
 The full editor remains under construction. Physical
 verification is pending.
-The editor's parameter schema currently defines Master, list and initial
-Instrument fields.
+The editor's parameter schema defines Instrument, Master and list fields.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).
 
