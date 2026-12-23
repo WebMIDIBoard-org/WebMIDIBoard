@@ -114,6 +114,8 @@ failure traces in reports. Review failures and limitations before updating
 evidence tags. Match the recorded backup filenames when reviewing recovery.
 See [the report guide](docs/hardware-verification/README.md).
 
+Guarded verification uses 256-byte full-image reads; malformed replies must still stop the run.
+
 Master recovery requires the same isolated unit and its saved backup. Pending
 write and recovery state is isolated by selected MIDI port pair and saved unit
 ID. The diagnostic refuses recovery when unrelated memory differs. Keep recovery

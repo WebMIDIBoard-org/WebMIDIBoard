@@ -1,6 +1,6 @@
 import type { MidiTransport } from '../transport';
 import { REGION_START, CHECKSUM_OFFSET, computeNvrsumRange, nvrsumMatches } from '../sysex';
-import { readAll } from '../sync/read-all';
+import { readAll, VERIFICATION_READ_CHUNK_SIZE } from '../sync/read-all';
 import { RegionWriteError, writeRegion } from '../sync/write-region';
 import type { WriteGate } from '../sync/write-gate';
 import { ComparisonError, traceVerification, type FailureTrace } from './trace';
@@ -333,7 +333,7 @@ export async function runVerification(
       gate.assertCanWrite(deviceKey, 'diagnostic-scratch', baseline);
       gate.assertCanWrite(deviceKey, 'master-recovery', baseline);
       progress?.('Checking the prepared baseline…');
-      const live = await readAll(transport, { mp2 });
+      const live = await readAll(transport, { mp2, chunkSize: VERIFICATION_READ_CHUNK_SIZE });
       if (!equal(live, baseline)) {
         throw new Error('Memory changed since preparation. No writes sent.');
       }
@@ -403,7 +403,7 @@ export async function runVerification(
       }
 
       active = findResult(results, 'production-write', 'scratch.image');
-      const scratchImage = await readAll(transport, { mp2 });
+      const scratchImage = await readAll(transport, { mp2, chunkSize: VERIFICATION_READ_CHUNK_SIZE });
       if (!equal(baseline, scratchImage)) {
         throw new ComparisonError('Full memory image differs from the backup after scratch restoration.', baseline, scratchImage);
       }
@@ -518,7 +518,7 @@ export async function runVerification(
       );
       results.push(recoveryResult);
       try {
-        const live = await readAll(transport, { mp2 });
+        const live = await readAll(transport, { mp2, chunkSize: VERIFICATION_READ_CHUNK_SIZE });
         const knownImages = [currentImage, ...(attemptedImage ? [attemptedImage] : [])];
         if (!knownImages.some(image => equal(live, image))) {
           throw new Error('Live memory differs from both known diagnostic write states. No recovery write sent.');
@@ -550,7 +550,7 @@ export async function runVerification(
             restore.status = 'pass';
           }
         }
-        const restored = await readAll(transport, { mp2 });
+        const restored = await readAll(transport, { mp2, chunkSize: VERIFICATION_READ_CHUNK_SIZE });
         if (!equal(restored, baseline)) {
           throw new ComparisonError('Scratch recovery did not restore the full backup image.', baseline, restored);
         }

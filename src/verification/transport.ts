@@ -4,7 +4,7 @@ import {
   buildWrite, HEADER_SIZE,
   MANUFACTURER_ID, parseAck, PRODUCT_ID, SOX,
 } from '../sysex';
-import { readAll, V3_KMSI_OFFSET } from '../sync/read-all';
+import { readAll, V3_KMSI_OFFSET, VERIFICATION_READ_CHUNK_SIZE } from '../sync/read-all';
 
 function firstDifference(a: Uint8Array, b: Uint8Array): number | null {
   if (a.length !== b.length) return Math.min(a.length, b.length);
@@ -15,11 +15,11 @@ function firstDifference(a: Uint8Array, b: Uint8Array): number | null {
 export async function prepareVerificationBackup(
   transport: MidiTransport, mp2: number,
 ): Promise<Uint8Array> {
-  const first = await readAll(transport, { mp2 });
+  const first = await readAll(transport, { mp2, chunkSize: VERIFICATION_READ_CHUNK_SIZE });
   if (String.fromCharCode(...first.subarray(V3_KMSI_OFFSET, V3_KMSI_OFFSET + 4)) !== 'KMSI') {
     throw new Error('A v3 KMSI marker is required for a write test.');
   }
-  const second = await readAll(transport, { mp2 });
+  const second = await readAll(transport, { mp2, chunkSize: VERIFICATION_READ_CHUNK_SIZE });
   if (firstDifference(first, second) !== null) {
     throw new Error('Baseline reads differ. No write was sent.');
   }

@@ -22,7 +22,7 @@ import {
   SOX,
   unpackNibbles,
 } from '../sysex';
-import { readAll, readChunk } from './read-all';
+import { readAll, readChunk, VERIFICATION_READ_CHUNK_SIZE } from './read-all';
 import { SyncDisconnectError, SyncTimeoutError } from './errors';
 import { WriteGateError, type WriteGate } from './write-gate';
 import type { WriteScope } from './write-gate';
@@ -321,6 +321,7 @@ export async function writeRegion(
   let actualBaseline: Uint8Array;
   try {
     actualBaseline = await readAll(transport, {
+      chunkSize: VERIFICATION_READ_CHUNK_SIZE,
       mp2: effectiveMp2,
       timeoutMs,
       allowedReplyIds: options.allowedReplyIds,
@@ -442,6 +443,7 @@ export async function writeRegionImage(
   let actualBaseline: Uint8Array;
   try {
     actualBaseline = await readAll(transport, {
+      chunkSize: VERIFICATION_READ_CHUNK_SIZE,
       mp2: effectiveMp2,
       timeoutMs,
       allowedReplyIds: options.allowedReplyIds,
