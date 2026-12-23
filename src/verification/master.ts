@@ -3,7 +3,7 @@
 // requests only in this guarded phase, and constrain reply IDs and images.
 import type { MidiTransport } from '../transport';
 import { CHECKSUM_OFFSET, computeNvrsumRange, nvrsumMatches, REGION_START, REGION_SIZE } from '../sysex';
-import { readAll, V3_KMSI_OFFSET } from '../sync/read-all';
+import { readAll, V3_KMSI_OFFSET, VERIFICATION_READ_CHUNK_SIZE } from '../sync/read-all';
 import { writeMemory } from './transport';
 import { ComparisonError } from './trace';
 
@@ -43,7 +43,7 @@ function ids(connectedId: number, backup: Uint8Array): number[] {
 export async function readMasterImage(
   transport: MidiTransport, connectedId: number, backup: Uint8Array,
 ): Promise<Uint8Array> {
-  return readAll(transport, { mp2: 0, allowedReplyIds: ids(connectedId, backup) });
+  return readAll(transport, { mp2: 0, chunkSize: VERIFICATION_READ_CHUNK_SIZE, allowedReplyIds: ids(connectedId, backup) });
 }
 
 /** Write one master byte and verify the entire expected image. */

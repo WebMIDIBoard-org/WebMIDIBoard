@@ -37,6 +37,9 @@ import {
  */
 export const DEFAULT_READ_CHUNK_SIZE = DEFAULT_WRITE_CHUNK_SIZE;
 
+/** Smaller full-image reads for guarded verification after observed short replies. */
+export const VERIFICATION_READ_CHUNK_SIZE = 256;
+
 /** Default per-chunk reply timeout in milliseconds. */
 export const DEFAULT_READ_TIMEOUT_MS = 2000;
 

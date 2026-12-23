@@ -15,6 +15,7 @@ import {
   writeRegionImage,
 } from '../src/sync';
 import { FakeTransport } from '../src/transport';
+import { VERIFICATION_READ_CHUNK_SIZE } from '../src/sync/read-all';
 import { SyncDisconnectError, SyncError, SyncTimeoutError } from '../src/sync';
 
 const deviceKey = 'write-region-test-device';
@@ -39,6 +40,28 @@ function openGate(backup: Uint8Array): WriteGate {
 }
 
 describe('production region writes', () => {
+  it('uses shorter preflight reads when long replies are truncated', async () => {
+    const original = makeValidRegion();
+    class ShortReplyTransport extends FakeTransport {
+      onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          if (message[4] === MSG_WRITE && message.length === 1038) {
+            const truncated = new Uint8Array(910);
+            truncated.set(message.subarray(0, 909));
+            truncated[909] = 0xf7;
+            callback(truncated);
+          } else {
+            callback(message);
+          }
+        });
+      }
+    }
+    const fake = new ShortReplyTransport({ memory: original });
+    await expect(writeRegion(fake, 0x2020, [0x81], 0x32, {
+      gate: openGate(original), backup: original, deviceKey,
+    })).resolves.toEqual({ bytesWritten: 1, chunks: 1 });
+  });
+
   it('uses the mp2 options override for writes and read-back', async () => {
     const original = makeValidRegion();
     const fake = new FakeTransport({ memory: original, mp2: 0x40 });
@@ -190,7 +213,7 @@ describe('production region writes', () => {
   it('stops on disconnect at the Ack/read boundary', async () => {
     const fake = new FakeTransport({
       memory: makeValidRegion(),
-      disconnectAfterReplies: 17,
+      disconnectAfterReplies: REGION_SIZE / VERIFICATION_READ_CHUNK_SIZE + 1,
     });
 
     await expect(
