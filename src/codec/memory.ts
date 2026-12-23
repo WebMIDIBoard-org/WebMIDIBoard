@@ -1,0 +1,207 @@
+import { validateDeviceMemory } from '../model/models';
+import type { DeviceMemory, Instrument, Setup, StoredList } from '../model/models';
+import { CHECKSUM_COVERED, CHECKSUM_OFFSET, NVRAM_SIZE, computeNvrsumRange, nvrsumMatches } from '../sysex/checksum';
+import {
+  INSTRUMENT_RECORD_LENGTH,
+  LIST_RECORD_LENGTH,
+  decodeInstrument,
+  decodeList,
+  encodeInstrument,
+  encodeList,
+} from './instrument-lists';
+import {
+  MASTER_RECORD_LENGTH,
+  SETUP_RECORD_LENGTH,
+  decodeMaster,
+  decodeSetup,
+  encodeMaster,
+  encodeSetup,
+} from './setup-master';
+
+const BIN_BANK_COUNT = 3;
+const BIN_BANK_LENGTH = 10;
+const SETUP_COUNT = 99;
+const LISTS_PER_BANK = 10;
+const INSTRUMENTS_PER_BANK = 89;
+
+const BIN_BANKS_OFFSET = 0;
+const MASTER_OFFSET = BIN_BANKS_OFFSET + BIN_BANK_COUNT * BIN_BANK_LENGTH;
+const SETUPS_OFFSET = MASTER_OFFSET + MASTER_RECORD_LENGTH;
+const MAIN_LISTS_OFFSET = SETUPS_OFFSET + SETUP_COUNT * SETUP_RECORD_LENGTH;
+const AUX_LISTS_OFFSET = MAIN_LISTS_OFFSET + LISTS_PER_BANK * LIST_RECORD_LENGTH;
+const MAIN_INSTRUMENTS_OFFSET = AUX_LISTS_OFFSET + LISTS_PER_BANK * LIST_RECORD_LENGTH;
+const AUX_INSTRUMENTS_OFFSET = MAIN_INSTRUMENTS_OFFSET + INSTRUMENTS_PER_BANK * INSTRUMENT_RECORD_LENGTH;
+
+function requireImageLength(image: Uint8Array): void {
+  if (image.length !== NVRAM_SIZE)
+    throw new RangeError(`Device memory must be exactly ${NVRAM_SIZE} bytes`);
+}
+
+function requireValidMemory(memory: DeviceMemory): void {
+  const errors = validateDeviceMemory(memory);
+  if (errors.length)
+    throw new RangeError(errors.map(error => `${error.path}: ${error.message}`).join('; '));
+}
+
+function sameParams(
+  left: Readonly<Record<string, number>>,
+  right: Readonly<Record<string, number>>,
+): boolean {
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length &&
+    keys.every(key => Object.is(left[key], right[key]));
+}
+
+function sameSetup(left: Setup, right: Setup): boolean {
+  return left.number === right.number &&
+    left.items.length === right.items.length &&
+    left.items.every((item, index) => {
+      const other = right.items[index];
+      return item === null
+        ? other === null
+        : other !== null && item.kind === other.kind &&
+          item.bank === other.bank && item.number === other.number;
+    }) &&
+    sameParams(left.params, right.params);
+}
+
+function sameInstrument(left: Instrument, right: Instrument): boolean {
+  return left.bank === right.bank && left.number === right.number &&
+    sameParams(left.params, right.params);
+}
+
+function sameList(left: StoredList, right: StoredList): boolean {
+  return left.kind === right.kind && left.bank === right.bank &&
+    left.number === right.number && sameParams(left.params, right.params);
+}
+
+function sameMaster(
+  left: DeviceMemory['master'],
+  right: DeviceMemory['master'],
+): boolean {
+  return sameParams(left.params, right.params);
+}
+
+function bankOffset(bank: 'main' | 'aux', mainOffset: number, auxOffset: number): number {
+  return bank === 'main' ? mainOffset : auxOffset;
+}
+
+function listOffset(list: StoredList): number {
+  return bankOffset(list.bank, MAIN_LISTS_OFFSET, AUX_LISTS_OFFSET) +
+    (list.number - 90) * LIST_RECORD_LENGTH;
+}
+
+function instrumentOffset(instrument: Instrument): number {
+  return bankOffset(instrument.bank, MAIN_INSTRUMENTS_OFFSET, AUX_INSTRUMENTS_OFFSET) +
+    (instrument.number - 1) * INSTRUMENT_RECORD_LENGTH;
+}
+
+function recordAt(image: Uint8Array, offset: number, length: number): Uint8Array {
+  return image.subarray(offset, offset + length);
+}
+
+function decodeLists(image: Uint8Array, bank: 'main' | 'aux', offset: number): StoredList[] {
+  return Array.from({ length: LISTS_PER_BANK }, (_, index) =>
+    decodeList(recordAt(image, offset + index * LIST_RECORD_LENGTH, LIST_RECORD_LENGTH), bank, index + 90));
+}
+
+function decodeInstruments(
+  image: Uint8Array,
+  bank: 'main' | 'aux',
+  offset: number,
+): Instrument[] {
+  return Array.from({ length: INSTRUMENTS_PER_BANK }, (_, index) =>
+    decodeInstrument(
+      recordAt(image, offset + index * INSTRUMENT_RECORD_LENGTH, INSTRUMENT_RECORD_LENGTH),
+      bank,
+      index + 1,
+    ));
+}
+
+/** Decode a complete, checksum-valid 8192-byte device-memory image. */
+export function decodeDeviceMemory(image: Uint8Array): DeviceMemory {
+  requireImageLength(image);
+  if (!nvrsumMatches(image))
+    throw new RangeError('Device memory NVRCSUM checksum mismatch');
+
+  const binBanks = Array.from({ length: BIN_BANK_COUNT }, (_, index) => ({
+    number: index + 1,
+    setups: Array.from(
+      image.subarray(
+        BIN_BANKS_OFFSET + index * BIN_BANK_LENGTH,
+        BIN_BANKS_OFFSET + (index + 1) * BIN_BANK_LENGTH,
+      ),
+      storedSetup => storedSetup + 1,
+    ),
+  }));
+  const setups = Array.from({ length: SETUP_COUNT }, (_, index) =>
+    decodeSetup(
+      recordAt(image, SETUPS_OFFSET + index * SETUP_RECORD_LENGTH, SETUP_RECORD_LENGTH),
+      index + 1,
+    ));
+  const memory: DeviceMemory = {
+    master: decodeMaster(recordAt(image, MASTER_OFFSET, MASTER_RECORD_LENGTH)),
+    setups,
+    lists: [
+      ...decodeLists(image, 'main', MAIN_LISTS_OFFSET),
+      ...decodeLists(image, 'aux', AUX_LISTS_OFFSET),
+    ],
+    instruments: [
+      ...decodeInstruments(image, 'main', MAIN_INSTRUMENTS_OFFSET),
+      ...decodeInstruments(image, 'aux', AUX_INSTRUMENTS_OFFSET),
+    ],
+    binBanks,
+  };
+  requireValidMemory(memory);
+  return memory;
+}
+
+/**
+ * Encode an edited memory view over its original image, preserving untouched
+ * bytes and regenerating the region checksum.
+ */
+export function encodeDeviceMemory(memory: DeviceMemory, original: Uint8Array): Uint8Array {
+  requireImageLength(original);
+  const originalMemory = decodeDeviceMemory(original);
+  requireValidMemory(memory);
+
+  const output = new Uint8Array(original);
+  if (!sameMaster(memory.master, originalMemory.master))
+    output.set(encodeMaster(memory.master, recordAt(original, MASTER_OFFSET, MASTER_RECORD_LENGTH)), MASTER_OFFSET);
+
+  for (const setup of memory.setups) {
+    const offset = SETUPS_OFFSET + (setup.number - 1) * SETUP_RECORD_LENGTH;
+    const originalRecord = recordAt(original, offset, SETUP_RECORD_LENGTH);
+    if (!sameSetup(setup, decodeSetup(originalRecord, setup.number)))
+      output.set(encodeSetup(setup, originalRecord), offset);
+  }
+
+  for (const list of memory.lists) {
+    const offset = listOffset(list);
+    const originalRecord = recordAt(original, offset, LIST_RECORD_LENGTH);
+    if (!sameList(list, decodeList(originalRecord, list.bank, list.number)))
+      output.set(encodeList(list, originalRecord), offset);
+  }
+
+  for (const instrument of memory.instruments) {
+    const offset = instrumentOffset(instrument);
+    const originalRecord = recordAt(original, offset, INSTRUMENT_RECORD_LENGTH);
+    if (!sameInstrument(
+      instrument,
+      decodeInstrument(originalRecord, instrument.bank, instrument.number),
+    ))
+      output.set(encodeInstrument(instrument, originalRecord), offset);
+  }
+
+  for (const bank of memory.binBanks) {
+    const offset = BIN_BANKS_OFFSET + (bank.number - 1) * BIN_BANK_LENGTH;
+    bank.setups.forEach((setup, index) => {
+      output[offset + index] = setup - 1;
+    });
+  }
+
+  const checksum = computeNvrsumRange(output, 0, CHECKSUM_COVERED);
+  output[CHECKSUM_OFFSET] = checksum & 0xff;
+  output[CHECKSUM_OFFSET + 1] = checksum >> 8;
+  return output;
+}

@@ -53,9 +53,9 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
 | `src/verification/` | Source-derived record probes, guarded master checks and recovery, backup preparation, acknowledged writes, and report runner. |
-| `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes). |
+| `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes and decoded memory view). |
 | `src/model/` | Typed device-memory models and schema-based range validation. |
-| `src/codec/` | Setup and Master record codecs, including edits over original bytes and Setup relationship validation. |
+| `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes and validate Setup relationships. |
 | `src/validation/` | Cross-field Setup validation and contextual edit checks. |
 | `src/schema/` | Shared parameter descriptors, Instrument, Master and list fields, and logical destination conversions. |
 | `src/ui/diagnostics/capture/` | Hardware capture and verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |

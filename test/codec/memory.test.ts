@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { decodeDeviceMemory, encodeDeviceMemory } from '../../src/codec/memory';
+import type { DeviceMemory } from '../../src/model/models';
+import { CHECKSUM_OFFSET, NVRAM_SIZE, nvrsumMatches } from '../../src/sysex/checksum';
+
+function imageVector(): Uint8Array {
+  const image = new Uint8Array(NVRAM_SIZE);
+  image.set(Array.from({ length: 30 }, (_, index) => index), 0);
+  image.set([99, 64], 30);
+  for (let index = 0; index < 99; index++)
+    image[32 + index * 18 + 17] = 1;
+  image[32] = 1;
+  image[44] = 0x80;
+  for (const offset of [2414, 5262]) {
+    for (let index = 0; index < 89; index++)
+      image[offset + index * 32 + 4] = 1;
+  }
+  image.set([0x4b, 0x4d, 0x53, 0x49], 8110);
+  image[8116] = 0xa5;
+  image[CHECKSUM_OFFSET] = 0x03;
+  image[CHECKSUM_OFFSET + 1] = 0x47;
+  return image;
+}
+
+describe('full memory codec', () => {
+  it('decodes an independent image vector and round-trips untouched bytes', () => {
+    const image = imageVector();
+    const before = new Uint8Array(image);
+    const memory = decodeDeviceMemory(image);
+
+    expect(memory.master.params.MP1).toBe(99);
+    expect(memory.master.params.MP2).toBe(64);
+    expect(Object.is(memory.setups[0].params.P25, -0)).toBe(true);
+    expect(memory.setups).toHaveLength(99);
+    expect(memory.instruments).toHaveLength(178);
+    expect(memory.lists).toHaveLength(20);
+    expect(memory.binBanks.map(bank => bank.setups)).toEqual([
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      [11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+      [21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+    ]);
+    expect(encodeDeviceMemory(memory, image)).toEqual(before);
+    expect(image).toEqual(before);
+  });
+
+  it('applies bin and record edits, preserves other bytes, and regenerates NVRCSUM', () => {
+    const image = imageVector();
+    const memory = decodeDeviceMemory(image);
+    const edited: DeviceMemory = {
+      ...memory,
+      setups: memory.setups.map(setup => setup.number === 1
+        ? { ...setup, params: { ...setup.params, P1: 21, P2: 48 } }
+        : setup),
+      binBanks: memory.binBanks.map(bank => bank.number === 1
+        ? { ...bank, setups: [99, ...bank.setups.slice(1)] }
+        : bank),
+    };
+
+    const output = encodeDeviceMemory(edited, image);
+    const expected = new Uint8Array(image);
+    expected[0] = 98;
+    expected[41] = 27;
+    expected[CHECKSUM_OFFSET] = 0xb7;
+    expected[CHECKSUM_OFFSET + 1] = 0x82;
+
+    expect(output).toEqual(expected);
+    expect(nvrsumMatches(output)).toBe(true);
+    expect(image).toEqual(imageVector());
+  });
+
+  it('rejects invalid image lengths and checksum mismatches', () => {
+    const image = imageVector();
+    const memory = decodeDeviceMemory(image);
+    expect(() => decodeDeviceMemory(image.subarray(1))).toThrow(/exactly 8192 bytes/);
+    expect(() => encodeDeviceMemory(memory, image.subarray(1))).toThrow(/exactly 8192 bytes/);
+
+    image[100] ^= 0x01;
+    expect(() => decodeDeviceMemory(image)).toThrow(/NVRCSUM checksum mismatch/);
+    expect(() => encodeDeviceMemory(memory, image)).toThrow(/NVRCSUM checksum mismatch/);
+  });
+});

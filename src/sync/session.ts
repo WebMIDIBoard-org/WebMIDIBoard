@@ -3,10 +3,12 @@
 // Owns the connection lifecycle (`connect()` → `syncing` → `ready`), manual
 // `refresh()` to re-read the full 8192-byte `$2000+` Setup memory (the device
 // pushes no change notifications after front-panel edits, §6.5), and exposes
-// the raw `Uint8Array(8192)` as `session.raw` plus connection state.
+// the raw `Uint8Array(8192)` as `session.raw` plus a separately decoded view.
 //
-// No write code and no memory decoding here (decoding is added in step 50).
+// No write code; full-image encoding and decoding are in the codec module.
 
+import type { DeviceMemory } from '../model/models';
+import { decodeDeviceMemory } from '../codec/memory';
 import type { MidiTransport, MidiTransportState } from '../transport';
 import {
   SyncDisconnectError,
@@ -146,6 +148,11 @@ export class DeviceSession {
   /** Raw 8192-byte Setup-memory snapshot, or `null` before the first sync. */
   get raw(): Uint8Array | null {
     return this.rawData;
+  }
+
+  /** Decoded full-memory view, or `null` before the first sync. */
+  get decoded(): DeviceMemory | null {
+    return this.rawData === null ? null : decodeDeviceMemory(this.rawData);
   }
 
   /** Most recent sync/connection error, cleared on the next `connect()` or `refresh()`. */

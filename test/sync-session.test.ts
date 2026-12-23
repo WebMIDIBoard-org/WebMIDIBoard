@@ -78,6 +78,29 @@ describe('DeviceSession', () => {
     expect(states).toEqual(['connecting', 'syncing', 'ready']);
   });
 
+  it('exposes a decoded view without changing the raw snapshot', async () => {
+    const image = new Uint8Array(REGION_SIZE);
+    for (let index = 0; index < 99; index++)
+      image[32 + index * 18 + 17] = 1;
+    for (const offset of [2414, 5262]) {
+      for (let index = 0; index < 89; index++)
+        image[offset + index * 32 + 4] = 1;
+    }
+    image.set([0x4b, 0x4d, 0x53, 0x49], V3_KMSI_OFFSET);
+    const checksum = computeNvrsumRange(image, 0, CHECKSUM_COVERED);
+    image[CHECKSUM_OFFSET] = checksum & 0xff;
+    image[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const transport = new MockTransport(scriptRegionReads(image));
+    const session = new DeviceSession(transport);
+
+    expect(session.decoded).toBeNull();
+    await session.connect();
+    const before = new Uint8Array(session.raw!);
+
+    expect(session.decoded?.setups).toHaveLength(99);
+    expect(session.raw).toEqual(before);
+  });
+
   it('refresh() re-reads device memory to pick up front-panel edits', async () => {
     const initial = makeValidRegion(1);
     const updated = makeValidRegion(99);

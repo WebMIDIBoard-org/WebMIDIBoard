@@ -30,3 +30,4 @@ export {
   decodeListRecord,
   encodeListRecord,
 } from './instrument-lists';
+export { decodeDeviceMemory, encodeDeviceMemory } from './memory';
