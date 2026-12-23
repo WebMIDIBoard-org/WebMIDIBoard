@@ -65,3 +65,7 @@ the device acknowledgement and read-back.
 The saved report has no wire trace, so this is a reproduced software failure
 mode and a likely explanation. The actual exchange remains unconfirmed.
 After the owner verifies scratch recovery, a new hardware run is needed.
+
+Scratch restoration now records whether the write acknowledgement or the
+read-back timed out. An unexpected reply while waiting for an acknowledgement
+is also reported explicitly. A failed restoration still requires owner recovery.
