@@ -6,7 +6,7 @@
 //
 //   - `MockTransport` (this step) — a scripted request→reply test double;
 //   - `WebMidiTransport` (this step) — the real device over WebMIDI;
-//   - `FakeTransport` (plan step 51) — a simulated device for integration.
+//   - `FakeTransport` (step R11) — a stateful simulated device for contracts.
 //
 // The incoming contract is *complete* `F0 … F7` messages: every transport
 // runs raw input bytes through `SysexReassembler` (plan step 25), so a

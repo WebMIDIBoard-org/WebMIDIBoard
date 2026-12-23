@@ -2,8 +2,8 @@
 //
 // `MockTransport` is a `MidiTransport` that plays the MIDIBoard's side of the
 // conversation: send a scripted request, get the scripted reply. It is a
-// *test helper* — the standing integration vehicle is `FakeTransport` (plan
-// step 51) — and stays deliberately dumb: no timers, no device behavior
+// *test helper* — the stateful integration fake is `FakeTransport` (step R11)
+// — and stays deliberately dumb: no timers, no device behavior
 // beyond exact request→reply matching.
 //
 // Matching is whole-message and byte-exact: an exchange fires the first time
