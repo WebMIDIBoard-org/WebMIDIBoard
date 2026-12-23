@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { reviewReport } from '../tools/review-verification.mjs';
 import { encodeTempo, PROBES } from '../src/verification/catalog';
 import { reportFile, runVerification, scratchOffsets } from '../src/verification/runner';
@@ -99,6 +99,29 @@ describe('verification runner', () => {
     const stale = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
     expect(stale.results[0].detail).toContain('valid v3 backup');
     expect(writes(board)).toHaveLength(0);
+  });
+
+  it('reports a missing write acknowledgement without retrying', async () => {
+    class MissingAckBoard extends MockBoardTransport {
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          if (message[4] !== 0x7f) callback(message);
+        });
+      }
+    }
+    const { board, backup } = await setupBoard(new MissingAckBoard({ allowWrites: true }));
+    vi.useFakeTimers();
+    try {
+      const run = runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+      await vi.runAllTimersAsync();
+      const report = await run;
+      expect(report.results.find(r => r.status === 'fail')?.detail)
+        .toContain('Write acknowledgement timed out');
+      expect(writes(board)).toHaveLength(1);
+      expect(report.results.find(r => r.id === 'setup.restore')?.status).toBe('skipped');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('stops on the first mismatch and marks remaining tests skipped', async () => {

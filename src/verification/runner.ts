@@ -1,6 +1,7 @@
 import type { MidiTransport } from '../transport';
 import { REGION_START } from '../sysex';
 import { readAll, readChunk } from '../sync/read-all';
+import { SyncError } from '../sync/errors';
 import { writeMemory } from './transport';
 import { PROBES, type Group } from './catalog';
 import { MASTER_SAMPLES, readMasterImage, recoverMaster, validateMasterBackup, writeMasterByte } from './master';
@@ -126,6 +127,7 @@ export async function runVerification(
   results.push(...pending);
   let active: TestResult | undefined;
   let masterStarted = false;
+  let phase: 'write' | 'read' | undefined;
   const baseline = Uint8Array.from(backup);
   try {
     const offsets = scratchOffsets(slots);
@@ -143,10 +145,13 @@ export async function runVerification(
           progress?.('Testing ' + active.id + ' (' + sample + ')');
           const expected = template(group, baseline, offset);
           p.apply!(expected, sample);
+          phase = 'write';
           await writeMemory(transport, address, expected, mp2);
+          phase = 'read';
           const actual = await readChunk(transport, address, expected.length, mp2, 2000);
           if (!equal(expected, actual)) throw new Error('Scratch record read-back differs.');
           active.status = 'pass';
+          phase = undefined;
           active = undefined;
         }
       }
@@ -197,7 +202,11 @@ export async function runVerification(
       message === 'Scratch record read-back differs.' ||
       message === 'Scratch record restoration differs.' ||
       message === 'Full memory image differs from the backup.'
-      ? message : 'Communication or verification failed. Inspect the device before recovery.';
+      ? message : phase === 'write' && message === 'Write acknowledgement timed out.'
+        ? 'Write acknowledgement timed out. The write may have reached the device.'
+        : phase === 'read' && error instanceof SyncError && error.code === 'timeout'
+          ? 'Read-back timed out after the write acknowledgement.'
+          : 'Communication or verification failed. Inspect the device before recovery.';
     if (active) { active.status = 'fail'; active.detail = detail; }
     else results.unshift({ id: 'preflight', name: 'Verification setup', status: 'fail', detail });
     // An ACK may be lost after the device has written. Attempt recovery only
