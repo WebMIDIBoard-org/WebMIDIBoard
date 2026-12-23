@@ -24,6 +24,11 @@ export interface Descriptor {
   readonly transform: Transform;
   readonly evidence: Evidence;
   readonly readOnly?: boolean;
+  /** Optional storage access for parameters split across record bytes. */
+  readonly storage?: {
+    readonly read: (record: Uint8Array) => number;
+    readonly write: (record: Uint8Array, stored: number) => void;
+  };
   readonly labels?: Readonly<Record<number, string>>;
   /** A sign bit at offset/shift and a magnitude in a separate field. */
   readonly magnitude?: { readonly offset: number; readonly shift: number; readonly width: number };
@@ -67,6 +72,7 @@ export function findDescriptor(descriptors: readonly Descriptor[], id: string): 
 export function readValue(record: Uint8Array, descriptor: Descriptor): number {
   const { offset, shift, width, transform } = descriptor;
   if (offset >= record.length) throw new RangeError('Record is too short');
+  if (descriptor.storage) return transform.decode(descriptor.storage.read(record));
   if (descriptor.magnitude) {
     const m = descriptor.magnitude;
     if (m.offset >= record.length) throw new RangeError('Record is too short');
@@ -81,6 +87,10 @@ export function writeValue(record: Uint8Array, descriptor: Descriptor, panel: nu
   if (readOnly) throw new RangeError('Parameter is read-only: ' + descriptor.id);
   if (offset >= record.length) throw new RangeError('Record is too short');
   const stored = transform.encode(panel);
+  if (descriptor.storage) {
+    descriptor.storage.write(record, stored);
+    return;
+  }
   if (descriptor.magnitude) {
     const m = descriptor.magnitude;
     const max = (1 << m.width) - 1;

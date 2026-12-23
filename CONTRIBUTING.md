@@ -55,7 +55,7 @@ node tools/smoke-site.mjs             # headless Chrome smoke of dist/ (needs a 
 ## Testing
 
 Parameter schema tests compare field ranges and offsets with the layout data
-and check independent storage examples, including Setup tempo boundaries.
+and check independent storage examples, including Setup tempo boundaries and split Instrument mode flags.
 The diagnostic catalog remains separate.
 
 The test suite runs with Vitest and **needs no hardware and no MIDI device**. All device-facing behavior is tested through a `FakeTransport` (an in-process stand-in for the WebMIDI transport) and captured replay fixtures, never against a real unit — in unit tests or in CI. `npm test` runs the whole suite once; `npm run test:watch` re-runs it on change.
