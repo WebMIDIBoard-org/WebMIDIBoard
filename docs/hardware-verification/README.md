@@ -149,3 +149,43 @@ in these slots, including master stored values. They do not independently
 establish panel interpretation, editor codecs, runtime MIDI behavior, active
 ID change timing, auxiliary banks, every value or slot, physical controls,
 protect behavior, list capture or item operations. Those checks remain open.
+
+## R16 review of the v3 owner report, 2026-12-23
+
+The R15 owner-supplied report
+[`verification-20261223T221900347Z-e12079817d87917b40e391370f11b29a.json`](verification-20261223T221900347Z-e12079817d87917b40e391370f11b29a.json)
+identifies hardware mode, firmware 3.0 and application commit
+`4782142984834fe47f86add11ada913921c2cc79`. GitHub Pages workflow run
+[51451194017](https://github.com/WebMIDIBoard-org/WebMIDIBoard/actions/runs/51451194017)
+completed successfully for that commit before the report was collected.
+`npm run review:verification -- docs/hardware-verification/verification-20261223T221900347Z-e12079817d87917b40e391370f11b29a.json`
+reports `passed-with-limitations`, 829 passes, zero failures and two skips.
+The report remains owner-supplied evidence; structural review cannot
+authenticate its hardware origin.
+
+Codec and production-write findings are separate:
+
+- **Codec:** 407 independent catalog comparisons passed. The only skip was
+  `arp.P2`, a fixed format marker rather than an independently editable field.
+- **Production write:** 417 write/read-back results and five restoration
+  results passed; the matching `arp.P2` check was skipped. The report covers
+  all catalog samples on selected scratch slots: Setup 99, Instrument 89, MIDI
+  list 9 and arpeggiator list 10.
+- **Restoration:** all four scratch records and master restoration passed.
+  Full-image comparisons passed after scratch restoration and at the final
+  check. The report records `masterRecovery: "verified"` and names
+  `verification-backup-20261223T221849813Z-81e5030f5a1033af72bd0eda1fcabf21.bin`.
+
+The stored `master-recovery-20261223T220042926Z-7033a15f54b0063a341f91cd365fe267.json`
+receipt is not a matching receipt for this report: it names a different
+run and backup (`verification-backup-20261223T213141497Z-0175d35ffd583f29492f0b9f07dd8ffd.bin`).
+It is excluded from the R15 restoration finding. The R15 report itself records
+the restoration checks above; its named backup is private and is not stored
+here.
+
+`coverage: "all"` means all diagnostic catalog samples, not every possible
+parameter value or every memory slot. This review establishes codec comparisons
+and diagnostic-scratch write/read-back only for the selected records. It does
+not enable ordinary saves or establish writes to other slots or auxiliary
+banks. Panel semantics, runtime MIDI, physical controls, protect behavior,
+active-ID timing, list capture and item operations remain unverified.
