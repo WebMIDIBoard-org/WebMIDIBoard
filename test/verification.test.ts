@@ -3,16 +3,22 @@ import { reviewReport } from '../tools/review-verification.mjs';
 import { encodeTempo, PROBES } from '../src/verification/catalog';
 import { reportFile, runVerification, scratchOffsets } from '../src/verification/runner';
 import { prepareVerificationBackup } from '../src/verification/transport';
-import { readAll } from '../src/sync';
+import { readAll, WriteGate } from '../src/sync';
 import { HEADER_SIZE, MSG_WRITE, unpackNibbles } from '../src/sysex';
 import { MockBoardTransport, MOCK_UNIT_ID } from '../src/ui/diagnostics/capture';
 
 const slots = { setup: 99, instrument: 89, list: 9, arp: 10 };
 const identity = { appVersion: 'test', appCommit: 'test', mode: 'mock' as const };
+const deviceKey = 'verification-test-device';
 async function setupBoard(board = new MockBoardTransport({ allowWrites: true })) {
   await board.connect();
   const backup = await prepareVerificationBackup(board, MOCK_UNIT_ID);
   return { board, backup };
+}
+function reviewedGate(backup: Uint8Array): WriteGate {
+  const gate = new WriteGate(null);
+  gate.reviewBackup(deviceKey, 'diagnostic-scratch', backup, true);
+  return gate;
 }
 function writes(board: MockBoardTransport) {
   return board.sent.filter((message) => message[4] === MSG_WRITE);
@@ -63,7 +69,7 @@ describe('verification catalog', () => {
 describe('verification runner', () => {
   it('checks every sample, restores all records and produces a private report', async () => {
     const { board, backup } = await setupBoard();
-    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
     expect(report.outcome).toBe('passed-with-limitations');
     expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(0);
     expect(report.results.filter((r) => r.status === 'skipped').map((r) => r.id))
@@ -85,7 +91,7 @@ describe('verification runner', () => {
 
   it('reviews report coverage and rejects mock or incomplete evidence', async () => {
     const { board, backup } = await setupBoard();
-    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
     expect(reviewReport(report).errors).toContain('Report is not from physical hardware.');
     const structuralFixture = { ...report, mode: 'hardware', appCommit: 'abcdef1234567' };
     expect(reviewReport(structuralFixture).errors).toEqual([]);
@@ -95,11 +101,19 @@ describe('verification runner', () => {
 
   it('refuses stale backups and invalid slots without writes', async () => {
     const { board, backup } = await setupBoard();
-    const invalid = await runVerification(board, MOCK_UNIT_ID, { ...slots, arp: 9 }, backup, identity);
+    const gate = reviewedGate(backup);
+    const invalid = await runVerification(board, MOCK_UNIT_ID, { ...slots, arp: 9 }, backup, identity, gate, deviceKey);
     expect(invalid.outcome).toBe('failed');
     backup[0] ^= 1;
-    const stale = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const stale = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey);
     expect(stale.results[0].detail).toContain('valid v3 backup');
+    expect(writes(board)).toHaveLength(0);
+  });
+
+  it('refuses direct diagnostic calls without an acknowledged backup gate', async () => {
+    const { board, backup } = await setupBoard();
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, new WriteGate(null), deviceKey);
+    expect(report.outcome).toBe('failed');
     expect(writes(board)).toHaveLength(0);
   });
 
@@ -120,7 +134,7 @@ describe('verification runner', () => {
       }
     }
     const { board, backup } = await setupBoard(new EchoBoard({ allowWrites: true }));
-    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
     expect(report.outcome).toBe('passed-with-limitations');
     expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
   });
@@ -136,7 +150,7 @@ describe('verification runner', () => {
     const { board, backup } = await setupBoard(new MissingAckBoard({ allowWrites: true }));
     vi.useFakeTimers();
     try {
-      const run = runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+      const run = runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
       await vi.runAllTimersAsync();
       const report = await run;
       expect(report.results.find(r => r.status === 'fail')?.detail)
@@ -167,7 +181,7 @@ describe('verification runner', () => {
     const { board, backup } = await setupBoard(new LostRestoreAckBoard({ allowWrites: true }));
     vi.useFakeTimers();
     try {
-      const run = runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+      const run = runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
       await vi.runAllTimersAsync();
       const report = await run;
       const failure = report.results.find(r => r.status === 'fail');
@@ -188,7 +202,7 @@ describe('verification runner', () => {
       }
     }
     const { board, backup } = await setupBoard(new CorruptBoard({ allowWrites: true }));
-    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
     expect(report.outcome).toBe('failed');
     expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(1);
     const trace = report.results.find(r => r.status === 'fail')?.trace;
@@ -212,8 +226,11 @@ function writeOffset(message: Uint8Array): number {
 describe('master transitions and recovery', () => {
   it.each(['immediate', 'stored-only'] as const)('restores %s ID behavior', async (masterIdBehavior) => {
     const { board, backup } = await setupBoard(new MockBoardTransport({ allowWrites: true, masterIdBehavior }));
-    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const gate = reviewedGate(backup);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey);
     expect(report.masterRecovery).toBe('verified');
+    expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(false);
+    expect(gate.state.devices[deviceKey]?.scopes['master-recovery']?.inProgress).toBe(false);
     expect(report.outcome).toBe('passed-with-limitations');
     const masterWrites = writes(board).filter(m => [30, 31].includes(writeOffset(m)));
     expect(masterWrites.every(m => m[2] === 0)).toBe(true);
@@ -245,9 +262,12 @@ describe('master transitions and recovery', () => {
       }
     }
     const { board, backup } = await setupBoard(new BadAckBoard({ allowWrites: true, masterIdBehavior: 'immediate' }));
-    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const gate = reviewedGate(backup);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey);
     expect(report.outcome).toBe('failed');
     expect(report.masterRecovery).toBe('verified');
+    expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(false);
+    expect(gate.state.devices[deviceKey]?.scopes['master-recovery']?.inProgress).toBe(false);
     expect(await readAll(board, { mp2: 0 })).toEqual(backup);
   });
 
@@ -282,9 +302,11 @@ describe('master transitions and recovery', () => {
     }
     const board = new DisconnectBoard({ allowWrites: true, masterIdBehavior: 'immediate' });
     const { backup } = await setupBoard(board);
-    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    const gate = reviewedGate(backup);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey);
     expect(report.outcome).toBe('failed');
     expect(report.masterRecovery).toBe('required');
+    expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(true);
     await board.reconnect();
     expect(board.unitId).toBe(64);
     await recoverMaster(board, board.unitId!, backup);

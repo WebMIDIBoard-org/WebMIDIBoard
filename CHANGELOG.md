@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Require a validated, acknowledged full backup and scoped write eligibility
+  before live writes; clear recovery-required state only after reviewed,
+  active master recovery succeeds.
+- Persist write eligibility and recovery state independently for each selected
+  MIDI port pair and saved unit ID.
+- Require direct region writes to match the reviewed backup against a fresh
+  full-memory read before sending data.
+
 - Add validated, acknowledged, read-back-verified Setup-memory region writes
   with chunk progress and no ordinary live UI entry point.
 

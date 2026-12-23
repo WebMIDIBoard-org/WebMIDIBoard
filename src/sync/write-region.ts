@@ -24,6 +24,8 @@ import {
 } from '../sysex';
 import { readAll, readChunk } from './read-all';
 import { SyncDisconnectError, SyncTimeoutError } from './errors';
+import { WriteGateError, type WriteGate } from './write-gate';
+import type { WriteScope } from './write-gate';
 
 export type RegionWriteErrorCode =
   | 'validation'
@@ -48,8 +50,25 @@ export interface RegionWriteOptions {
   ackTimeoutMs?: number;
   /** Overrides the positional mp2 argument when present. */
   mp2?: number;
+  /** Full reviewed baseline required for a single-region write. */
+  backup?: ArrayLike<number>;
+  /** Stable browser/device identity used to isolate persisted write eligibility. */
+  deviceKey?: string;
   allowedReplyIds?: readonly number[];
   onProgress?: (bytesWritten: number, totalBytes: number) => void;
+  gate?: WriteGate;
+  scope?: WriteScope;
+}
+
+export interface RegionWriteDirectOptions extends RegionWriteOptions {
+  gate: WriteGate;
+  backup: ArrayLike<number>;
+  deviceKey: string;
+}
+
+export interface RegionWriteImageOptions extends RegionWriteOptions {
+  gate: WriteGate;
+  deviceKey: string;
 }
 
 export interface RegionWriteResult {
@@ -209,6 +228,13 @@ function diffRegions(original: Uint8Array, next: Uint8Array): Array<{ address: n
   return regions;
 }
 
+export function writeRegion(
+  transport: MidiTransport,
+  address: number,
+  bytes: ArrayLike<number>,
+  mp2: number,
+  options: RegionWriteDirectOptions,
+): Promise<RegionWriteResult>;
 export async function writeRegion(
   transport: MidiTransport,
   address: number,
@@ -216,6 +242,21 @@ export async function writeRegion(
   mp2: number,
   options: RegionWriteOptions = {},
 ): Promise<RegionWriteResult> {
+  if (!options.backup) {
+    throw new WriteGateError('backup-missing', 'A reviewed full-memory backup is required for a region write.');
+  }
+  if (!options.gate) {
+    throw new WriteGateError(
+      'scope-unreviewed',
+      'A reviewed backup and write gate are required for live writes.',
+    );
+  }
+  const scope = options.scope ?? 'ordinary-save';
+  if (!options.deviceKey) {
+    throw new WriteGateError('scope-unreviewed', 'A stable device key is required for region writes.');
+  }
+  const deviceKey = options.deviceKey;
+  const baseline = validateImage('backup', options.backup);
   const effectiveMp2 = options.mp2 ?? mp2;
   validateMp2(effectiveMp2);
   if (!Number.isInteger(address) || address < REGION_START || address >= REGION_LIMIT) {
@@ -234,44 +275,80 @@ export async function writeRegion(
   }
 
   const plan = planWrites(address, bytes, { chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE });
-  if (plan.length === 0) return { bytesWritten: 0, chunks: 0 };
+  if (plan.length === 0) {
+    options.gate.assertCanWrite(deviceKey, scope, baseline);
+    return { bytesWritten: 0, chunks: 0 };
+  }
 
   const timeoutMs = options.timeoutMs ?? 2000;
   const ackTimeoutMs = options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS;
-  let written = 0;
-  for (const chunk of plan) {
-    if (disconnected(transport.state)) {
-      throw new SyncDisconnectError(`MIDI transport disconnected before write at $${chunk.address.toString(16)}`);
-    }
-    await waitForAck(
-      transport,
-      buildWrite(chunk.address, chunk.bytes, effectiveMp2),
-      effectiveMp2,
-      ackTimeoutMs,
-      options.allowedReplyIds,
-    );
-
-    const actual = await readChunk(
-      transport,
-      chunk.address,
-      chunk.bytes.length,
-      effectiveMp2,
+  options.gate.beginWrite(deviceKey, scope, baseline);
+  let actualBaseline: Uint8Array;
+  try {
+    actualBaseline = await readAll(transport, {
+      mp2: effectiveMp2,
       timeoutMs,
-      options.allowedReplyIds,
-    );
-    if (!equal(actual, chunk.bytes)) {
-      throw new RegionWriteError(
-        'mismatch',
-        `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
-          'The pending edit was retained; check the unit physical Memory Protect switch.',
-      );
-    }
-    written += chunk.bytes.length;
-    options.onProgress?.(written, plan.reduce((n, item) => n + item.bytes.length, 0));
+      allowedReplyIds: options.allowedReplyIds,
+    });
+  } catch (error) {
+    options.gate.finishWrite(deviceKey, scope);
+    throw error;
   }
+  if (!equal(actualBaseline, baseline)) {
+    options.gate.finishWrite(deviceKey, scope);
+    throw new RegionWriteError(
+      'mismatch',
+      'The live memory differs from the reviewed backup. No writes were sent.',
+    );
+  }
+
+  let written = 0;
+  try {
+    for (const chunk of plan) {
+      if (disconnected(transport.state)) {
+        throw new SyncDisconnectError(`MIDI transport disconnected before write at $${chunk.address.toString(16)}`);
+      }
+      await waitForAck(
+        transport,
+        buildWrite(chunk.address, chunk.bytes, effectiveMp2),
+        effectiveMp2,
+        ackTimeoutMs,
+        options.allowedReplyIds,
+      );
+
+      const actual = await readChunk(
+        transport,
+        chunk.address,
+        chunk.bytes.length,
+        effectiveMp2,
+        timeoutMs,
+        options.allowedReplyIds,
+      );
+      if (!equal(actual, chunk.bytes)) {
+        throw new RegionWriteError(
+          'mismatch',
+          `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
+            'The pending edit was retained; check the unit physical Memory Protect switch.',
+        );
+      }
+      written += chunk.bytes.length;
+      options.onProgress?.(written, plan.reduce((n, item) => n + item.bytes.length, 0));
+    }
+  } catch (error) {
+    options.gate.markUncertain(deviceKey, scope);
+    throw error;
+  }
+  options.gate.finishWrite(deviceKey, scope);
   return { bytesWritten: written, chunks: plan.length };
 }
 
+export function writeRegionImage(
+  transport: MidiTransport,
+  original: ArrayLike<number>,
+  next: ArrayLike<number>,
+  mp2: number,
+  options: RegionWriteImageOptions,
+): Promise<RegionWriteResult>;
 export async function writeRegionImage(
   transport: MidiTransport,
   original: ArrayLike<number>,
@@ -279,6 +356,17 @@ export async function writeRegionImage(
   mp2: number,
   options: RegionWriteOptions = {},
 ): Promise<RegionWriteResult> {
+  if (!options.gate) {
+    throw new WriteGateError(
+      'scope-unreviewed',
+      'A reviewed backup and write gate are required for live writes.',
+    );
+  }
+  const scope = options.scope ?? 'ordinary-save';
+  if (!options.deviceKey) {
+    throw new WriteGateError('scope-unreviewed', 'A stable device key is required for image writes.');
+  }
+  const deviceKey = options.deviceKey;
   const baseline = validateImage('original', original);
   const pending = validateImage('next', next);
   const effectiveMp2 = options.mp2 ?? mp2;
@@ -309,12 +397,20 @@ export async function writeRegionImage(
       (!Number.isInteger(options.chunkSize) || options.chunkSize < 1 || options.chunkSize > 0xffff)) {
     throw new RegionWriteError('validation', 'chunkSize must be an integer 1-65535.');
   }
-  const actualBaseline = await readAll(transport, {
-    mp2: effectiveMp2,
-    timeoutMs,
-    allowedReplyIds: options.allowedReplyIds,
-  });
+  options.gate.beginWrite(deviceKey, scope, baseline);
+  let actualBaseline: Uint8Array;
+  try {
+    actualBaseline = await readAll(transport, {
+      mp2: effectiveMp2,
+      timeoutMs,
+      allowedReplyIds: options.allowedReplyIds,
+    });
+  } catch (error) {
+    options.gate.finishWrite(deviceKey, scope);
+    throw error;
+  }
   if (!equal(actualBaseline, baseline)) {
+    options.gate.finishWrite(deviceKey, scope);
     throw new RegionWriteError(
       'mismatch',
       'The live memory differs from the validated original image. No writes were sent.',
@@ -327,33 +423,43 @@ export async function writeRegionImage(
       chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE,
     }),
   );
+  if (chunks.length === 0) {
+    options.gate.finishWrite(deviceKey, scope);
+    return { bytesWritten: 0, chunks: 0 };
+  }
   const totalBytes = chunks.reduce((total, chunk) => total + chunk.bytes.length, 0);
   let written = 0;
-  for (const chunk of chunks) {
-    await waitForAck(
-      transport,
-      buildWrite(chunk.address, chunk.bytes, effectiveMp2),
-      effectiveMp2,
-      options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS,
-      options.allowedReplyIds,
-    );
-    const actual = await readChunk(
-      transport,
-      chunk.address,
-      chunk.bytes.length,
-      effectiveMp2,
-      timeoutMs,
-      options.allowedReplyIds,
-    );
-    if (!equal(actual, chunk.bytes)) {
-      throw new RegionWriteError(
-        'mismatch',
-        `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
-          'The pending edit was retained; check the unit physical Memory Protect switch.',
+  try {
+    for (const chunk of chunks) {
+      await waitForAck(
+        transport,
+        buildWrite(chunk.address, chunk.bytes, effectiveMp2),
+        effectiveMp2,
+        options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS,
+        options.allowedReplyIds,
       );
+      const actual = await readChunk(
+        transport,
+        chunk.address,
+        chunk.bytes.length,
+        effectiveMp2,
+        timeoutMs,
+        options.allowedReplyIds,
+      );
+      if (!equal(actual, chunk.bytes)) {
+        throw new RegionWriteError(
+          'mismatch',
+          `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
+            'The pending edit was retained; check the unit physical Memory Protect switch.',
+        );
+      }
+      written += chunk.bytes.length;
+      options.onProgress?.(written, totalBytes);
     }
-    written += chunk.bytes.length;
-    options.onProgress?.(written, totalBytes);
+  } catch (error) {
+    options.gate.markUncertain(deviceKey, scope);
+    throw error;
   }
+  options.gate.finishWrite(deviceKey, scope);
   return { bytesWritten: written, chunks: chunks.length };
 }

@@ -109,6 +109,8 @@ connection loss stops the run. Reconnect the same isolated unit and use
 **Guarded master recovery** on the diagnostic page with the saved test
 backup. Confirm the device and click **Recover master settings**. Download the
 recovery receipt and retain it with the report.
+Recovery eligibility is retained per selected MIDI input/output pair and the
+saved backup's unit ID; keep the same ports selected and use the matching backup.
 
 Recovery reads the complete image using the wildcard ID, checks its checksum
 and requires all differences to be limited to the test's master values and

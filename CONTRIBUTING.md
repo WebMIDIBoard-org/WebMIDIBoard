@@ -72,6 +72,8 @@ The test suite runs with Vitest and **needs no hardware and no MIDI device**. Al
 Run source-derived checks and the fake-transport tests first. For physical
 behavior, follow the [hardware capture guide](docs/hardware-validation.md).
 It includes automated record and master verification, guarded recovery and the report location.
+Write eligibility and pending recovery are tracked per selected MIDI port pair
+and saved unit ID; preserve that connection and matching backup for recovery.
 After a hardware run, retain the uniquely named download and use
 `npm run review:verification -- <path-to-report.json>` to check that report.
 See the [report guide](docs/hardware-verification/README.md) for agent handoff.

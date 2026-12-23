@@ -7,6 +7,7 @@ import { ComparisonError, traceVerification, type FailureTrace } from './trace';
 import { PROBES, type Group } from './catalog';
 import { MASTER_SAMPLES, readMasterImage, recoverMaster, validateMasterBackup, writeMasterByte } from './master';
 import { diagnosticRunId } from './report-name';
+import type { WriteGate } from '../sync/write-gate';
 
 export interface ScratchSlots {
   setup: number;
@@ -86,6 +87,8 @@ function template(group: Group, baseline: Uint8Array, offset: number): Uint8Arra
 export async function runVerification(
   inputTransport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
   identity: { appVersion: string; appCommit: string; mode: 'hardware' | 'mock'; firmwareVersion?: string | null; backupFile?: string },
+  gate: WriteGate,
+  deviceKey: string,
   progress?: (message: string) => void,
 ): Promise<VerificationReport> {
   const trace = traceVerification(inputTransport);
@@ -135,11 +138,15 @@ export async function runVerification(
   results.push(...pending);
   let active: TestResult | undefined;
   let masterStarted = false;
+  let writeStarted = false;
+  let gateStarted = false;
   let phase: 'write' | 'read' | undefined;
   const baseline = Uint8Array.from(backup);
   try {
     const offsets = scratchOffsets(slots);
     validateMasterBackup(baseline);
+    gate.beginWrite(deviceKey, 'diagnostic-scratch', baseline);
+    gateStarted = true;
     progress?.('Checking the prepared baseline…');
     const current = await readAll(transport, { mp2 });
     if (!equal(current, baseline)) throw new Error('Memory changed since preparation. No writes sent.');
@@ -154,6 +161,7 @@ export async function runVerification(
           const expected = template(group, baseline, offset);
           p.apply!(expected, sample);
           phase = 'write';
+          writeStarted = true;
           await writeMemory(transport, address, expected, mp2);
           phase = 'read';
           const actual = await readChunk(transport, address, expected.length, mp2, 2000);
@@ -166,6 +174,7 @@ export async function runVerification(
       active = results.find((r) => r.id === group + '.restore');
       progress?.('Restoring ' + group + ' scratch record…');
       phase = 'write';
+      writeStarted = true;
       await writeMemory(transport, address, original, mp2);
       phase = 'read';
       const restored = await readChunk(transport, address, original.length, mp2, 2000);
@@ -189,6 +198,7 @@ export async function runVerification(
         if (!active) throw new Error('Missing master result.');
         progress?.('Testing ' + key + ' (' + sample + ')');
         masterStarted = true;
+        writeStarted = true;
         report.masterRecovery = 'required';
         expected = await writeMasterByte(transport, mp2, baseline, expected, key === 'MP1' ? 30 : 31, sample);
         active.status = 'pass';
@@ -197,7 +207,16 @@ export async function runVerification(
     }
     active = results.find((r) => r.id === 'master.restore');
     progress?.('Restoring master settings…');
-    await recoverMaster(transport, mp2, baseline);
+    gate.finishWrite(deviceKey, 'diagnostic-scratch');
+    gate.reviewBackup(deviceKey, 'master-recovery', baseline, true);
+    gate.beginWrite(deviceKey, 'master-recovery', baseline);
+    try {
+      await recoverMaster(transport, mp2, baseline);
+      gate.finishWrite(deviceKey, 'master-recovery');
+    } catch (error) {
+      gate.markUncertain(deviceKey, 'master-recovery');
+      throw error;
+    }
     active!.status = 'pass';
     active = undefined;
     report.masterRecovery = 'verified';
@@ -208,7 +227,10 @@ export async function runVerification(
     }
     active!.status = 'pass';
     report.outcome = 'passed-with-limitations';
+    gate.finishWrite(deviceKey, 'diagnostic-scratch');
   } catch (error) {
+    if (writeStarted) gate.markUncertain(deviceKey, 'diagnostic-scratch');
+    else if (gateStarted) gate.finishWrite(deviceKey, 'diagnostic-scratch');
     const message = error instanceof Error ? error.message : '';
     const detail = message === 'A valid v3 backup with legal master settings is required.' ||
       message === 'Memory changed since preparation. No writes sent.' ||
@@ -230,13 +252,17 @@ export async function runVerification(
     if (masterStarted && transport.state === 'ready') {
       try {
         progress?.('Checking whether guarded master restoration is possible…');
+        gate.reviewBackup(deviceKey, 'master-recovery', baseline, true);
+        gate.beginWrite(deviceKey, 'master-recovery', baseline);
         await recoverMaster(transport, mp2, baseline);
         report.masterRecovery = 'verified';
+        gate.clearRecovery(deviceKey, baseline);
         for (const id of ['master.restore', 'image.restore']) {
           const result = results.find((r) => r.id === id)!;
           if (result.status !== 'fail') result.status = 'pass';
         }
       } catch {
+        gate.markUncertain(deviceKey, 'master-recovery');
         report.masterRecovery = 'required';
       }
     }
