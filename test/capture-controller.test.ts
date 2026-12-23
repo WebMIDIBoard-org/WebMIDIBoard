@@ -38,7 +38,7 @@ describe('CaptureController (scaffold)', () => {
     await controller.prepareVerification();
     expect(controller.verificationBackupFile()?.name).not.toBe(backupName);
     expect(controller.snapshot.diagnosticFiles).toEqual([first]);
-    await controller.runVerification(slots, true, true);
+    await controller.runVerification(slots, true, true, undefined, { checks: ['production-write'] });
     await controller.recoverMasterSettings(backup, true, backupName);
     const files = controller.snapshot.diagnosticFiles;
     expect(files).toHaveLength(3);
