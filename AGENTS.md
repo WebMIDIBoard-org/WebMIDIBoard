@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
 | `src/verification/` | Source-derived record probes, guarded master checks and recovery, backup preparation, acknowledged writes, and report runner. |
 | `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes). |
-| `src/schema/` | Shared parameter descriptors, Instrument, Master and list fields, and logical destination conversions. |
+| `src/schema/` | Shared parameter descriptors and Setup, Instrument, Master and list fields, and logical destination conversions. |
 | `src/ui/diagnostics/capture/` | Hardware capture and verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |

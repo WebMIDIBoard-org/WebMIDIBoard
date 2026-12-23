@@ -55,7 +55,7 @@ node tools/smoke-site.mjs             # headless Chrome smoke of dist/ (needs a 
 ## Testing
 
 Parameter schema tests compare field ranges and offsets with the layout data
-and check independent storage examples, including split Instrument mode and map
+and check independent storage examples, including Setup tempo boundaries and split Instrument mode and map
 flags. Destination tests cover logical CC offsets and special values.
 The diagnostic catalog remains separate.
 
