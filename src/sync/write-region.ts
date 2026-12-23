@@ -227,7 +227,6 @@ export async function writeRegion(
     );
   }
   const scope = options.scope ?? 'ordinary-save';
-  options.gate.beginWrite(scope);
   const effectiveMp2 = options.mp2 ?? mp2;
   validateMp2(effectiveMp2);
   if (!Number.isInteger(address) || address < REGION_START || address >= REGION_LIMIT) {
@@ -246,7 +245,11 @@ export async function writeRegion(
   }
 
   const plan = planWrites(address, bytes, { chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE });
-  if (plan.length === 0) return { bytesWritten: 0, chunks: 0 };
+  if (plan.length === 0) {
+    options.gate.assertCanWrite(scope);
+    return { bytesWritten: 0, chunks: 0 };
+  }
+  options.gate.beginWrite(scope);
 
   const timeoutMs = options.timeoutMs ?? 2000;
   const ackTimeoutMs = options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS;
@@ -335,12 +338,19 @@ export async function writeRegionImage(
     throw new RegionWriteError('validation', 'chunkSize must be an integer 1-65535.');
   }
   options.gate.beginWrite(scope, baseline);
-  const actualBaseline = await readAll(transport, {
-    mp2: effectiveMp2,
-    timeoutMs,
-    allowedReplyIds: options.allowedReplyIds,
-  });
+  let actualBaseline: Uint8Array;
+  try {
+    actualBaseline = await readAll(transport, {
+      mp2: effectiveMp2,
+      timeoutMs,
+      allowedReplyIds: options.allowedReplyIds,
+    });
+  } catch (error) {
+    options.gate.finishWrite(scope);
+    throw error;
+  }
   if (!equal(actualBaseline, baseline)) {
+    options.gate.finishWrite(scope);
     throw new RegionWriteError(
       'mismatch',
       'The live memory differs from the validated original image. No writes were sent.',
@@ -353,6 +363,10 @@ export async function writeRegionImage(
       chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE,
     }),
   );
+  if (chunks.length === 0) {
+    options.gate.finishWrite(scope);
+    return { bytesWritten: 0, chunks: 0 };
+  }
   const totalBytes = chunks.reduce((total, chunk) => total + chunk.bytes.length, 0);
   let written = 0;
   try {

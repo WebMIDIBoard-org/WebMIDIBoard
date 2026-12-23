@@ -87,6 +87,39 @@ describe('write gates', () => {
     gate.assertCanWrite('diagnostic-scratch', backup);
   });
 
+  it('rejects concurrent writes across reviewed scopes', () => {
+    const gate = new WriteGate(null);
+    const backup = validBackup();
+    gate.reviewBackup('ordinary-save', backup, true);
+    gate.reviewBackup('diagnostic-scratch', backup, true);
+    gate.beginWrite('ordinary-save', backup);
+
+    expectGateError(() => gate.beginWrite('diagnostic-scratch', backup), 'write-in-progress');
+  });
+
+  it('requires recovery after an interrupted persisted write and restores the global flag', () => {
+    const backup = validBackup();
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    };
+    const gate = new WriteGate(storage);
+    gate.reviewBackup('ordinary-save', backup, true);
+    gate.beginWrite('ordinary-save', backup);
+
+    const reloaded = new WriteGate(storage);
+    expect(reloaded.state.recoveryRequired).toBe(true);
+    expectGateError(() => reloaded.assertCanWrite('ordinary-save', backup), 'recovery-required');
+
+    values.set(WRITE_GATE_STORAGE_KEY, JSON.stringify({
+      scopes: {},
+      recoveryRequired: true,
+    }));
+    expect(new WriteGate(storage).state.recoveryRequired).toBe(true);
+  });
+
   it('exports a typed gate error', () => {
     expect(new WriteGateError('backup-missing', 'missing').code).toBe('backup-missing');
   });

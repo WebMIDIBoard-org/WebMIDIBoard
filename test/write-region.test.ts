@@ -184,6 +184,22 @@ describe('production region writes', () => {
     expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(0);
   });
 
+  it('releases the gate after preflight refusal and empty writes', async () => {
+    const original = makeValidRegion();
+    const stale = makeValidRegion(1);
+    const staleFake = new FakeTransport({ memory: stale });
+    const staleGate = openGate(original);
+    await expect(writeRegionImage(staleFake, original, original, 0x32, { gate: staleGate }))
+      .rejects.toMatchObject({ code: 'mismatch' });
+    expect(staleGate.state.scopes['ordinary-save']?.inProgress).toBe(false);
+
+    const fake = new FakeTransport({ memory: original });
+    const gate = openGate(original);
+    await expect(writeRegion(fake, 0x2020, [], 0x32, { gate }))
+      .resolves.toEqual({ bytesWritten: 0, chunks: 0 });
+    expect(gate.state.scopes['ordinary-save']?.inProgress).toBe(false);
+  });
+
   it('validates address and rejects invalid write data', async () => {
     const fake = new FakeTransport({ memory: makeValidRegion() });
     const gate = openGate(fake.memory);

@@ -14,7 +14,8 @@ export type WriteGateErrorCode =
   | 'backup-invalid'
   | 'acknowledgment-missing'
   | 'scope-unreviewed'
-  | 'recovery-required';
+  | 'recovery-required'
+  | 'write-in-progress';
 
 export class WriteGateError extends Error {
   readonly code: WriteGateErrorCode;
@@ -104,6 +105,7 @@ export class WriteGate {
         scopes?: Partial<Record<WriteScope, ReviewedScope>>;
         recoveryRequired?: boolean;
       };
+      this.recoveryRequired = Boolean(saved.recoveryRequired);
       for (const scope of ['ordinary-save', 'diagnostic-scratch', 'master-recovery'] as const) {
         const record = saved.scopes?.[scope];
         if (record && typeof record.backupHash === 'string'
@@ -114,7 +116,7 @@ export class WriteGate {
             inProgress: false,
             recoveryRequired: Boolean(record.recoveryRequired),
           };
-          if (record.recoveryRequired) this.recoveryRequired = true;
+          if (record.inProgress || record.recoveryRequired) this.recoveryRequired = true;
         }
       }
     } catch {
@@ -180,6 +182,9 @@ export class WriteGate {
 
   beginWrite(scope: WriteScope, backup?: ArrayLike<number>): void {
     this.assertCanWrite(scope, backup);
+    if (Object.values(this.scopes).some((review) => review?.inProgress)) {
+      throw new WriteGateError('write-in-progress', 'Another device write is already in progress.');
+    }
     const review = this.scopes[scope];
     if (!review) return;
     review.inProgress = true;
@@ -209,7 +214,10 @@ export class WriteGate {
     if (review) review.recoveryRequired = false;
     this.recoveryRequired = false;
     for (const candidate of Object.values(this.scopes)) {
-      if (candidate) candidate.recoveryRequired = false;
+      if (candidate) {
+        candidate.inProgress = false;
+        candidate.recoveryRequired = false;
+      }
     }
     this.persist();
   }

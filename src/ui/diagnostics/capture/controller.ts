@@ -355,10 +355,11 @@ export class CaptureController {
     this.verificationStatus = 'Checking the prepared backup…';
     this.emit();
     try {
+      this.writeGate.reviewBackup('diagnostic-scratch', backup, backupSaved && globalConfirmed);
       this.verificationReport = await runVerification(this.recorder, id, slots, backup, {
         appVersion: APP_VERSION, appCommit: APP_COMMIT, mode: this.isMock ? 'mock' : 'hardware', firmwareVersion,
         backupFile: this.verificationBackupName ?? undefined,
-      }, (message) => { this.verificationStatus = message; this.emit(); }, this.writeGate);
+      }, this.writeGate, (message) => { this.verificationStatus = message; this.emit(); });
       this.diagnosticFiles = [...this.diagnosticFiles, {
         name: diagnosticFileName('verification', this.verificationReport.runId),
         mime: 'application/json', data: reportFile(this.verificationReport),
@@ -368,6 +369,9 @@ export class CaptureController {
           ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
           : 'Verification stopped. Memory may have changed. Keep the backup and inspect the unit before recovery.')
         : 'Verification finished and the full image was restored. Download the report.';
+    } catch (error) {
+      this.verificationStatus = 'Write gate refused the diagnostic. No write sent. ' +
+        (error instanceof Error ? error.message : String(error));
     } finally {
       this.reprobeAfterWrites();
       this.busy = false;
