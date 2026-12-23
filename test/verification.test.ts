@@ -71,6 +71,8 @@ describe('verification runner', () => {
     expect(report.results.filter((r) => r.status === 'pass').length).toBeGreaterThan(300);
     expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
     expect(JSON.parse(reportFile(report)).format).toBe('webmidiboard-verification-v2');
+    expect(JSON.parse(reportFile(report)).runId).toBe(report.runId);
+    expect(report.runId).toMatch(/^\d{8}T\d{9}Z-[0-9a-f]{32}$/);
     const offsets = scratchOffsets(slots);
     const addresses = writes(board).map((m) => {
       const h = unpackNibbles(m.subarray(HEADER_SIZE, HEADER_SIZE + 8));

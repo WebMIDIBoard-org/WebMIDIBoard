@@ -6,6 +6,7 @@ import { writeMemory } from './transport';
 import { ComparisonError, traceVerification, type FailureTrace } from './trace';
 import { PROBES, type Group } from './catalog';
 import { MASTER_SAMPLES, readMasterImage, recoverMaster, validateMasterBackup, writeMasterByte } from './master';
+import { diagnosticRunId } from './report-name';
 
 export interface ScratchSlots {
   setup: number;
@@ -23,6 +24,8 @@ export interface TestResult {
 }
 export interface VerificationReport {
   format: 'webmidiboard-verification-v2';
+  runId: string;
+  backupFile?: string;
   masterRecovery: 'not-needed' | 'verified' | 'required';
   started: string;
   finished: string;
@@ -82,7 +85,7 @@ function template(group: Group, baseline: Uint8Array, offset: number): Uint8Arra
  */
 export async function runVerification(
   inputTransport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
-  identity: { appVersion: string; appCommit: string; mode: 'hardware' | 'mock'; firmwareVersion?: string | null },
+  identity: { appVersion: string; appCommit: string; mode: 'hardware' | 'mock'; firmwareVersion?: string | null; backupFile?: string },
   progress?: (message: string) => void,
 ): Promise<VerificationReport> {
   const trace = traceVerification(inputTransport);
@@ -90,8 +93,9 @@ export async function runVerification(
   const started = new Date().toISOString();
   const results: TestResult[] = [];
   const report: VerificationReport = {
-    format: 'webmidiboard-verification-v2', masterRecovery: 'not-needed', started, finished: '',
+    format: 'webmidiboard-verification-v2', runId: diagnosticRunId(started), masterRecovery: 'not-needed', started, finished: '',
     appVersion: identity.appVersion, appCommit: identity.appCommit, mode: identity.mode,
+    ...(identity.backupFile ? { backupFile: identity.backupFile } : {}),
     firmwareVersion: identity.firmwareVersion && /^\d{1,3}(?:\.\d{1,3}){0,2}$/.test(identity.firmwareVersion)
       ? identity.firmwareVersion : null,
     slots: { ...slots }, outcome: 'failed', results,

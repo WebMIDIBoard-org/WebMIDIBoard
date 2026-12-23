@@ -22,6 +22,38 @@ function connectController(
 }
 
 describe('CaptureController (scaffold)', () => {
+  it('retains distinct reports and receipts across consecutive runs', async () => {
+    const controller = new CaptureController(new MockBoardTransport({ allowWrites: true }), { isMock: true });
+    await controller.connect();
+    const slots = { setup: 99, instrument: 89, list: 9, arp: 10 };
+    await controller.prepareVerification();
+    const backup = controller.verificationBackupFile()?.data;
+    const backupName = controller.verificationBackupFile()?.name;
+    expect(backup).toBeInstanceOf(Uint8Array);
+    if (!(backup instanceof Uint8Array)) throw new Error('Expected backup bytes');
+    await controller.runVerification(slots, true, true);
+    const first = controller.snapshot.diagnosticFiles[0];
+    expect(first.name).toBe('verification-' + controller.snapshot.verificationReport?.runId + '.json');
+    expect(controller.snapshot.verificationReport?.backupFile).toBe(backupName);
+    await controller.prepareVerification();
+    expect(controller.verificationBackupFile()?.name).not.toBe(backupName);
+    expect(controller.snapshot.diagnosticFiles).toEqual([first]);
+    await controller.runVerification(slots, true, true);
+    await controller.recoverMasterSettings(backup, true, backupName);
+    const files = controller.snapshot.diagnosticFiles;
+    expect(files).toHaveLength(3);
+    expect(new Set(files.map(file => file.name)).size).toBe(3);
+    const receipt = files[2];
+    expect(typeof receipt.data).toBe('string');
+    const receiptData = JSON.parse(receipt.data as string);
+    expect(receipt.name).toBe('master-recovery-' + receiptData.runId + '.json');
+    expect(receiptData.outcome).toBe('verified');
+    expect(receiptData.backupFile).toBe(backupName);
+    await controller.prepareVerification();
+    expect(controller.snapshot.diagnosticFiles).toEqual(files);
+    controller.close();
+  });
+
   it('starts disconnected, with no ports and nothing selectable', () => {
     const { controller } = connectController();
     const snapshot = controller.snapshot;

@@ -60,14 +60,17 @@ export function reviewReport(report) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const path = process.argv[2] ?? 'docs/hardware-verification/report.json';
+    const path = process.argv[2];
+    if (!path || process.argv.length !== 3) {
+      throw new Error('Specify one report path: npm run review:verification -- <path-to-report.json>');
+    }
     const report = JSON.parse(readFileSync(path, 'utf8'));
     const review = reviewReport(report);
     const failures = Array.isArray(report.results)
       ? report.results.filter(result => result?.status === 'fail')
         .map(({ id, sample, detail, trace }) => ({ id, sample, detail, trace }))
       : [];
-    console.log(JSON.stringify({ outcome: report.outcome, ...review, failures }, null, 2));
+    console.log(JSON.stringify({ path, runId: report.runId, started: report.started, outcome: report.outcome, ...review, failures }, null, 2));
     if (review.errors.length) process.exitCode = 1;
   } catch (error) {
     console.error('Cannot review report:', error.message);

@@ -10,7 +10,8 @@ import type { DeviceSessionOptions, DeviceSessionState } from '../../../sync';
 import { DeviceSession } from '../../../sync';
 import { recoverMaster, validateMasterBackup } from '../../../verification/master';
 import { prepareVerificationBackup } from '../../../verification/transport';
-import { runVerification, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
+import { reportFile, runVerification, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
+import { diagnosticFileName, diagnosticRunId } from '../../../verification/report-name';
 import { APP_COMMIT, APP_VERSION } from '../../../version';
 import type {
   MidiPortInfo,
@@ -72,7 +73,9 @@ export interface CaptureSnapshot {
   readonly verificationReady: boolean;
   readonly verificationStatus: string;
   readonly verificationReport: VerificationReport | null;
-  readonly recoveryReceipt: string | null;
+  readonly recoveryReceipt: CaptureFile | null;
+  /** Completed downloads retained until the page is closed. */
+  readonly diagnosticFiles: readonly CaptureFile[];
   readonly canClose: boolean;
   readonly sessionState: DeviceSessionState;
   readonly sessionStatus: string;
@@ -115,9 +118,11 @@ export class CaptureController {
   private readonly isMock: boolean;
   private busy = false;
   private verificationBackup: Uint8Array | null = null;
+  private verificationBackupName: string | null = null;
   private verificationStatus = '';
   private verificationReport: VerificationReport | null = null;
-  private recoveryReceipt: string | null = null;
+  private recoveryReceipt: CaptureFile | null = null;
+  private diagnosticFiles: CaptureFile[] = [];
   private hexRaw: Uint8Array | null = null;
   private hexText: string | null = null;
   private lastRaw: Uint8Array | null = null;
@@ -183,6 +188,7 @@ export class CaptureController {
       verificationStatus: this.verificationStatus,
       verificationReport: this.verificationReport,
       recoveryReceipt: this.recoveryReceipt,
+      diagnosticFiles: this.diagnosticFiles,
       canClose: !this.busy && sessionActive,
       sessionState: this.session.state,
       sessionStatus: sessionStatusText(this.session.state, this.lastError),
@@ -304,6 +310,7 @@ export class CaptureController {
     this.busy = true;
     this.verificationBackup = null;
     this.verificationReport = null;
+    this.recoveryReceipt = null;
     this.verificationStatus = 'Reading and validating backup twice…';
     this.emit();
     try {
@@ -313,6 +320,7 @@ export class CaptureController {
         throw new Error('Device changed during preparation.');
       }
       this.verificationBackup = backup;
+      this.verificationBackupName = 'verification-backup-' + diagnosticRunId(new Date().toISOString()) + '.bin';
       this.lastRaw = Uint8Array.from(backup);
       this.verificationStatus = 'Backup validated. Download the .bin before running the test.';
     } catch (error) {
@@ -346,7 +354,12 @@ export class CaptureController {
     try {
       this.verificationReport = await runVerification(this.recorder, id, slots, backup, {
         appVersion: APP_VERSION, appCommit: APP_COMMIT, mode: this.isMock ? 'mock' : 'hardware', firmwareVersion,
+        backupFile: this.verificationBackupName ?? undefined,
       }, (message) => { this.verificationStatus = message; this.emit(); });
+      this.diagnosticFiles = [...this.diagnosticFiles, {
+        name: diagnosticFileName('verification', this.verificationReport.runId),
+        mime: 'application/json', data: reportFile(this.verificationReport),
+      }];
       this.verificationStatus = this.verificationReport.outcome === 'failed'
         ? (this.verificationReport.masterRecovery === 'required'
           ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
@@ -369,7 +382,7 @@ export class CaptureController {
   }
 
   /** Explicit recovery after reconnect. The backup remains local to this page. */
-  async recoverMasterSettings(backup: Uint8Array, confirmed: boolean): Promise<void> {
+  async recoverMasterSettings(backup: Uint8Array, confirmed: boolean, backupFile?: string): Promise<void> {
     const id = this.transport.unitId;
     if (this.busy || !confirmed || id === null || this.transport.state !== 'ready') return;
     this.busy = true;
@@ -378,6 +391,7 @@ export class CaptureController {
     this.verificationStatus = 'Checking the full image before guarded master recovery…';
     this.emit();
     const started = new Date().toISOString();
+    const runId = diagnosticRunId(started);
     let outcome: 'verified' | 'failed' = 'failed';
     try {
       await recoverMaster(this.recorder, id, backup);
@@ -387,8 +401,13 @@ export class CaptureController {
       this.verificationStatus = 'Recovery could not be verified. Stop and use your saved backup for manual recovery. ' +
         (error instanceof Error ? error.message : String(error));
     } finally {
-      this.recoveryReceipt = JSON.stringify({ format: 'webmidiboard-master-recovery-v1', started,
-        finished: new Date().toISOString(), outcome, mode: this.isMock ? 'mock' : 'hardware' }, null, 2) + '\n';
+      this.recoveryReceipt = {
+        name: diagnosticFileName('master-recovery', runId), mime: 'application/json',
+        data: JSON.stringify({ format: 'webmidiboard-master-recovery-v1', runId, started,
+          finished: new Date().toISOString(), outcome, mode: this.isMock ? 'mock' : 'hardware',
+          ...(backupFile ? { backupFile } : {}) }, null, 2) + '\n',
+      };
+      this.diagnosticFiles = [...this.diagnosticFiles, this.recoveryReceipt];
       this.reprobeAfterWrites();
       this.busy = false;
       this.emit();
@@ -397,10 +416,8 @@ export class CaptureController {
 
   /** The exact prepared backup, even if another capture was read afterward. */
   verificationBackupFile(): CaptureFile | null {
-    if (!this.verificationBackup || this.busy) return null;
-    return buildCaptureFiles(
-      this.verificationBackup, this.transport.unitId ?? 0, '', 'verification-backup',
-    ).find((file) => file.name.endsWith('.bin')) ?? null;
+    if (!this.verificationBackup || !this.verificationBackupName || this.busy) return null;
+    return { name: this.verificationBackupName, mime: 'application/octet-stream', data: this.verificationBackup };
   }
 
   /** The recorded wire-level session log (JSON Lines) — everything since the page loaded. */
