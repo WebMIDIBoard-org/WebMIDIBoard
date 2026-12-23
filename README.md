@@ -56,6 +56,7 @@ recovery receipt has a unique filename. See the
 The full editor remains under construction. Physical
 verification is pending.
 The editor defines Setup, Instrument, Master and list models with schema-based range validation. Setup validation also checks item relationships and split ordering.
+Setup and Master record codecs support offline encoding and decoding.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).
 
