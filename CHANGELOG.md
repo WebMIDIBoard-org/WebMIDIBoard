@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Use 256-byte full-image reads during guarded verification to reduce exposure to short replies.
+
 - Add separately selectable codec and production-write diagnostics, independent
   expected-byte comparisons, boundary or all-sample coverage, phase-specific
   reports, and guarded scratch restoration after known interrupted writes.
