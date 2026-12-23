@@ -1,0 +1,6676 @@
+{
+  "format": "webmidiboard-verification-v3",
+  "runId": "20261223T221900347Z-e12079817d87917b40e391370f11b29a",
+  "backupFile": "verification-backup-20261223T221849813Z-81e5030f5a1033af72bd0eda1fcabf21.bin",
+  "checks": [
+    "codec",
+    "production-write"
+  ],
+  "coverage": "all",
+  "masterRecovery": "verified",
+  "started": "2026-12-23T22:19:00.347Z",
+  "finished": "2026-12-23T23:06:11.967Z",
+  "appVersion": "0.1.0",
+  "appCommit": "4782142984834fe47f86add11ada913921c2cc79",
+  "firmwareVersion": "3.0",
+  "mode": "hardware",
+  "slots": {
+    "setup": 99,
+    "instrument": 89,
+    "list": 9,
+    "arp": 10
+  },
+  "outcome": "passed-with-limitations",
+  "scope": "Independent codec comparisons and all-coverage production writes on selected scratch records.",
+  "limitations": [
+    "Does not observe the panel, runtime MIDI output, or physical controls.",
+    "Setup positions P3–P9 and P15–P19 have no stored fields.",
+    "Only selected main-bank scratch records are exercised. Auxiliary banks and all slots are not tested.",
+    "A failed or interrupted live write requires inspection and recovery before further checks.",
+    "Master checks verify stored bytes. The active SysEx ID may change at panel save or power-up.",
+    "A disconnected master test requires guarded recovery on the same isolated unit."
+  ],
+  "results": [
+    {
+      "check": "codec",
+      "id": "setup.P1",
+      "name": "Left split",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "setup.P1",
+      "name": "Left split",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "setup.P1",
+      "name": "Left split",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P1",
+      "name": "Left split",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P1",
+      "name": "Left split",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P1",
+      "name": "Left split",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "setup.P2",
+      "name": "Right split",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "setup.P2",
+      "name": "Right split",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "setup.P2",
+      "name": "Right split",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P2",
+      "name": "Right split",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P2",
+      "name": "Right split",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P2",
+      "name": "Right split",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "setup.P10",
+      "name": "Attack slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P10",
+      "name": "Attack slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "codec",
+      "id": "setup.P10",
+      "name": "Attack slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P10",
+      "name": "Attack slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P10",
+      "name": "Attack slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P10",
+      "name": "Attack slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "codec",
+      "id": "setup.P11",
+      "name": "Release slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P11",
+      "name": "Release slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "codec",
+      "id": "setup.P11",
+      "name": "Release slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P11",
+      "name": "Release slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P11",
+      "name": "Release slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P11",
+      "name": "Release slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "codec",
+      "id": "setup.P12",
+      "name": "Touch slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P12",
+      "name": "Touch slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "codec",
+      "id": "setup.P12",
+      "name": "Touch slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P12",
+      "name": "Touch slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P12",
+      "name": "Touch slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P12",
+      "name": "Touch slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "codec",
+      "id": "setup.P13",
+      "name": "Pressure slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P13",
+      "name": "Pressure slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "codec",
+      "id": "setup.P13",
+      "name": "Pressure slider",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P13",
+      "name": "Pressure slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P13",
+      "name": "Pressure slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P13",
+      "name": "Pressure slider",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "codec",
+      "id": "setup.P14",
+      "name": "Retrigger",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P14",
+      "name": "Retrigger",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "codec",
+      "id": "setup.P14",
+      "name": "Retrigger",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P14",
+      "name": "Retrigger",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P14",
+      "name": "Retrigger",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 5
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P14",
+      "name": "Retrigger",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 10
+    },
+    {
+      "check": "codec",
+      "id": "setup.P20",
+      "name": "Arpeggiator region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P20",
+      "name": "Arpeggiator region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "codec",
+      "id": "setup.P20",
+      "name": "Arpeggiator region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P20",
+      "name": "Arpeggiator region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P20",
+      "name": "Arpeggiator region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P20",
+      "name": "Arpeggiator region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "setup.P21",
+      "name": "Latch source",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.P21",
+      "name": "Latch source",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "codec",
+      "id": "setup.P21",
+      "name": "Latch source",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P21",
+      "name": "Latch source",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P21",
+      "name": "Latch source",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P21",
+      "name": "Latch source",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "codec",
+      "id": "setup.P22",
+      "name": "Latch mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P22",
+      "name": "Latch mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "codec",
+      "id": "setup.P22",
+      "name": "Latch mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P22",
+      "name": "Latch mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P22",
+      "name": "Latch mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P22",
+      "name": "Latch mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "codec",
+      "id": "setup.P23",
+      "name": "Play order",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P23",
+      "name": "Play order",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "codec",
+      "id": "setup.P23",
+      "name": "Play order",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P23",
+      "name": "Play order",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P23",
+      "name": "Play order",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P23",
+      "name": "Play order",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "setup.P24",
+      "name": "Glissando",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P24",
+      "name": "Glissando",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P24",
+      "name": "Glissando",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P24",
+      "name": "Glissando",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.P25",
+      "name": "Note shift",
+      "phase": "codec",
+      "status": "pass",
+      "sample": -12
+    },
+    {
+      "check": "codec",
+      "id": "setup.P25",
+      "name": "Note shift",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P25",
+      "name": "Note shift",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 12
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P25",
+      "name": "Note shift",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": -12
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P25",
+      "name": "Note shift",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P25",
+      "name": "Note shift",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 12
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 14
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 40
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 60
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 100
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 101
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 150
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 250
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 400
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 500
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 510
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 800
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 990
+    },
+    {
+      "check": "codec",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 999
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 14
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 40
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 60
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 100
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 101
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 150
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 250
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 400
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 500
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 510
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 800
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 990
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P26",
+      "name": "Tempo",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 999
+    },
+    {
+      "check": "codec",
+      "id": "setup.P27",
+      "name": "Note duration",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P27",
+      "name": "Note duration",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 9
+    },
+    {
+      "check": "codec",
+      "id": "setup.P27",
+      "name": "Note duration",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 19
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P27",
+      "name": "Note duration",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P27",
+      "name": "Note duration",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 9
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P27",
+      "name": "Note duration",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 19
+    },
+    {
+      "check": "codec",
+      "id": "setup.P28",
+      "name": "Velocity source",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "setup.P28",
+      "name": "Velocity source",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "codec",
+      "id": "setup.P28",
+      "name": "Velocity source",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P28",
+      "name": "Velocity source",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P28",
+      "name": "Velocity source",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P28",
+      "name": "Velocity source",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "setup.P29",
+      "name": "Shift limit",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.P29",
+      "name": "Shift limit",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 44
+    },
+    {
+      "check": "codec",
+      "id": "setup.P29",
+      "name": "Shift limit",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 88
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P29",
+      "name": "Shift limit",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P29",
+      "name": "Shift limit",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 44
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P29",
+      "name": "Shift limit",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 88
+    },
+    {
+      "check": "codec",
+      "id": "setup.P30",
+      "name": "Limit option",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.P30",
+      "name": "Limit option",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "codec",
+      "id": "setup.P30",
+      "name": "Limit option",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P30",
+      "name": "Limit option",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P30",
+      "name": "Limit option",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "production-write",
+      "id": "setup.P30",
+      "name": "Limit option",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "setup.item1",
+      "name": "Item reference slot 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item1",
+      "name": "Item reference slot 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item1",
+      "name": "Item reference slot 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item1",
+      "name": "Item reference slot 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "setup.item2",
+      "name": "Item reference slot 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item2",
+      "name": "Item reference slot 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item2",
+      "name": "Item reference slot 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item2",
+      "name": "Item reference slot 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "setup.item3",
+      "name": "Item reference slot 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item3",
+      "name": "Item reference slot 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item3",
+      "name": "Item reference slot 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item3",
+      "name": "Item reference slot 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "setup.item4",
+      "name": "Item reference slot 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item4",
+      "name": "Item reference slot 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item4",
+      "name": "Item reference slot 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item4",
+      "name": "Item reference slot 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "setup.item5",
+      "name": "Item reference slot 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item5",
+      "name": "Item reference slot 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item5",
+      "name": "Item reference slot 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item5",
+      "name": "Item reference slot 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "setup.item6",
+      "name": "Item reference slot 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item6",
+      "name": "Item reference slot 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item6",
+      "name": "Item reference slot 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item6",
+      "name": "Item reference slot 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "setup.item7",
+      "name": "Item reference slot 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item7",
+      "name": "Item reference slot 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item7",
+      "name": "Item reference slot 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item7",
+      "name": "Item reference slot 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "setup.item8",
+      "name": "Item reference slot 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "setup.item8",
+      "name": "Item reference slot 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item8",
+      "name": "Item reference slot 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "setup.item8",
+      "name": "Item reference slot 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 129
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P1",
+      "name": "MIDI channel",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P1",
+      "name": "MIDI channel",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P1",
+      "name": "MIDI channel",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P1",
+      "name": "MIDI channel",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P1",
+      "name": "MIDI channel",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P1",
+      "name": "MIDI channel",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P2",
+      "name": "Program",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P2",
+      "name": "Program",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P2",
+      "name": "Program",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P2",
+      "name": "Program",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P2",
+      "name": "Program",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P2",
+      "name": "Program",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P3",
+      "name": "Transpose",
+      "phase": "codec",
+      "status": "pass",
+      "sample": -99
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P3",
+      "name": "Transpose",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P3",
+      "name": "Transpose",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 99
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P3",
+      "name": "Transpose",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": -99
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P3",
+      "name": "Transpose",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P3",
+      "name": "Transpose",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 99
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P4",
+      "name": "Mono channel count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P4",
+      "name": "Mono channel count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P4",
+      "name": "Mono channel count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P4",
+      "name": "Mono channel count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P4",
+      "name": "Mono channel count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P4",
+      "name": "Mono channel count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P5",
+      "name": "Mono/poly mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P5",
+      "name": "Mono/poly mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P5",
+      "name": "Mono/poly mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P5",
+      "name": "Mono/poly mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P5",
+      "name": "Mono/poly mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P5",
+      "name": "Mono/poly mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P6",
+      "name": "Omni mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P6",
+      "name": "Omni mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P6",
+      "name": "Omni mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P6",
+      "name": "Omni mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P6",
+      "name": "Omni mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P6",
+      "name": "Omni mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P7",
+      "name": "Lower region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P7",
+      "name": "Lower region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P7",
+      "name": "Lower region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P7",
+      "name": "Lower region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P8",
+      "name": "Middle region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P8",
+      "name": "Middle region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P8",
+      "name": "Middle region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P8",
+      "name": "Middle region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P9",
+      "name": "Upper region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P9",
+      "name": "Upper region",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P9",
+      "name": "Upper region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P9",
+      "name": "Upper region",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P10",
+      "name": "Velocity option",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P10",
+      "name": "Velocity option",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P10",
+      "name": "Velocity option",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P10",
+      "name": "Velocity option",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P10",
+      "name": "Velocity option",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P10",
+      "name": "Velocity option",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P11",
+      "name": "Poly pressure",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P11",
+      "name": "Poly pressure",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P11",
+      "name": "Poly pressure",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P11",
+      "name": "Poly pressure",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P12",
+      "name": "Mono pressure destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P12",
+      "name": "Mono pressure destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P12",
+      "name": "Mono pressure destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P12",
+      "name": "Mono pressure destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P12",
+      "name": "Mono pressure destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P12",
+      "name": "Mono pressure destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P13",
+      "name": "Left wheel mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P13",
+      "name": "Left wheel mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P13",
+      "name": "Left wheel mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P13",
+      "name": "Left wheel mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P13",
+      "name": "Left wheel mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P13",
+      "name": "Left wheel mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P14",
+      "name": "Left wheel destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P14",
+      "name": "Left wheel destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P14",
+      "name": "Left wheel destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P14",
+      "name": "Left wheel destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P14",
+      "name": "Left wheel destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P14",
+      "name": "Left wheel destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P15",
+      "name": "Right wheel mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P15",
+      "name": "Right wheel mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P15",
+      "name": "Right wheel mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P15",
+      "name": "Right wheel mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P15",
+      "name": "Right wheel mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P15",
+      "name": "Right wheel mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 3
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P16",
+      "name": "Right wheel destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P16",
+      "name": "Right wheel destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P16",
+      "name": "Right wheel destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P16",
+      "name": "Right wheel destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P16",
+      "name": "Right wheel destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P16",
+      "name": "Right wheel destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P17",
+      "name": "Slider A destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P17",
+      "name": "Slider A destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P17",
+      "name": "Slider A destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P17",
+      "name": "Slider A destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P17",
+      "name": "Slider A destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P17",
+      "name": "Slider A destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P18",
+      "name": "Slider B destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P18",
+      "name": "Slider B destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P18",
+      "name": "Slider B destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P18",
+      "name": "Slider B destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P18",
+      "name": "Slider B destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P18",
+      "name": "Slider B destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P19",
+      "name": "Control pedal 1 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P19",
+      "name": "Control pedal 1 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P19",
+      "name": "Control pedal 1 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P19",
+      "name": "Control pedal 1 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P19",
+      "name": "Control pedal 1 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P19",
+      "name": "Control pedal 1 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P20",
+      "name": "Control pedal 2 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P20",
+      "name": "Control pedal 2 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P20",
+      "name": "Control pedal 2 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P20",
+      "name": "Control pedal 2 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P20",
+      "name": "Control pedal 2 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P20",
+      "name": "Control pedal 2 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P21",
+      "name": "Button 1 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P21",
+      "name": "Button 1 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P21",
+      "name": "Button 1 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P21",
+      "name": "Button 1 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P22",
+      "name": "Button 1 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P22",
+      "name": "Button 1 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P22",
+      "name": "Button 1 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P22",
+      "name": "Button 1 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P22",
+      "name": "Button 1 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P22",
+      "name": "Button 1 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P23",
+      "name": "Button 1 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P23",
+      "name": "Button 1 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P23",
+      "name": "Button 1 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P23",
+      "name": "Button 1 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P23",
+      "name": "Button 1 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P23",
+      "name": "Button 1 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P24",
+      "name": "Button 1 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P24",
+      "name": "Button 1 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P24",
+      "name": "Button 1 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P24",
+      "name": "Button 1 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P24",
+      "name": "Button 1 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P24",
+      "name": "Button 1 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P25",
+      "name": "Button 2 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P25",
+      "name": "Button 2 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P25",
+      "name": "Button 2 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P25",
+      "name": "Button 2 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P26",
+      "name": "Button 2 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P26",
+      "name": "Button 2 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P26",
+      "name": "Button 2 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P26",
+      "name": "Button 2 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P26",
+      "name": "Button 2 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P26",
+      "name": "Button 2 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P27",
+      "name": "Button 2 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P27",
+      "name": "Button 2 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P27",
+      "name": "Button 2 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P27",
+      "name": "Button 2 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P27",
+      "name": "Button 2 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P27",
+      "name": "Button 2 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P28",
+      "name": "Button 2 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P28",
+      "name": "Button 2 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P28",
+      "name": "Button 2 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P28",
+      "name": "Button 2 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P28",
+      "name": "Button 2 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P28",
+      "name": "Button 2 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P29",
+      "name": "Button 3 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P29",
+      "name": "Button 3 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P29",
+      "name": "Button 3 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P29",
+      "name": "Button 3 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P30",
+      "name": "Button 3 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P30",
+      "name": "Button 3 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P30",
+      "name": "Button 3 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P30",
+      "name": "Button 3 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P30",
+      "name": "Button 3 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P30",
+      "name": "Button 3 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P31",
+      "name": "Button 3 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P31",
+      "name": "Button 3 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P31",
+      "name": "Button 3 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P31",
+      "name": "Button 3 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P31",
+      "name": "Button 3 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P31",
+      "name": "Button 3 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P32",
+      "name": "Button 3 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P32",
+      "name": "Button 3 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P32",
+      "name": "Button 3 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P32",
+      "name": "Button 3 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P32",
+      "name": "Button 3 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P32",
+      "name": "Button 3 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P33",
+      "name": "Button 4 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P33",
+      "name": "Button 4 mode",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P33",
+      "name": "Button 4 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P33",
+      "name": "Button 4 mode",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P34",
+      "name": "Button 4 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P34",
+      "name": "Button 4 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P34",
+      "name": "Button 4 destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P34",
+      "name": "Button 4 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P34",
+      "name": "Button 4 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P34",
+      "name": "Button 4 destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P35",
+      "name": "Button 4 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P35",
+      "name": "Button 4 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P35",
+      "name": "Button 4 on value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P35",
+      "name": "Button 4 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P35",
+      "name": "Button 4 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P35",
+      "name": "Button 4 on value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P36",
+      "name": "Button 4 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P36",
+      "name": "Button 4 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P36",
+      "name": "Button 4 off value",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P36",
+      "name": "Button 4 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P36",
+      "name": "Button 4 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P36",
+      "name": "Button 4 off value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P37",
+      "name": "Right pedal destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P37",
+      "name": "Right pedal destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P37",
+      "name": "Right pedal destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P37",
+      "name": "Right pedal destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P37",
+      "name": "Right pedal destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P37",
+      "name": "Right pedal destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P38",
+      "name": "Right pedal on",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P38",
+      "name": "Right pedal on",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P38",
+      "name": "Right pedal on",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P38",
+      "name": "Right pedal on",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P38",
+      "name": "Right pedal on",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P38",
+      "name": "Right pedal on",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P39",
+      "name": "Right pedal off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P39",
+      "name": "Right pedal off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P39",
+      "name": "Right pedal off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P39",
+      "name": "Right pedal off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P39",
+      "name": "Right pedal off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P39",
+      "name": "Right pedal off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P40",
+      "name": "Left pedal destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P40",
+      "name": "Left pedal destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P40",
+      "name": "Left pedal destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P40",
+      "name": "Left pedal destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P40",
+      "name": "Left pedal destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P40",
+      "name": "Left pedal destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 128
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P41",
+      "name": "Left pedal on",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P41",
+      "name": "Left pedal on",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P41",
+      "name": "Left pedal on",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P41",
+      "name": "Left pedal on",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P41",
+      "name": "Left pedal on",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P41",
+      "name": "Left pedal on",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P42",
+      "name": "Left pedal off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P42",
+      "name": "Left pedal off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P42",
+      "name": "Left pedal off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P42",
+      "name": "Left pedal off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P42",
+      "name": "Left pedal off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 63
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P42",
+      "name": "Left pedal off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P43",
+      "name": "Left wheel secondary destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P43",
+      "name": "Left wheel secondary destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P43",
+      "name": "Left wheel secondary destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P43",
+      "name": "Left wheel secondary destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P43",
+      "name": "Left wheel secondary destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P43",
+      "name": "Left wheel secondary destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P44",
+      "name": "Right wheel secondary destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P44",
+      "name": "Right wheel secondary destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P44",
+      "name": "Right wheel secondary destination",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P44",
+      "name": "Right wheel secondary destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P44",
+      "name": "Right wheel secondary destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 62
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P44",
+      "name": "Right wheel secondary destination",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 125
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P45",
+      "name": "Velocity map",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P45",
+      "name": "Velocity map",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P45",
+      "name": "Velocity map",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P45",
+      "name": "Velocity map",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P45",
+      "name": "Velocity map",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P45",
+      "name": "Velocity map",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 4
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P46",
+      "name": "Pressure map",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P46",
+      "name": "Pressure map",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P46",
+      "name": "Pressure map",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P46",
+      "name": "Pressure map",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 2
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P47",
+      "name": "Fixed velocity",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P47",
+      "name": "Fixed velocity",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P47",
+      "name": "Fixed velocity",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P47",
+      "name": "Fixed velocity",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P47",
+      "name": "Fixed velocity",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P47",
+      "name": "Fixed velocity",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P48",
+      "name": "All notes off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "instrument.P48",
+      "name": "All notes off",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P48",
+      "name": "All notes off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.P48",
+      "name": "All notes off",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "codec",
+      "id": "list.P1",
+      "name": "Byte count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P1",
+      "name": "Byte count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 14
+    },
+    {
+      "check": "codec",
+      "id": "list.P1",
+      "name": "Byte count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 28
+    },
+    {
+      "check": "production-write",
+      "id": "list.P1",
+      "name": "Byte count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P1",
+      "name": "Byte count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 14
+    },
+    {
+      "check": "production-write",
+      "id": "list.P1",
+      "name": "Byte count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 28
+    },
+    {
+      "check": "codec",
+      "id": "list.P2",
+      "name": "Channel modifier",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P2",
+      "name": "Channel modifier",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "codec",
+      "id": "list.P2",
+      "name": "Channel modifier",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "production-write",
+      "id": "list.P2",
+      "name": "Channel modifier",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P2",
+      "name": "Channel modifier",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "production-write",
+      "id": "list.P2",
+      "name": "Channel modifier",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "codec",
+      "id": "list.P3",
+      "name": "Message byte 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P3",
+      "name": "Message byte 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P3",
+      "name": "Message byte 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P3",
+      "name": "Message byte 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P3",
+      "name": "Message byte 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P3",
+      "name": "Message byte 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P4",
+      "name": "Message byte 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P4",
+      "name": "Message byte 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P4",
+      "name": "Message byte 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P4",
+      "name": "Message byte 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P4",
+      "name": "Message byte 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P4",
+      "name": "Message byte 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P5",
+      "name": "Message byte 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P5",
+      "name": "Message byte 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P5",
+      "name": "Message byte 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P5",
+      "name": "Message byte 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P5",
+      "name": "Message byte 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P5",
+      "name": "Message byte 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P6",
+      "name": "Message byte 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P6",
+      "name": "Message byte 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P6",
+      "name": "Message byte 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P6",
+      "name": "Message byte 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P6",
+      "name": "Message byte 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P6",
+      "name": "Message byte 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P7",
+      "name": "Message byte 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P7",
+      "name": "Message byte 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P7",
+      "name": "Message byte 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P7",
+      "name": "Message byte 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P7",
+      "name": "Message byte 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P7",
+      "name": "Message byte 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P8",
+      "name": "Message byte 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P8",
+      "name": "Message byte 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P8",
+      "name": "Message byte 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P8",
+      "name": "Message byte 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P8",
+      "name": "Message byte 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P8",
+      "name": "Message byte 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P9",
+      "name": "Message byte 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P9",
+      "name": "Message byte 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P9",
+      "name": "Message byte 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P9",
+      "name": "Message byte 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P9",
+      "name": "Message byte 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P9",
+      "name": "Message byte 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P10",
+      "name": "Message byte 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P10",
+      "name": "Message byte 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P10",
+      "name": "Message byte 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P10",
+      "name": "Message byte 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P10",
+      "name": "Message byte 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P10",
+      "name": "Message byte 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P11",
+      "name": "Message byte 9",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P11",
+      "name": "Message byte 9",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P11",
+      "name": "Message byte 9",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P11",
+      "name": "Message byte 9",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P11",
+      "name": "Message byte 9",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P11",
+      "name": "Message byte 9",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P12",
+      "name": "Message byte 10",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P12",
+      "name": "Message byte 10",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P12",
+      "name": "Message byte 10",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P12",
+      "name": "Message byte 10",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P12",
+      "name": "Message byte 10",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P12",
+      "name": "Message byte 10",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P13",
+      "name": "Message byte 11",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P13",
+      "name": "Message byte 11",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P13",
+      "name": "Message byte 11",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P13",
+      "name": "Message byte 11",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P13",
+      "name": "Message byte 11",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P13",
+      "name": "Message byte 11",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P14",
+      "name": "Message byte 12",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P14",
+      "name": "Message byte 12",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P14",
+      "name": "Message byte 12",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P14",
+      "name": "Message byte 12",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P14",
+      "name": "Message byte 12",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P14",
+      "name": "Message byte 12",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P15",
+      "name": "Message byte 13",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P15",
+      "name": "Message byte 13",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P15",
+      "name": "Message byte 13",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P15",
+      "name": "Message byte 13",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P15",
+      "name": "Message byte 13",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P15",
+      "name": "Message byte 13",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P16",
+      "name": "Message byte 14",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P16",
+      "name": "Message byte 14",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P16",
+      "name": "Message byte 14",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P16",
+      "name": "Message byte 14",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P16",
+      "name": "Message byte 14",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P16",
+      "name": "Message byte 14",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P17",
+      "name": "Message byte 15",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P17",
+      "name": "Message byte 15",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P17",
+      "name": "Message byte 15",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P17",
+      "name": "Message byte 15",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P17",
+      "name": "Message byte 15",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P17",
+      "name": "Message byte 15",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P18",
+      "name": "Message byte 16",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P18",
+      "name": "Message byte 16",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P18",
+      "name": "Message byte 16",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P18",
+      "name": "Message byte 16",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P18",
+      "name": "Message byte 16",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P18",
+      "name": "Message byte 16",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P19",
+      "name": "Message byte 17",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P19",
+      "name": "Message byte 17",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P19",
+      "name": "Message byte 17",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P19",
+      "name": "Message byte 17",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P19",
+      "name": "Message byte 17",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P19",
+      "name": "Message byte 17",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P20",
+      "name": "Message byte 18",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P20",
+      "name": "Message byte 18",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P20",
+      "name": "Message byte 18",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P20",
+      "name": "Message byte 18",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P20",
+      "name": "Message byte 18",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P20",
+      "name": "Message byte 18",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P21",
+      "name": "Message byte 19",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P21",
+      "name": "Message byte 19",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P21",
+      "name": "Message byte 19",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P21",
+      "name": "Message byte 19",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P21",
+      "name": "Message byte 19",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P21",
+      "name": "Message byte 19",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P22",
+      "name": "Message byte 20",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P22",
+      "name": "Message byte 20",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P22",
+      "name": "Message byte 20",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P22",
+      "name": "Message byte 20",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P22",
+      "name": "Message byte 20",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P22",
+      "name": "Message byte 20",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P23",
+      "name": "Message byte 21",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P23",
+      "name": "Message byte 21",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P23",
+      "name": "Message byte 21",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P23",
+      "name": "Message byte 21",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P23",
+      "name": "Message byte 21",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P23",
+      "name": "Message byte 21",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P24",
+      "name": "Message byte 22",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P24",
+      "name": "Message byte 22",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P24",
+      "name": "Message byte 22",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P24",
+      "name": "Message byte 22",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P24",
+      "name": "Message byte 22",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P24",
+      "name": "Message byte 22",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P25",
+      "name": "Message byte 23",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P25",
+      "name": "Message byte 23",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P25",
+      "name": "Message byte 23",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P25",
+      "name": "Message byte 23",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P25",
+      "name": "Message byte 23",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P25",
+      "name": "Message byte 23",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P26",
+      "name": "Message byte 24",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P26",
+      "name": "Message byte 24",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P26",
+      "name": "Message byte 24",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P26",
+      "name": "Message byte 24",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P26",
+      "name": "Message byte 24",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P26",
+      "name": "Message byte 24",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P27",
+      "name": "Message byte 25",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P27",
+      "name": "Message byte 25",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P27",
+      "name": "Message byte 25",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P27",
+      "name": "Message byte 25",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P27",
+      "name": "Message byte 25",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P27",
+      "name": "Message byte 25",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P28",
+      "name": "Message byte 26",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P28",
+      "name": "Message byte 26",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P28",
+      "name": "Message byte 26",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P28",
+      "name": "Message byte 26",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P28",
+      "name": "Message byte 26",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P28",
+      "name": "Message byte 26",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P29",
+      "name": "Message byte 27",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P29",
+      "name": "Message byte 27",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P29",
+      "name": "Message byte 27",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P29",
+      "name": "Message byte 27",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P29",
+      "name": "Message byte 27",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P29",
+      "name": "Message byte 27",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "list.P30",
+      "name": "Message byte 28",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "list.P30",
+      "name": "Message byte 28",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "list.P30",
+      "name": "Message byte 28",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "list.P30",
+      "name": "Message byte 28",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "list.P30",
+      "name": "Message byte 28",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "list.P30",
+      "name": "Message byte 28",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "arp.P1",
+      "name": "Note count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P1",
+      "name": "Note count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "codec",
+      "id": "arp.P1",
+      "name": "Note count",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P1",
+      "name": "Note count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P1",
+      "name": "Note count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P1",
+      "name": "Note count",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "codec",
+      "id": "arp.P2",
+      "name": "Format marker",
+      "phase": "codec",
+      "status": "skipped",
+      "detail": "Fixed format marker, set for all arpeggiator probes."
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P2",
+      "name": "Format marker",
+      "phase": "write",
+      "status": "skipped",
+      "detail": "Fixed format marker, set for all arpeggiator probes."
+    },
+    {
+      "check": "codec",
+      "id": "arp.P3",
+      "name": "Note 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P3",
+      "name": "Note 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P3",
+      "name": "Note 1",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P3",
+      "name": "Note 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P3",
+      "name": "Note 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P3",
+      "name": "Note 1",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P4",
+      "name": "Note 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P4",
+      "name": "Note 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P4",
+      "name": "Note 2",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P4",
+      "name": "Note 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P4",
+      "name": "Note 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P4",
+      "name": "Note 2",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P5",
+      "name": "Note 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P5",
+      "name": "Note 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P5",
+      "name": "Note 3",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P5",
+      "name": "Note 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P5",
+      "name": "Note 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P5",
+      "name": "Note 3",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P6",
+      "name": "Note 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P6",
+      "name": "Note 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P6",
+      "name": "Note 4",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P6",
+      "name": "Note 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P6",
+      "name": "Note 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P6",
+      "name": "Note 4",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P7",
+      "name": "Note 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P7",
+      "name": "Note 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P7",
+      "name": "Note 5",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P7",
+      "name": "Note 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P7",
+      "name": "Note 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P7",
+      "name": "Note 5",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P8",
+      "name": "Note 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P8",
+      "name": "Note 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P8",
+      "name": "Note 6",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P8",
+      "name": "Note 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P8",
+      "name": "Note 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P8",
+      "name": "Note 6",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P9",
+      "name": "Note 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P9",
+      "name": "Note 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P9",
+      "name": "Note 7",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P9",
+      "name": "Note 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P9",
+      "name": "Note 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P9",
+      "name": "Note 7",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P10",
+      "name": "Note 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P10",
+      "name": "Note 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P10",
+      "name": "Note 8",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P10",
+      "name": "Note 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P10",
+      "name": "Note 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P10",
+      "name": "Note 8",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P11",
+      "name": "Note 9",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P11",
+      "name": "Note 9",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P11",
+      "name": "Note 9",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P11",
+      "name": "Note 9",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P11",
+      "name": "Note 9",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P11",
+      "name": "Note 9",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P12",
+      "name": "Note 10",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P12",
+      "name": "Note 10",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P12",
+      "name": "Note 10",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P12",
+      "name": "Note 10",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P12",
+      "name": "Note 10",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P12",
+      "name": "Note 10",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P13",
+      "name": "Note 11",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P13",
+      "name": "Note 11",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P13",
+      "name": "Note 11",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P13",
+      "name": "Note 11",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P13",
+      "name": "Note 11",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P13",
+      "name": "Note 11",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P14",
+      "name": "Note 12",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P14",
+      "name": "Note 12",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P14",
+      "name": "Note 12",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P14",
+      "name": "Note 12",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P14",
+      "name": "Note 12",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P14",
+      "name": "Note 12",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P15",
+      "name": "Note 13",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P15",
+      "name": "Note 13",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P15",
+      "name": "Note 13",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P15",
+      "name": "Note 13",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P15",
+      "name": "Note 13",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P15",
+      "name": "Note 13",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P16",
+      "name": "Note 14",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P16",
+      "name": "Note 14",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P16",
+      "name": "Note 14",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P16",
+      "name": "Note 14",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P16",
+      "name": "Note 14",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P16",
+      "name": "Note 14",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P17",
+      "name": "Note 15",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P17",
+      "name": "Note 15",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P17",
+      "name": "Note 15",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P17",
+      "name": "Note 15",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P17",
+      "name": "Note 15",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P17",
+      "name": "Note 15",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P18",
+      "name": "Note 16",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "codec",
+      "id": "arp.P18",
+      "name": "Note 16",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "codec",
+      "id": "arp.P18",
+      "name": "Note 16",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P18",
+      "name": "Note 16",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 21
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P18",
+      "name": "Note 16",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P18",
+      "name": "Note 16",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 108
+    },
+    {
+      "check": "codec",
+      "id": "arp.P19",
+      "name": "Most recent velocity",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P19",
+      "name": "Most recent velocity",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "codec",
+      "id": "arp.P19",
+      "name": "Most recent velocity",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P19",
+      "name": "Most recent velocity",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P19",
+      "name": "Most recent velocity",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P19",
+      "name": "Most recent velocity",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 255
+    },
+    {
+      "check": "codec",
+      "id": "arp.P20.high",
+      "name": "Velocity pair 1 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P20.high",
+      "name": "Velocity pair 1 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P20.high",
+      "name": "Velocity pair 1 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P20.high",
+      "name": "Velocity pair 1 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P20.high",
+      "name": "Velocity pair 1 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P20.high",
+      "name": "Velocity pair 1 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P20.low",
+      "name": "Velocity pair 1 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P20.low",
+      "name": "Velocity pair 1 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P20.low",
+      "name": "Velocity pair 1 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P20.low",
+      "name": "Velocity pair 1 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P20.low",
+      "name": "Velocity pair 1 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P20.low",
+      "name": "Velocity pair 1 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P21.high",
+      "name": "Velocity pair 2 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P21.high",
+      "name": "Velocity pair 2 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P21.high",
+      "name": "Velocity pair 2 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P21.high",
+      "name": "Velocity pair 2 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P21.high",
+      "name": "Velocity pair 2 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P21.high",
+      "name": "Velocity pair 2 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P21.low",
+      "name": "Velocity pair 2 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P21.low",
+      "name": "Velocity pair 2 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P21.low",
+      "name": "Velocity pair 2 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P21.low",
+      "name": "Velocity pair 2 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P21.low",
+      "name": "Velocity pair 2 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P21.low",
+      "name": "Velocity pair 2 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P22.high",
+      "name": "Velocity pair 3 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P22.high",
+      "name": "Velocity pair 3 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P22.high",
+      "name": "Velocity pair 3 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P22.high",
+      "name": "Velocity pair 3 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P22.high",
+      "name": "Velocity pair 3 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P22.high",
+      "name": "Velocity pair 3 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P22.low",
+      "name": "Velocity pair 3 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P22.low",
+      "name": "Velocity pair 3 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P22.low",
+      "name": "Velocity pair 3 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P22.low",
+      "name": "Velocity pair 3 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P22.low",
+      "name": "Velocity pair 3 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P22.low",
+      "name": "Velocity pair 3 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P23.high",
+      "name": "Velocity pair 4 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P23.high",
+      "name": "Velocity pair 4 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P23.high",
+      "name": "Velocity pair 4 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P23.high",
+      "name": "Velocity pair 4 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P23.high",
+      "name": "Velocity pair 4 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P23.high",
+      "name": "Velocity pair 4 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P23.low",
+      "name": "Velocity pair 4 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P23.low",
+      "name": "Velocity pair 4 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P23.low",
+      "name": "Velocity pair 4 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P23.low",
+      "name": "Velocity pair 4 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P23.low",
+      "name": "Velocity pair 4 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P23.low",
+      "name": "Velocity pair 4 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P24.high",
+      "name": "Velocity pair 5 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P24.high",
+      "name": "Velocity pair 5 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P24.high",
+      "name": "Velocity pair 5 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P24.high",
+      "name": "Velocity pair 5 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P24.high",
+      "name": "Velocity pair 5 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P24.high",
+      "name": "Velocity pair 5 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P24.low",
+      "name": "Velocity pair 5 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P24.low",
+      "name": "Velocity pair 5 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P24.low",
+      "name": "Velocity pair 5 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P24.low",
+      "name": "Velocity pair 5 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P24.low",
+      "name": "Velocity pair 5 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P24.low",
+      "name": "Velocity pair 5 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P25.high",
+      "name": "Velocity pair 6 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P25.high",
+      "name": "Velocity pair 6 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P25.high",
+      "name": "Velocity pair 6 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P25.high",
+      "name": "Velocity pair 6 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P25.high",
+      "name": "Velocity pair 6 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P25.high",
+      "name": "Velocity pair 6 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P25.low",
+      "name": "Velocity pair 6 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P25.low",
+      "name": "Velocity pair 6 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P25.low",
+      "name": "Velocity pair 6 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P25.low",
+      "name": "Velocity pair 6 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P25.low",
+      "name": "Velocity pair 6 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P25.low",
+      "name": "Velocity pair 6 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P26.high",
+      "name": "Velocity pair 7 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P26.high",
+      "name": "Velocity pair 7 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P26.high",
+      "name": "Velocity pair 7 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P26.high",
+      "name": "Velocity pair 7 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P26.high",
+      "name": "Velocity pair 7 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P26.high",
+      "name": "Velocity pair 7 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P26.low",
+      "name": "Velocity pair 7 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P26.low",
+      "name": "Velocity pair 7 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P26.low",
+      "name": "Velocity pair 7 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P26.low",
+      "name": "Velocity pair 7 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P26.low",
+      "name": "Velocity pair 7 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P26.low",
+      "name": "Velocity pair 7 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P27.high",
+      "name": "Velocity pair 8 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P27.high",
+      "name": "Velocity pair 8 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P27.high",
+      "name": "Velocity pair 8 high nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P27.high",
+      "name": "Velocity pair 8 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P27.high",
+      "name": "Velocity pair 8 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P27.high",
+      "name": "Velocity pair 8 high nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "codec",
+      "id": "arp.P27.low",
+      "name": "Velocity pair 8 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "codec",
+      "id": "arp.P27.low",
+      "name": "Velocity pair 8 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "codec",
+      "id": "arp.P27.low",
+      "name": "Velocity pair 8 low nibble",
+      "phase": "codec",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P27.low",
+      "name": "Velocity pair 8 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P27.low",
+      "name": "Velocity pair 8 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 7
+    },
+    {
+      "check": "production-write",
+      "id": "arp.P27.low",
+      "name": "Velocity pair 8 low nibble",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 15
+    },
+    {
+      "check": "production-write",
+      "id": "setup.restore",
+      "name": "Restore setup scratch record",
+      "phase": "restore",
+      "status": "pass"
+    },
+    {
+      "check": "production-write",
+      "id": "instrument.restore",
+      "name": "Restore instrument scratch record",
+      "phase": "restore",
+      "status": "pass"
+    },
+    {
+      "check": "production-write",
+      "id": "list.restore",
+      "name": "Restore list scratch record",
+      "phase": "restore",
+      "status": "pass"
+    },
+    {
+      "check": "production-write",
+      "id": "arp.restore",
+      "name": "Restore arp scratch record",
+      "phase": "restore",
+      "status": "pass"
+    },
+    {
+      "check": "production-write",
+      "id": "scratch.image",
+      "name": "Full image after scratch restoration",
+      "phase": "read-back",
+      "status": "pass"
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP1",
+      "name": "MP1 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP1",
+      "name": "MP1 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 8
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP1",
+      "name": "MP1 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 16
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP1",
+      "name": "MP1 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 99
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP2",
+      "name": "MP2 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 0
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP2",
+      "name": "MP2 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 1
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP2",
+      "name": "MP2 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 64
+    },
+    {
+      "check": "production-write",
+      "id": "master.MP2",
+      "name": "MP2 stored value",
+      "phase": "read-back",
+      "status": "pass",
+      "sample": 127
+    },
+    {
+      "check": "production-write",
+      "id": "master.restore",
+      "name": "Restore master settings",
+      "phase": "restore",
+      "status": "pass"
+    },
+    {
+      "check": "production-write",
+      "id": "image.restore",
+      "name": "Full image restoration",
+      "phase": "read-back",
+      "status": "pass"
+    }
+  ]
+}
