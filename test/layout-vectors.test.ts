@@ -59,11 +59,11 @@ describe('firmware layout vectors', () => {
     expect(absoluteOffset(data, 'arp', 0, 'P2')).toBe(1815);
     expect(absoluteOffset(data, 'arp', 0, 'P18')).toBe(1831);
     expect(absoluteOffset(data, 'arp', 0, 'P19')).toBe(1832);
-    for (const [first, second, byte, high, low] of [
-      ['P20', 'P21', 165, 10, 5], ['P26', 'P27', 241, 15, 1],
+    for (const [id, relative, byte, high, low] of [
+      ['P20', 19, 165, 10, 5], ['P27', 26, 241, 15, 1],
     ] as const) {
-      const offset = absoluteOffset(data, 'arp', 0, first);
-      expect(absoluteOffset(data, 'arp', 0, second)).toBe(offset);
+      const offset = absoluteOffset(data, 'arp', 0, id);
+      expect(offset).toBe(1814 + relative);
       image[offset] = byte;
       expect([image[offset] >> 4, image[offset] & 15]).toEqual([high, low]);
     }

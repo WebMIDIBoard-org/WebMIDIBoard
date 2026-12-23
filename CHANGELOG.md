@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add shared parameter descriptors and Master and list schemas. Correct the
+  generated offsets for all eight arp velocity-pair bytes.
+
 - Give hardware reports, backups and recovery receipts unique filenames, retain
   completed downloads for the page session, and require an explicit report
   path for review.

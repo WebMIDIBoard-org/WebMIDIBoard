@@ -109,7 +109,8 @@ for (const table of tables.filter(t => ['2.4.26','2.4.27','2.4.28'].includes(t.s
           const bounds = parseRange(row[0].replace(/\+/g, ''));
           const firstId = bounds.min + 1;
           const width = bounds.max - bounds.min + 1;
-          const packed = /nibble/.test(row[1]);
+          // Arp P20–P27 name bytes containing two velocity nibbles each.
+          const packed = kind !== 'arp' && /nibble/.test(row[1]);
           offset = bounds.min + (packed ? Math.floor((n - firstId) / 2) : width === 1 ? 0 : n - firstId);
         }
       }
