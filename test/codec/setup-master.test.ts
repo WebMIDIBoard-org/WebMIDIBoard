@@ -7,7 +7,7 @@ import {
   MASTER_RECORD_LENGTH,
   SETUP_RECORD_LENGTH,
 } from '../../src/codec/setup-master';
-import type { Master, Setup } from '../../src/model/models';
+import type { Master, Setup, SetupSlots } from '../../src/model/models';
 import { readValue, writeValue } from '../../src/schema/descriptor';
 import { SETUP_DESCRIPTORS } from '../../src/schema/setup';
 import { MASTER_DESCRIPTORS } from '../../src/schema/master-list';
@@ -20,12 +20,27 @@ function setupParams(): Setup['params'] {
   };
 }
 
+const instrument = { bank: 'main', number: 1, kind: 'instrument' } as const;
+const emptySlots: SetupSlots = [instrument, null, null, null, null, null, null, null];
+
 describe('Setup record codec', () => {
+  it.each([
+    ['reversed splits', { items: emptySlots, params: { ...setupParams(), P1: 84, P2: 48 } }, /params\.P2/],
+    ['duplicate items', { items: [instrument, instrument, null, null, null, null, null, null] as SetupSlots,
+      params: setupParams() }, /items\.1/],
+    ['no instrument', { items: [null, null, null, null, null, null, null, null] as SetupSlots,
+      params: setupParams() }, /items: Keep at least one Instrument/],
+  ])('rejects %s before encoding', (_, fields, message) => {
+    const original = new Uint8Array(18).fill(0x55);
+    expect(() => encodeSetup({ number: 1, ...fields }, original)).toThrow(message);
+    expect(original).toEqual(new Uint8Array(18).fill(0x55));
+  });
+
   it('rejects malformed record lengths', () => {
     expect(() => decodeSetup(new Uint8Array(17))).toThrow(/exactly 18 bytes/);
     expect(() => encodeSetup({
       number: 1,
-      items: [null, null, null, null, null, null, null, null],
+      items: emptySlots,
       params: setupParams(),
     }, new Uint8Array(19))).toThrow(/exactly 18 bytes/);
   });
@@ -58,11 +73,11 @@ describe('Setup record codec', () => {
     const original = new Uint8Array(18).fill(0xa5);
     const setup: Setup = {
       number: 1,
-      items: [null, null, null, null, null, null, null, null],
+      items: emptySlots,
       params: setupParams(),
     };
     const record = encodeSetup(setup, original);
-    expect(record[0]).toBe(0);
+    expect(record[0]).toBe(1);
     expect(record[10]).toBe(0x0a);
     expect(record[11]).toBe(0x5a);
     expect(record[14]).toBe(0xe7);
@@ -72,7 +87,7 @@ describe('Setup record codec', () => {
   it('round-trips the stored sign of a zero note shift', () => {
     const setup: Setup = {
       number: 1,
-      items: [null, null, null, null, null, null, null, null],
+      items: emptySlots,
       params: { ...setupParams(), P25: 0 },
     };
     const original = encodeSetup(setup);
@@ -83,7 +98,7 @@ describe('Setup record codec', () => {
   it('writes independent storage vectors', () => {
     const setup: Setup = {
       number: 1,
-      items: [null, null, null, null, null, null, null, null],
+      items: emptySlots,
       params: { ...setupParams(), P1: 21, P2: 48, P25: 12, P26: 100 },
     };
     const record = new Uint8Array(18).fill(0x55);

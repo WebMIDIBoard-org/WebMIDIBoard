@@ -3,6 +3,7 @@ import { SETUP_DESCRIPTORS } from '../schema/setup';
 import { MASTER_DESCRIPTORS } from '../schema/master-list';
 import type { Master, Setup, SetupItem, SetupSlots } from '../model/models';
 import { validateSetup } from '../model/models';
+import { validateSetupRelations } from '../validation/cross-field';
 
 export const SETUP_RECORD_LENGTH = 18;
 export const MASTER_RECORD_LENGTH = 2;
@@ -78,6 +79,9 @@ export function encodeSetup(
   const errors = validateSetup(setup);
   if (errors.length)
     throw new RangeError(errors.map(error => `${error.path}: ${error.message}`).join('; '));
+  const relationErrors = validateSetupRelations(setup);
+  if (relationErrors.length)
+    throw new RangeError(relationErrors.map(error => `${error.path}: ${error.message}`).join('; '));
   const record = original
     ? new Uint8Array(original)
     : new Uint8Array(SETUP_RECORD_LENGTH);
