@@ -50,10 +50,17 @@ export interface RegionWriteOptions {
   ackTimeoutMs?: number;
   /** Overrides the positional mp2 argument when present. */
   mp2?: number;
+  /** Full reviewed baseline required for a single-region write. */
+  backup?: ArrayLike<number>;
   allowedReplyIds?: readonly number[];
   onProgress?: (bytesWritten: number, totalBytes: number) => void;
   gate?: WriteGate;
   scope?: WriteScope;
+}
+
+export interface RegionWriteDirectOptions extends RegionWriteOptions {
+  gate: WriteGate;
+  backup: ArrayLike<number>;
 }
 
 export interface RegionWriteResult {
@@ -213,6 +220,13 @@ function diffRegions(original: Uint8Array, next: Uint8Array): Array<{ address: n
   return regions;
 }
 
+export function writeRegion(
+  transport: MidiTransport,
+  address: number,
+  bytes: ArrayLike<number>,
+  mp2: number,
+  options: RegionWriteDirectOptions,
+): Promise<RegionWriteResult>;
 export async function writeRegion(
   transport: MidiTransport,
   address: number,
@@ -220,6 +234,9 @@ export async function writeRegion(
   mp2: number,
   options: RegionWriteOptions = {},
 ): Promise<RegionWriteResult> {
+  if (!options.backup) {
+    throw new WriteGateError('backup-missing', 'A reviewed full-memory backup is required for a region write.');
+  }
   if (!options.gate) {
     throw new WriteGateError(
       'scope-unreviewed',
@@ -227,6 +244,7 @@ export async function writeRegion(
     );
   }
   const scope = options.scope ?? 'ordinary-save';
+  const baseline = validateImage('backup', options.backup);
   const effectiveMp2 = options.mp2 ?? mp2;
   validateMp2(effectiveMp2);
   if (!Number.isInteger(address) || address < REGION_START || address >= REGION_LIMIT) {
@@ -246,13 +264,32 @@ export async function writeRegion(
 
   const plan = planWrites(address, bytes, { chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE });
   if (plan.length === 0) {
-    options.gate.assertCanWrite(scope);
+    options.gate.assertCanWrite(scope, baseline);
     return { bytesWritten: 0, chunks: 0 };
   }
-  options.gate.beginWrite(scope);
 
   const timeoutMs = options.timeoutMs ?? 2000;
   const ackTimeoutMs = options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS;
+  options.gate.beginWrite(scope, baseline);
+  let actualBaseline: Uint8Array;
+  try {
+    actualBaseline = await readAll(transport, {
+      mp2: effectiveMp2,
+      timeoutMs,
+      allowedReplyIds: options.allowedReplyIds,
+    });
+  } catch (error) {
+    options.gate.finishWrite(scope);
+    throw error;
+  }
+  if (!equal(actualBaseline, baseline)) {
+    options.gate.finishWrite(scope);
+    throw new RegionWriteError(
+      'mismatch',
+      'The live memory differs from the reviewed backup. No writes were sent.',
+    );
+  }
+
   let written = 0;
   try {
     for (const chunk of plan) {

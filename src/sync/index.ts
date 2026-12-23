@@ -21,6 +21,7 @@ export type { DeviceSessionOptions, DeviceSessionState } from './session';
 export { DeviceSession } from './session';
 export type {
   RegionWriteErrorCode,
+  RegionWriteDirectOptions,
   RegionWriteOptions,
   RegionWriteResult,
 } from './write-region';
