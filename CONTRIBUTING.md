@@ -60,6 +60,8 @@ flags. Destination tests cover logical CC offsets and special values.
 Setup tempo boundaries are also covered.
 Record and full-memory codec tests cover record lengths, stored bytes, round
 trips, bin-bank assignments, checksum handling and unchanged-byte preservation.
+Backup format tests cover raw binary, SysEx and versioned JSON round trips,
+including malformed, truncated, checksum-invalid and unsupported v2 input.
 Setup codec tests also cover rejection of invalid item relationships and splits.
 Model tests also cover parameter boundaries, banked references and memory shapes.
 Cross-field tests cover Setup edits and incomplete deletion context.
