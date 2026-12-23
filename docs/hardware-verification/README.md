@@ -26,8 +26,15 @@ path for historical reports. It exits
 nonzero for an invalid, incomplete, failed or mock report. A successful
 structural check still requires review of the reported scope and skipped tests.
 
-The current report format includes master samples and restoration status. A
-legacy v1 report does not establish master coverage. Keep any separate
+The current v3 report records selected checks, production-write coverage, and
+per-result `check` and `phase` fields. `codec` results compare encoded bytes
+against independent catalog expectations; `production-write` results use the
+guarded write path and include scratch and master restoration. `write`,
+`read-back`, and `restore` phases separate transport from verification and
+recovery outcomes. Codec-only reports do not claim master coverage.
+
+The reviewer also accepts historical v1 and v2 reports. A v1 report does not
+establish master coverage. Keep any separate
 `master-recovery-<run-id>.json` receipt with the report after a recovery
 attempt. Recovery has its own ID. New reports and receipts include the backup
 filename. Match these names when recording the recovery in review notes.

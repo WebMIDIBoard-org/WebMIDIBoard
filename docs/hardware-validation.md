@@ -85,10 +85,15 @@ changes global settings, including the SysEx unit ID.
 3. Click **Prepare backup**. The page reads the full image twice and checks
    the marker and checksum.
 4. Download **test backup .bin** and save it for recovery.
-   Confirm the backup and the isolated unit, then click **Run verification**.
-5. Wait for the report. The page checks sampled record values, restores each
-   record, then checks MP1 and MP2 and restores the full image. This can take
-   several minutes. Download the report even if the run failed.
+   Select **codec** to compare model encodings against independent expected
+   bytes without device writes. Select **production-write** to exercise
+   selected scratch records and guarded master transitions. Boundary coverage
+   is recommended; all-sample production coverage can take substantially
+   longer. Confirm the backup and, for production writes, the isolated unit
+   and global changes before clicking **Run verification**.
+5. Wait for the report. Production-write mode tests selected sample values,
+   restores each scratch record, then checks MP1 and MP2 and restores the full
+   image. Download the report even if the run failed.
 6. Save the uniquely named report in `docs/hardware-verification/` without
    renaming it. Keep any recovery receipt alongside it. Include failure traces
    in the report. Backups, dumps and logs may be used for investigation.
@@ -103,9 +108,10 @@ filename, and a recovery receipt records the selected backup filename.
 ### Interrupted runs and recovery
 
 A missing reply can occur after a write has reached the unit. The report
-records whether master recovery was verified or is required. While connected,
-the page attempts guarded master restoration after a master failure. A
-connection loss stops the run. Reconnect the same isolated unit and use
+records the failing check and phase. While still connected, the page attempts
+to restore known scratch records after an uncertain scratch write and attempts
+guarded master restoration after a master failure. A connection loss stops the
+run. Reconnect the same isolated unit and use
 **Guarded master recovery** on the diagnostic page with the saved test
 backup. Confirm the device and click **Recover master settings**. Download the
 recovery receipt and retain it with the report.
@@ -117,25 +123,29 @@ and requires all differences to be limited to the test's master values and
 checksum. It restores MP1 before MP2 and verifies the full image. The active ID
 can differ from the stored MP2 until a panel save or power-up. The page probes
 the working ID again after writes. If recovery refuses or cannot be verified,
-stop and use the saved backup with an established restore procedure. A
-failure during a scratch-record test can leave that record changed and needs
-separate recovery. Never rerun until the unit is restored. A closed browser
-cannot finish a report or recover automatically.
+stop and use the saved backup with an established restore procedure. If the
+connection is lost during scratch testing, scratch restoration is not
+automatic after reconnect. Never rerun until the unit is restored. A closed
+browser cannot finish a report or recover automatically.
 
 ### Scope and limits
 
 The source-derived catalog checks stored Setup fields and item references,
-Instrument fields, MIDI-list fields and arpeggiator-list fields. Shared bits
-and split fields are checked in record context. The fixed arpeggiator marker
-is set for every arp probe and skipped for independent editing. Global MP1
-samples cover the legal channel range and all channels. MP2 samples cover
-unit IDs including the wildcard. Each master write is followed by a complete
-image comparison.
+Instrument fields, MIDI-list fields and arpeggiator-list fields. Codec mode
+compares every catalog sample with independently applied expected bytes before
+reporting the encoding result. Production-write mode uses the selected
+boundary samples or all samples, and the production region-write planner,
+acknowledgement and read-back path. The fixed arpeggiator marker is set for
+every arp probe and skipped as an independent field. Global MP1 samples cover
+the legal channel range and MP2 samples cover unit IDs including the wildcard.
+Each master write is followed by a complete image comparison. Reports keep
+codec, write, read-back and restoration phases distinct.
 
 The run uses main-bank records and samples values. It does not establish
 auxiliary-bank addressing, panel interpretation, runtime MIDI behavior,
 physical controls, protect behavior or production editor codec correctness.
-Those require separate evidence. The report records pass, fail and skipped
+Codec correctness is exercised only when that check is selected. The report
+records pass, fail and skipped
 checks and the build commit. The next agent reviews it with
 `npm run review:verification -- <path-to-report.json>` and records the limits
 of real hardware evidence. See the [report guide](hardware-verification/README.md).
