@@ -69,6 +69,17 @@ describe('Setup record codec', () => {
     expect(record[16]).toBe(0xf3);
   });
 
+  it('round-trips the stored sign of a zero note shift', () => {
+    const setup: Setup = {
+      number: 1,
+      items: [null, null, null, null, null, null, null, null],
+      params: { ...setupParams(), P25: 0 },
+    };
+    const original = encodeSetup(setup);
+    original[12] |= 0x80;
+    expect(encodeSetup(decodeSetup(original), original)).toEqual(original);
+  });
+
   it('writes independent storage vectors', () => {
     const setup: Setup = {
       number: 1,

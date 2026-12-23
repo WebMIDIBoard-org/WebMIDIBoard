@@ -92,7 +92,8 @@ export function writeValue(record: Uint8Array, descriptor: Descriptor, panel: nu
     const max = (1 << m.width) - 1;
     if (m.offset >= record.length || !Number.isInteger(stored) || Math.abs(stored) > max)
       throw new RangeError('Stored value does not fit');
-    record[offset] = (record[offset] & ~(1 << shift)) | (stored < 0 ? 1 << shift : 0);
+    const negative = stored < 0 || Object.is(stored, -0);
+    record[offset] = (record[offset] & ~(1 << shift)) | (negative ? 1 << shift : 0);
     record[m.offset] = (record[m.offset] & ~(max << m.shift)) | (Math.abs(stored) << m.shift);
     return;
   }
