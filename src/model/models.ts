@@ -91,8 +91,18 @@ export function validateSetup(setup: Setup): FieldError[] {
 }
 
 export function validateInstrument(instrument: Instrument): FieldError[] {
-  return [...validateReference(instrument, 'instrument', 'instrument'),
+  const errors = [...validateReference(instrument, 'instrument', 'instrument'),
     ...validateParameters(instrument.params, INSTRUMENT_DESCRIPTORS)];
+  const p5 = instrument.params.P5;
+  const p6 = instrument.params.P6;
+  if (p5 !== undefined && p6 !== undefined && (p5 === 0) !== (p6 === 0)) {
+    errors.push({
+      path: 'params.P5/P6',
+      code: 'shape',
+      message: 'P5 and P6 must both be zero or both be nonzero because they share the mode-send enable',
+    });
+  }
+  return errors;
 }
 
 export function validateMaster(master: Master): FieldError[] {

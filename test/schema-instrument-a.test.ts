@@ -61,6 +61,7 @@ describe('Instrument A', () => {
     writeValue(record, omni, 1);
     expect(readValue(record, mono)).toBe(2);
     writeValue(record, mono, 0);
+    writeValue(record, omni, 0);
     expect([record[6], record[7], record[8]]).toEqual([0x7d, 0xfd, 0x7d]);
     expect(readValue(record, omni)).toBe(0);
     expect(() => writeValue(new Uint8Array(7), mono, 1)).toThrow(RangeError);

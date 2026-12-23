@@ -68,6 +68,33 @@ describe('Instrument record codec', () => {
     expect(record[3]).toBe(0xc0);
   });
 
+  it('rejects paired P5/P6 combinations that share the mode-send enable', () => {
+    const params = instrumentParams();
+    expect(() => encodeInstrument({
+      bank: 'main',
+      number: 1,
+      params: { ...params, P5: 2, P6: 0 },
+    })).toThrow(/P5 and P6 must both be zero or both be nonzero/);
+    expect(() => encodeInstrument({
+      bank: 'main',
+      number: 1,
+      params: { ...params, P5: 0, P6: 2 },
+    })).toThrow(/P5 and P6 must both be zero or both be nonzero/);
+  });
+
+  it('round-trips paired nonzero P5/P6 directions', () => {
+    const instrument: Instrument = {
+      bank: 'main',
+      number: 1,
+      params: { ...instrumentParams(), P5: 1, P6: 2 },
+    };
+    const record = encodeInstrument(instrument);
+    expect(record[6]).toBe(0x80);
+    expect(record[7] & 0x80).toBe(0);
+    expect(record[8] & 0x80).toBe(0x80);
+    expect(decodeInstrument(record)).toEqual(instrument);
+  });
+
   it('round-trips every Instrument descriptor boundary', () => {
     for (const instrument of [
       { bank: 'main' as const, number: 1, params: instrumentParams() },
