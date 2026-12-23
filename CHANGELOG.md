@@ -6,8 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Add full-memory codecs for all record groups and expose a decoded session view
-  without mutating the raw snapshot.
+- Add full-memory codecs for all record groups, preserve wheel-mode flags in
+  P14/P16 edits, and expose a decoded session view without mutating the raw
+  snapshot.
 
 - Reject Instrument P5/P6 combinations that cannot share their mode-send enable
   without silently losing one mode.

@@ -68,6 +68,38 @@ describe('full memory codec', () => {
     expect(image).toEqual(imageVector());
   });
 
+  it('decodes and preserves wheel-mode bits while editing a full-memory image', () => {
+    const image = imageVector();
+    const instrumentOffset = 2414;
+    image[instrumentOffset + 6] = 0x99;
+    image[instrumentOffset + 7] = 0xc0;
+    image[instrumentOffset + 8] = 0x80;
+    image[CHECKSUM_OFFSET] = 0x26;
+    image[CHECKSUM_OFFSET + 1] = 0x67;
+
+    const memory = decodeDeviceMemory(image);
+    const instrument = memory.instruments[0];
+    expect(instrument.params.P5).toBe(2);
+    expect(instrument.params.P6).toBe(2);
+    expect(instrument.params.P14).toBe(25);
+    expect(instrument.params.P16).toBe(64);
+
+    const edited: DeviceMemory = {
+      ...memory,
+      instruments: memory.instruments.map(item => item.number === 1 && item.bank === 'main'
+        ? { ...item, params: { ...item.params, P2: 5 } }
+        : item),
+    };
+    const output = encodeDeviceMemory(edited, image);
+
+    expect(output[instrumentOffset + 1]).toBe(5);
+    expect(Array.from(output.subarray(instrumentOffset + 6, instrumentOffset + 9)))
+      .toEqual([0x99, 0xc0, 0x80]);
+    expect(output[CHECKSUM_OFFSET]).toBe(0x3a);
+    expect(output[CHECKSUM_OFFSET + 1]).toBe(0x67);
+    expect(nvrsumMatches(output)).toBe(true);
+  });
+
   it('rejects invalid image lengths and checksum mismatches', () => {
     const image = imageVector();
     const memory = decodeDeviceMemory(image);
