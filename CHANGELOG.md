@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Record the uploaded verification report and separate recovery receipt under their standard filenames. The hardware gate remains pending.
+
 - Record the failed hardware verification review and distinguish write and read-back timeouts in future reports.
 
 - Add a published hardware verification route with sampled scratch-record checks, restoration and a downloadable report. Extend it to global master settings with guarded ID-change recovery. Physical behavior remains outside automated coverage.
