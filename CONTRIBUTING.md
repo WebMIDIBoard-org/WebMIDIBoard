@@ -58,7 +58,8 @@ Parameter schema tests compare field ranges and offsets with the layout data
 and check independent storage examples, including split Instrument mode and map
 flags. Destination tests cover logical CC offsets and special values.
 Setup tempo boundaries are also covered.
-Setup and Master codec tests cover record lengths, stored bytes and round trips.
+Record and full-memory codec tests cover record lengths, stored bytes, round
+trips, bin-bank assignments, checksum handling and unchanged-byte preservation.
 Setup codec tests also cover rejection of invalid item relationships and splits.
 Model tests also cover parameter boundaries, banked references and memory shapes.
 Cross-field tests cover Setup edits and incomplete deletion context.

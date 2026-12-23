@@ -70,6 +70,7 @@ export const INSTRUMENT_A_DESCRIPTORS: readonly Descriptor[] = [
   field('P11', 'Poly pressure', 4, raw(0, 1), '§2.4.12', 7, 1),
   field('P12', 'Mono pressure destination', 5, raw(0, 125), '§2.3', 0, 7),
   field('P13', 'Left wheel mode', 3, raw(0, 3), '§2.4.13', 0, 2),
+  // P14/P16 use seven destination bits; their bytes' high bits carry mode state.
   field('P14', 'Left wheel primary destination', 6, raw(0, 125), '§2.3', 0, 7),
   field('P15', 'Right wheel mode', 3, raw(0, 3), '§2.4.13', 2, 2),
   field('P16', 'Right wheel primary destination', 7, raw(0, 125), '§2.3', 0, 7),
