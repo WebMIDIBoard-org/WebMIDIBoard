@@ -32,6 +32,11 @@ against independent catalog expectations; `production-write` results use the
 guarded write path and include scratch and master restoration. `write`,
 `read-back`, and `restore` phases separate transport from verification and
 recovery outcomes. Codec-only reports do not claim master coverage.
+The write gate remains recovery-required throughout a production-write run,
+including between acknowledged writes and across page reloads. It clears only
+after a full-image comparison verifies restoration. A baseline mismatch before
+the first write does not mark the device uncertain. Hardware writes are refused
+if the run-level recovery marker cannot be persisted.
 
 The reviewer also accepts historical v1 and v2 reports. A v1 report does not
 establish master coverage. Keep any separate

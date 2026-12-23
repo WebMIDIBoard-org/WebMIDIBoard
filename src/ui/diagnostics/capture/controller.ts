@@ -390,15 +390,31 @@ export class CaptureController {
         name: diagnosticFileName('verification', this.verificationReport.runId),
         mime: 'application/json', data: reportFile(this.verificationReport),
       }];
-      this.verificationStatus = this.verificationReport.outcome === 'failed'
-        ? (this.verificationReport.masterRecovery === 'required'
-          ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
-          : this.verificationReport.checks.includes('production-write')
-            ? 'Verification stopped. Keep the backup and inspect the unit before any further writes.'
-            : 'Codec check found a mismatch. No device write was sent; download the report.')
-        : this.verificationReport.checks.includes('production-write')
-          ? 'Verification finished and the full image was restored. Download the report.'
-          : 'Codec check finished without device writes. Download the report.';
+      const report = this.verificationReport;
+      const productionWriteFailed = report.results.some(result =>
+        result.check === 'production-write' && result.status === 'fail',
+      );
+      const restorationIncomplete = report.checks.includes('production-write') &&
+        ['setup.restore', 'instrument.restore', 'list.restore', 'arp.restore',
+          'scratch.image', 'master.restore', 'image.restore'].some(id =>
+          !report.results.some(result =>
+            result.check === 'production-write' && result.id === id && result.status === 'pass',
+          ),
+        );
+      const codecFailed = report.results.some(result =>
+        result.check === 'codec' && result.status === 'fail',
+      );
+      this.verificationStatus = report.masterRecovery === 'required'
+        ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
+        : productionWriteFailed || restorationIncomplete
+          ? 'Production-write verification failed. Keep the backup and inspect the unit before any further writes.'
+          : codecFailed
+            ? report.checks.includes('production-write')
+              ? 'Codec check found a mismatch; production writes completed and the full image was restored. Download the report.'
+              : 'Codec check found a mismatch. No device write was sent; download the report.'
+            : report.checks.includes('production-write')
+              ? 'Verification finished and the full image was restored. Download the report.'
+              : 'Codec check finished without device writes. Download the report.';
     } catch (error) {
       this.verificationStatus = 'Write gate refused the diagnostic. No write sent. ' +
         (error instanceof Error ? error.message : String(error));

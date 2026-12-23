@@ -290,6 +290,7 @@ export async function runVerification(
   const touchedGroups = new Set<Group>();
   let writeStarted = false;
   let masterStarted = false;
+  let diagnosticRunStarted = false;
 
   try {
     if (checks.length === 0 || checks.some(check => check !== 'codec' && check !== 'production-write')) {
@@ -333,7 +334,6 @@ export async function runVerification(
       progress?.('Checking the prepared baseline…');
       const live = await readAll(transport, { mp2 });
       if (!equal(live, baseline)) {
-        gate.markUncertain(deviceKey, 'diagnostic-scratch');
         throw new Error('Memory changed since preparation. No writes sent.');
       }
 
@@ -349,6 +349,10 @@ export async function runVerification(
             const expectedRecord = template(group, baseline, offset);
             probe.apply!(expectedRecord, sample);
             const nextImage = withRecord(currentImage, offset, expectedRecord);
+            if (!diagnosticRunStarted) {
+              gate.beginDiagnosticRun(deviceKey, baseline, identity.mode === 'hardware');
+              diagnosticRunStarted = true;
+            }
             touchedGroups.add(group);
             attemptedImage = nextImage;
             writeStarted = true;
@@ -441,7 +445,7 @@ export async function runVerification(
       gate.beginWrite(deviceKey, 'master-recovery', baseline);
       try {
         await recoverMaster(transport, mp2, baseline);
-        gate.clearRecovery(deviceKey, baseline);
+        gate.finishWrite(deviceKey, 'master-recovery');
       } catch (error) {
         gate.markUncertain(deviceKey, 'master-recovery');
         throw error;
@@ -455,6 +459,7 @@ export async function runVerification(
       if (!equal(baseline, finalImage)) {
         throw new ComparisonError('Full memory image differs from the backup.', baseline, finalImage);
       }
+      gate.completeDiagnosticRun(deviceKey, baseline, identity.mode === 'hardware');
       active.status = 'pass';
       active = undefined;
     }
@@ -481,11 +486,16 @@ export async function runVerification(
         gate.reviewBackup(deviceKey, 'master-recovery', baseline, true);
         gate.beginWrite(deviceKey, 'master-recovery', baseline);
         await recoverMaster(transport, mp2, baseline);
-        gate.clearRecovery(deviceKey, baseline);
+        gate.finishWrite(deviceKey, 'master-recovery');
+        const restoredImage = await readMasterImage(transport, mp2, baseline);
+        if (!equal(baseline, restoredImage)) {
+          throw new ComparisonError('Full memory image differs from the backup after master recovery.', baseline, restoredImage);
+        }
+        gate.completeDiagnosticRun(deviceKey, baseline, identity.mode === 'hardware');
         report.masterRecovery = 'verified';
         for (const id of ['master.restore', 'image.restore']) {
           const restore = results.find(item => item.check === 'production-write' && item.id === id);
-          if (restore) restore.status = 'pass';
+          if (restore && restore.status !== 'fail') restore.status = 'pass';
         }
       } catch (recoveryError) {
         gate.markUncertain(deviceKey, 'master-recovery');
@@ -543,8 +553,7 @@ export async function runVerification(
         if (!equal(restored, baseline)) {
           throw new ComparisonError('Scratch recovery did not restore the full backup image.', baseline, restored);
         }
-        gate.beginWrite(deviceKey, 'diagnostic-recovery', baseline);
-        gate.clearRecovery(deviceKey, baseline);
+        gate.completeDiagnosticRun(deviceKey, baseline, identity.mode === 'hardware');
         currentImage = Uint8Array.from(restored);
         const imageResult = results.find(item =>
           item.check === 'production-write' && item.id === 'scratch.image',

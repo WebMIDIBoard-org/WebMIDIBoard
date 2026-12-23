@@ -183,6 +183,61 @@ describe('write gates', () => {
 
   });
 
+  it('keeps a diagnostic run recovery-required between writes and after reload', () => {
+    const backup = validBackup();
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    };
+    const gate = new WriteGate(storage);
+    gate.reviewBackup(device, 'diagnostic-scratch', backup, true);
+    gate.reviewBackup(device, 'master-recovery', backup, true);
+
+    gate.beginDiagnosticRun(device, backup);
+    gate.beginWrite(device, 'diagnostic-scratch', backup);
+    gate.finishWrite(device, 'diagnostic-scratch');
+    expect(gate.state.devices[device]?.recoveryRequired).toBe(true);
+
+    const reloaded = new WriteGate(storage);
+    expect(reloaded.state.devices[device]?.recoveryRequired).toBe(true);
+    expectGateError(
+      () => reloaded.assertCanWrite(device, 'diagnostic-scratch', backup),
+      'recovery-required',
+    );
+    expectGateError(
+      () => reloaded.assertCanWrite(device, 'ordinary-save', backup),
+      'recovery-required',
+    );
+    reloaded.reviewBackup(device, 'master-recovery', backup, true);
+    reloaded.beginWrite(device, 'master-recovery', backup);
+    reloaded.clearRecovery(device, backup);
+    expect(reloaded.state.devices[device]?.recoveryRequired).toBe(false);
+    expect(() => reloaded.assertCanWrite(device, 'diagnostic-scratch', backup)).not.toThrow();
+
+    gate.completeDiagnosticRun(device, backup);
+    expect(gate.state.devices[device]?.recoveryRequired).toBe(false);
+    expect(new WriteGate(storage).state.devices[device]?.recoveryRequired).toBe(false);
+  });
+
+  it('refuses a hardware diagnostic run when its recovery marker cannot be persisted', () => {
+    const backup = validBackup();
+    const storage = {
+      getItem: () => null,
+      setItem: () => { throw new Error('storage unavailable'); },
+      removeItem: () => {},
+    };
+    const gate = new WriteGate(storage);
+    gate.reviewBackup(device, 'diagnostic-scratch', backup, true);
+
+    expectGateError(
+      () => gate.beginDiagnosticRun(device, backup, true),
+      'persistence-unavailable',
+    );
+    expect(gate.state.devices[device]?.recoveryRequired).toBe(false);
+  });
+
   it('migrates older interrupted state only when its reviewed backup matches', () => {
     const backup = validBackup();
     const values = new Map<string, string>([[

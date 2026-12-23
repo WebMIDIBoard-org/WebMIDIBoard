@@ -4,7 +4,7 @@ import { encodeTempo, PROBES } from '../src/verification/catalog';
 import { reportFile, runVerification, scratchOffsets } from '../src/verification/runner';
 import { prepareVerificationBackup } from '../src/verification/transport';
 import { readAll, WriteGate } from '../src/sync';
-import { HEADER_SIZE, MSG_WRITE, unpackNibbles } from '../src/sysex';
+import { buildWrite, HEADER_SIZE, MSG_WRITE, unpackNibbles } from '../src/sysex';
 import { MockBoardTransport, MOCK_UNIT_ID } from '../src/ui/diagnostics/capture';
 
 const slots = { setup: 99, instrument: 89, list: 9, arp: 10 };
@@ -167,6 +167,22 @@ describe('verification runner', () => {
     expect(writes(board)).toHaveLength(0);
   });
 
+  it('does not require recovery when the prepared image changed before any writes', async () => {
+    const { board, backup } = await setupBoard();
+    const gate = reviewedGate(backup);
+    board.send(buildWrite(0x2000 + 100, [backup[100]! ^ 1], MOCK_UNIT_ID));
+    const writesBeforeRun = writes(board).length;
+
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey);
+
+    expect(report.outcome).toBe('failed');
+    expect(report.results.find(result => result.id === 'preflight')?.detail)
+      .toContain('Memory changed since preparation');
+    expect(writes(board)).toHaveLength(writesBeforeRun);
+    expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(false);
+    expect(() => gate.assertCanWrite(deviceKey, 'diagnostic-scratch', backup)).not.toThrow();
+  });
+
   it('refuses direct diagnostic calls without an acknowledged backup gate', async () => {
     const { board, backup } = await setupBoard();
     const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, new WriteGate(null), deviceKey);
@@ -282,6 +298,47 @@ describe('verification runner', () => {
     )?.trace).toEqual(trace);
     expect(report.results.some((r) => r.status === 'skipped' && r.detail?.includes('stopped'))).toBe(true);
     expect(writes(board)).toHaveLength(1);
+  });
+
+  it('keeps a failed final-image result failed after successful master recovery', async () => {
+    class CorruptFinalImageReadBoard extends MockBoardTransport {
+      private armed = false;
+      private fullImageReads = 0;
+      override send(bytes: ArrayLike<number>): void {
+        const message = Uint8Array.from(bytes);
+        if (message[4] === MSG_WRITE && writeOffset(message) === 31 &&
+            unpackNibbles(message.subarray(HEADER_SIZE + 8, message.length - 1))[0] === MOCK_UNIT_ID) {
+          this.armed = true;
+        }
+        super.send(message);
+      }
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          const reply = Uint8Array.from(message);
+          if (this.armed && reply[4] === MSG_WRITE &&
+              writeOffset(reply) === 0 && this.fullImageReads++ === 1) {
+            reply[HEADER_SIZE + 8] ^= 1;
+          }
+          callback(reply);
+        });
+      }
+    }
+    const { board, backup } = await setupBoard(new CorruptFinalImageReadBoard({ allowWrites: true }));
+    const gate = reviewedGate(backup);
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey);
+    const finalImage = report.results.find(result =>
+      result.check === 'production-write' && result.id === 'image.restore',
+    );
+
+    expect(report.outcome).toBe('failed');
+    expect(report.masterRecovery).toBe('verified');
+    expect(finalImage?.status).toBe('fail');
+    expect(report.results.find(result =>
+      result.check === 'production-write' && result.id === 'master.restore',
+    )?.status).toBe('pass');
+    expect(reviewReport({ ...report, mode: 'hardware', appCommit: 'abcdef1234567' }).errors)
+      .toContain('Run failed or was incomplete.');
+    expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(false);
   });
 });
 
