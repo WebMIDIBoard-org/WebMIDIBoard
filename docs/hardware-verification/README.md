@@ -21,7 +21,7 @@ receipt documents recovery only and does not turn a failed test into a pass.
 ## Review of the 2026-12-23 report
 
 The saved v2 report identifies hardware mode, firmware 3.0 and deployed
-commit `fd4136fae8835a4593a35b5a4d7bad0b0b00ae0c`. It contains one failure,
+commit `1443cdbc82e93492dee00e9fb30b736e3279447b`. It contains one failure,
 422 skipped results and no passes. The review command correctly fails.
 
 | Parameter or check | Sample | Finding |
@@ -45,3 +45,10 @@ The owner must verify and recover the affected scratch record from the private
 backup before another run. Keep the gate pending until the owner reruns the
 diagnostic and supplies a passing report with verified restoration. New reports
 distinguish write acknowledgement and read-back timeouts when possible.
+
+The separately supplied master recovery receipt reports a verified hardware
+recovery. The report itself says master recovery was not needed and its master
+checks were skipped. The receipt does not establish recovery of the Setup
+scratch record or a successful full-image comparison for this run. The owner
+must confirm scratch recovery against the private backup before repeating the
+verification.
