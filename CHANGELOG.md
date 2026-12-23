@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Give hardware reports, backups and recovery receipts unique filenames, retain
+  completed downloads for the page session, and require an explicit report
+  path for review.
+
 - Record the passing sampled hardware storage review and verified restoration, with remaining evidence limits.
 
 - Include wire history, error details and comparison bytes in failed verification reports.

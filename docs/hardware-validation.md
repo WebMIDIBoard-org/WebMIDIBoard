@@ -89,9 +89,16 @@ changes global settings, including the SysEx unit ID.
 5. Wait for the report. The page checks sampled record values, restores each
    record, then checks MP1 and MP2 and restores the full image. This can take
    several minutes. Download the report even if the run failed.
-6. Save the report as `docs/hardware-verification/report.json` in the repo.
-   Include failure traces in the report. Backups, dumps and logs may be used
-   for investigation.
+6. Save the uniquely named report in `docs/hardware-verification/` without
+   renaming it. Keep any recovery receipt alongside it. Include failure traces
+   in the report. Backups, dumps and logs may be used for investigation.
+   Give the agent the exact report path to review.
+
+The page lists completed reports and receipts under **Downloads this session**.
+They remain available during subsequent runs until the page closes. Download
+them before leaving and restore the unit after any failed run before testing again.
+Each prepared backup also has a unique filename. The report records its backup
+filename, and a recovery receipt records the selected backup filename.
 
 ### Interrupted runs and recovery
 
@@ -128,7 +135,8 @@ auxiliary-bank addressing, panel interpretation, runtime MIDI behavior,
 physical controls, protect behavior or production editor codec correctness.
 Those require separate evidence. The report records pass, fail and skipped
 checks and the build commit. The next agent reviews it with
-`npm run review:verification` and records the limits of real hardware evidence.
+`npm run review:verification -- <path-to-report.json>` and records the limits
+of real hardware evidence. See the [report guide](hardware-verification/README.md).
 
 ## Record the result
 

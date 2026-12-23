@@ -5,6 +5,7 @@
 
 import type { MidiPortInfo } from '../../../transport';
 import { reportFile, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
+import { diagnosticFileName } from '../../../verification/report-name';
 import {
   type CaptureSnapshot,
   type CaptureTransport,
@@ -138,6 +139,14 @@ export function createCapturePage(
     recoverButton, receiptButton,
   );
   testSection.append(recoverySection);
+  const historyList = element('ul');
+  const historySection = element('section', { className: 'capture-test' });
+  historySection.append(
+    element('h2', { text: 'Downloads this session' }),
+    element('p', { text: 'Completed reports and recovery receipts remain available until this page closes. Save them before leaving.' }),
+    historyList,
+  );
+  testSection.append(historySection);
   testSection.hidden = !options.verification;
 
   if (options.verification) {
@@ -173,7 +182,19 @@ export function createCapturePage(
     list: Number(slotInputs.list.value), arp: Number(slotInputs.arp.value),
   });
   let lastReport: VerificationReport | null = null;
+  let historyCount = 0;
   function renderTestControls(snapshot: CaptureSnapshot): void {
+    if (historyCount !== snapshot.diagnosticFiles.length) {
+      historyCount = snapshot.diagnosticFiles.length;
+      historyList.replaceChildren(...snapshot.diagnosticFiles.map((file) => {
+        const item = element('li');
+        const button = element('button', { text: 'Download ' + file.name });
+        button.addEventListener('click', () => triggerDownload(file));
+        item.append(button);
+        return item;
+      }));
+    }
+    historySection.hidden = historyCount === 0;
     prepareButton.disabled = snapshot.busy || snapshot.transportState !== 'ready';
     backupButton.disabled = !snapshot.verificationReady;
     for (const input of Object.values(slotInputs)) input.disabled = snapshot.busy;
@@ -300,7 +321,7 @@ export function createCapturePage(
     }
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      await controller.recoverMasterSettings(bytes, recoveryConfirm.checked);
+      await controller.recoverMasterSettings(bytes, recoveryConfirm.checked, file.name);
     } catch {
       testStatus.textContent = 'Could not read the local backup file.';
     } finally {
@@ -310,7 +331,7 @@ export function createCapturePage(
   });
   receiptButton.addEventListener('click', () => {
     const receipt = controller.snapshot.recoveryReceipt;
-    if (receipt) triggerDownload({ name: 'master-recovery.json', mime: 'application/json', data: receipt });
+    if (receipt) triggerDownload(receipt);
   });
   runButton.addEventListener('click', () => {
     if (runButton.disabled) return;
@@ -321,7 +342,7 @@ export function createCapturePage(
   reportButton.addEventListener('click', () => {
     const report = controller.snapshot.verificationReport;
     if (report) triggerDownload({
-      name: 'report.json', mime: 'application/json', data: reportFile(report),
+      name: diagnosticFileName('verification', report.runId), mime: 'application/json', data: reportFile(report),
     });
   });
   binButton.addEventListener('click', () => downloadFile('bin'));
