@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Define Setup parameter descriptors, including signed note shift and
   piecewise tempo conversion.
+- Complete Instrument descriptors and add logical destination conversions.
+
+- Add Instrument channel, program, region, velocity and primary destination descriptors.
 
 - Add shared parameter descriptors and Master and list schemas. Correct the
   generated offsets for all eight arp velocity-pair bytes.
