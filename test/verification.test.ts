@@ -101,6 +101,28 @@ describe('verification runner', () => {
     expect(writes(board)).toHaveLength(0);
   });
 
+  it('ignores the MIDI-thru echo of a write while waiting for its acknowledgement', async () => {
+    class EchoBoard extends MockBoardTransport {
+      private listeners = new Set<(message: Uint8Array) => void>();
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        this.listeners.add(callback);
+        const off = super.onMessage(callback);
+        return () => { this.listeners.delete(callback); off(); };
+      }
+      override send(bytes: ArrayLike<number>): void {
+        const message = Uint8Array.from(bytes);
+        if (message[4] === MSG_WRITE) {
+          for (const callback of [...this.listeners]) callback(message.slice());
+        }
+        super.send(message);
+      }
+    }
+    const { board, backup } = await setupBoard(new EchoBoard({ allowWrites: true }));
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(report.outcome).toBe('passed-with-limitations');
+    expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
+  });
+
   it('reports a missing write acknowledgement without retrying', async () => {
     class MissingAckBoard extends MockBoardTransport {
       override onMessage(callback: (message: Uint8Array) => void): () => void {

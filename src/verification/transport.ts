@@ -50,6 +50,9 @@ export function writeMemory(
       if (state !== 'ready') finish(new Error('Device disconnected during write.'));
     });
     offMessage = transport.onMessage((reply) => {
+      // MIMRGX forwards incoming SysEx to MIDI Out before processing it.
+      // With MIDI merge enabled, the write itself can precede the real Ack.
+      if (reply.length === message.length && reply.every((byte, i) => byte === message[i])) return;
       if (reply.length < HEADER_SIZE || reply[0] !== SOX ||
           reply[1] !== MANUFACTURER_ID || reply[3] !== PRODUCT_ID) return;
       const ack = parseAck(reply);
