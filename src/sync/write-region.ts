@@ -46,6 +46,7 @@ export interface RegionWriteOptions {
   chunkSize?: number;
   timeoutMs?: number;
   ackTimeoutMs?: number;
+  /** Overrides the positional mp2 argument when present. */
   mp2?: number;
   allowedReplyIds?: readonly number[];
   onProgress?: (bytesWritten: number, totalBytes: number) => void;
@@ -215,7 +216,8 @@ export async function writeRegion(
   mp2: number,
   options: RegionWriteOptions = {},
 ): Promise<RegionWriteResult> {
-  validateMp2(mp2);
+  const effectiveMp2 = options.mp2 ?? mp2;
+  validateMp2(effectiveMp2);
   if (!Number.isInteger(address) || address < REGION_START || address >= REGION_LIMIT) {
     throw new RegionWriteError(
       'validation',
@@ -243,8 +245,8 @@ export async function writeRegion(
     }
     await waitForAck(
       transport,
-      buildWrite(chunk.address, chunk.bytes, mp2),
-      mp2,
+      buildWrite(chunk.address, chunk.bytes, effectiveMp2),
+      effectiveMp2,
       ackTimeoutMs,
       options.allowedReplyIds,
     );
@@ -253,7 +255,7 @@ export async function writeRegion(
       transport,
       chunk.address,
       chunk.bytes.length,
-      mp2,
+      effectiveMp2,
       timeoutMs,
       options.allowedReplyIds,
     );
@@ -279,7 +281,8 @@ export async function writeRegionImage(
 ): Promise<RegionWriteResult> {
   const baseline = validateImage('original', original);
   const pending = validateImage('next', next);
-  validateMp2(mp2);
+  const effectiveMp2 = options.mp2 ?? mp2;
+  validateMp2(effectiveMp2);
 
   if (!nvrsumMatches(baseline)) {
     throw new RegionWriteError(
@@ -306,7 +309,11 @@ export async function writeRegionImage(
       (!Number.isInteger(options.chunkSize) || options.chunkSize < 1 || options.chunkSize > 0xffff)) {
     throw new RegionWriteError('validation', 'chunkSize must be an integer 1-65535.');
   }
-  const actualBaseline = await readAll(transport, { mp2, timeoutMs });
+  const actualBaseline = await readAll(transport, {
+    mp2: effectiveMp2,
+    timeoutMs,
+    allowedReplyIds: options.allowedReplyIds,
+  });
   if (!equal(actualBaseline, baseline)) {
     throw new RegionWriteError(
       'mismatch',
@@ -325,8 +332,8 @@ export async function writeRegionImage(
   for (const chunk of chunks) {
     await waitForAck(
       transport,
-      buildWrite(chunk.address, chunk.bytes, mp2),
-      mp2,
+      buildWrite(chunk.address, chunk.bytes, effectiveMp2),
+      effectiveMp2,
       options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS,
       options.allowedReplyIds,
     );
@@ -334,7 +341,7 @@ export async function writeRegionImage(
       transport,
       chunk.address,
       chunk.bytes.length,
-      mp2,
+      effectiveMp2,
       timeoutMs,
       options.allowedReplyIds,
     );

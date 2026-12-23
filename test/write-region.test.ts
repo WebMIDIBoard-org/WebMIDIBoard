@@ -14,7 +14,7 @@ import {
   writeRegionImage,
 } from '../src/sync';
 import { FakeTransport } from '../src/transport';
-import { SyncDisconnectError, SyncTimeoutError } from '../src/sync';
+import { SyncDisconnectError, SyncError, SyncTimeoutError } from '../src/sync';
 
 function makeValidRegion(seed = 0): Uint8Array {
   const region = new Uint8Array(REGION_SIZE);
@@ -30,6 +30,35 @@ function makeValidRegion(seed = 0): Uint8Array {
 }
 
 describe('production region writes', () => {
+  it('uses the mp2 options override for writes and read-back', async () => {
+    const original = makeValidRegion();
+    const fake = new FakeTransport({ memory: original, mp2: 0x40 });
+
+    await expect(
+      writeRegion(fake, 0x2020, [0x81], 0x32, { mp2: 0x40 }),
+    ).resolves.toEqual({ bytesWritten: 1, chunks: 1 });
+
+    const write = fake.sent.find(message => message[4] === MSG_WRITE);
+    expect(write?.[2]).toBe(0x40);
+  });
+
+  it('applies allowedReplyIds to the full-image baseline read', async () => {
+    const original = makeValidRegion();
+    const pending = Uint8Array.from(original);
+    pending[0x20] = 0x81;
+    const checksum = computeNvrsumRange(pending, 0, CHECKSUM_COVERED);
+    pending[CHECKSUM_OFFSET] = checksum & 0xff;
+    pending[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const fake = new FakeTransport({ memory: original });
+
+    await expect(
+      writeRegionImage(fake, original, pending, 0x32, {
+        allowedReplyIds: [0x33],
+      }),
+    ).rejects.toBeInstanceOf(SyncError);
+    expect(fake.sent.filter(message => message[4] === MSG_WRITE)).toHaveLength(0);
+  });
+
   it('writes changed bytes, acknowledges chunks, and verifies read-back', async () => {
     const original = makeValidRegion();
     const pending = Uint8Array.from(original);
@@ -150,6 +179,7 @@ describe('production region writes', () => {
     await expect(writeRegion(fake, 0x4000, [1], 0x32)).rejects.toBeInstanceOf(RegionWriteError);
     await expect(writeRegion(fake, 0x2020, [0x100], 0x32)).rejects.toBeInstanceOf(RangeError);
     await expect(writeRegion(fake, 0x2020, [1], 0x32, { chunkSize: 0 })).rejects.toBeInstanceOf(RangeError);
+    await expect(writeRegion(fake, 0x2020, [1], 0x32, { mp2: 0x80 })).rejects.toBeInstanceOf(RegionWriteError);
     expect(fake.sent).toHaveLength(0);
   });
 });
