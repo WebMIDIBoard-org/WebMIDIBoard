@@ -206,7 +206,16 @@ export async function runVerification(
     }
     active = results.find((r) => r.id === 'master.restore');
     progress?.('Restoring master settings…');
-    await recoverMaster(transport, mp2, baseline);
+    gate.finishWrite('diagnostic-scratch');
+    gate.reviewBackup('master-recovery', baseline, true);
+    gate.beginWrite('master-recovery', baseline);
+    try {
+      await recoverMaster(transport, mp2, baseline);
+      gate.finishWrite('master-recovery');
+    } catch (error) {
+      gate.markUncertain('master-recovery');
+      throw error;
+    }
     active!.status = 'pass';
     active = undefined;
     report.masterRecovery = 'verified';
@@ -242,14 +251,17 @@ export async function runVerification(
     if (masterStarted && transport.state === 'ready') {
       try {
         progress?.('Checking whether guarded master restoration is possible…');
+        gate.reviewBackup('master-recovery', baseline, true);
+        gate.beginWrite('master-recovery', baseline);
         await recoverMaster(transport, mp2, baseline);
         report.masterRecovery = 'verified';
-        gate.clearRecovery();
+        gate.clearRecovery(baseline);
         for (const id of ['master.restore', 'image.restore']) {
           const result = results.find((r) => r.id === id)!;
           if (result.status !== 'fail') result.status = 'pass';
         }
       } catch {
+        gate.markUncertain('master-recovery');
         report.masterRecovery = 'required';
       }
     }

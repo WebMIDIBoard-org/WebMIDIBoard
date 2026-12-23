@@ -400,14 +400,17 @@ export class CaptureController {
     const started = new Date().toISOString();
     const runId = diagnosticRunId(started);
     let outcome: 'verified' | 'failed' = 'failed';
+    let recoveryStarted = false;
     try {
       this.writeGate.reviewBackup('master-recovery', backup, confirmed);
+      this.writeGate.beginWrite('master-recovery', backup);
+      recoveryStarted = true;
       await recoverMaster(this.recorder, id, backup);
-      this.writeGate.clearRecovery();
+      this.writeGate.clearRecovery(backup);
       outcome = 'verified';
       this.verificationStatus = 'Master settings and full image match the saved backup.';
     } catch (error) {
-      this.writeGate.markUncertain('master-recovery');
+      if (recoveryStarted) this.writeGate.markUncertain('master-recovery');
       this.verificationStatus = 'Recovery could not be verified. Stop and use your saved backup for manual recovery. ' +
         (error instanceof Error ? error.message : String(error));
     } finally {

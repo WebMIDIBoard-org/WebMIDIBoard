@@ -15,7 +15,8 @@ export type WriteGateErrorCode =
   | 'acknowledgment-missing'
   | 'scope-unreviewed'
   | 'recovery-required'
-  | 'write-in-progress';
+  | 'write-in-progress'
+  | 'recovery-not-in-progress';
 
 export class WriteGateError extends Error {
   readonly code: WriteGateErrorCode;
@@ -139,6 +140,9 @@ export class WriteGate {
     backup: ArrayLike<number> | null | undefined,
     acknowledged: boolean,
   ): void {
+    if (Object.values(this.scopes).some((review) => review?.inProgress)) {
+      throw new WriteGateError('write-in-progress', 'A backup cannot be reviewed during an active device write.');
+    }
     if (this.recoveryRequired && scope !== 'master-recovery') {
       throw new WriteGateError(
         'recovery-required',
@@ -209,9 +213,15 @@ export class WriteGate {
     this.persist();
   }
 
-  clearRecovery(scope: 'master-recovery' = 'master-recovery'): void {
-    const review = this.scopes[scope];
-    if (review) review.recoveryRequired = false;
+  clearRecovery(backup: ArrayLike<number>): void {
+    this.assertCanWrite('master-recovery', backup);
+    const recoveryReview = this.scopes['master-recovery'];
+    if (!recoveryReview?.inProgress) {
+      throw new WriteGateError(
+        'recovery-not-in-progress',
+        'A reviewed master-recovery write must be in progress before recovery can be cleared.',
+      );
+    }
     this.recoveryRequired = false;
     for (const candidate of Object.values(this.scopes)) {
       if (candidate) {

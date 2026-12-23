@@ -7,7 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - Require a validated, acknowledged full backup and scoped write eligibility
-  before live writes; enter recovery-required state after uncertain writes.
+  before live writes; clear recovery-required state only after reviewed,
+  active master recovery succeeds.
 - Require direct region writes to match the reviewed backup against a fresh
   full-memory read before sending data.
 

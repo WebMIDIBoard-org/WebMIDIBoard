@@ -229,6 +229,7 @@ describe('master transitions and recovery', () => {
     const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate);
     expect(report.masterRecovery).toBe('verified');
     expect(gate.state.recoveryRequired).toBe(false);
+    expect(gate.state.scopes['master-recovery']?.inProgress).toBe(false);
     expect(report.outcome).toBe('passed-with-limitations');
     const masterWrites = writes(board).filter(m => [30, 31].includes(writeOffset(m)));
     expect(masterWrites.every(m => m[2] === 0)).toBe(true);
@@ -265,6 +266,7 @@ describe('master transitions and recovery', () => {
     expect(report.outcome).toBe('failed');
     expect(report.masterRecovery).toBe('verified');
     expect(gate.state.recoveryRequired).toBe(false);
+    expect(gate.state.scopes['master-recovery']?.inProgress).toBe(false);
     expect(await readAll(board, { mp2: 0 })).toEqual(backup);
   });
 

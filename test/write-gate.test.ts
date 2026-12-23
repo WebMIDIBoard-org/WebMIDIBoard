@@ -81,9 +81,13 @@ describe('write gates', () => {
 
     expect(gate.state.recoveryRequired).toBe(true);
     expectGateError(() => gate.assertCanWrite('diagnostic-scratch', backup), 'recovery-required');
+    expectGateError(() => gate.clearRecovery(backup), 'scope-unreviewed');
 
     gate.reviewBackup('master-recovery', backup, true);
-    gate.clearRecovery();
+    expectGateError(() => gate.clearRecovery(backup), 'recovery-not-in-progress');
+    gate.beginWrite('master-recovery', backup);
+    gate.clearRecovery(backup);
+    expect(gate.state.recoveryRequired).toBe(false);
     gate.assertCanWrite('diagnostic-scratch', backup);
   });
 
@@ -95,6 +99,8 @@ describe('write gates', () => {
     gate.beginWrite('ordinary-save', backup);
 
     expectGateError(() => gate.beginWrite('diagnostic-scratch', backup), 'write-in-progress');
+    expectGateError(() => gate.reviewBackup('diagnostic-scratch', backup, true), 'write-in-progress');
+    expect(gate.state.scopes['ordinary-save']?.inProgress).toBe(true);
   });
 
   it('requires recovery after an interrupted persisted write and restores the global flag', () => {
