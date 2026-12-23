@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Clarify the deployed commit and the limits of the separate master recovery receipt in the hardware verification review.
+
 - Record the failed hardware verification review and distinguish write and read-back timeouts in future reports.
 
 - Add a published hardware verification route with sampled scratch-record checks, restoration and a downloadable report. Extend it to global master settings with guarded ID-change recovery. Physical behavior remains outside automated coverage.
