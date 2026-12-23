@@ -280,7 +280,7 @@ describe('CaptureController (read all)', () => {
     expect(controller.snapshot.canRead).toBe(true);
   });
 
-  it('offers the three downloads after a read, named from the label', async () => {
+  it('offers the capture downloads after a read, named from the label', async () => {
     const { controller } = connectController();
     expect(controller.snapshot.canDownload).toBe(false);
     expect(controller.downloadFiles('board')).toEqual([]);
@@ -291,10 +291,11 @@ describe('CaptureController (read all)', () => {
     expect(files.map((file) => file.name)).toEqual([
       'my-board-v3.bin',
       'my-board-v3.syx',
+      'my-board-v3.json',
       'my-board-v3.log',
     ]);
     expect(files[0]?.data).toEqual(createMockBoardRegion());
-    expect(files[2]?.data).toBe(controller.log());
+    expect(files[3]?.data).toBe(controller.log());
   });
 
   it('logs the wire conversation end to end, and the log replays', async () => {

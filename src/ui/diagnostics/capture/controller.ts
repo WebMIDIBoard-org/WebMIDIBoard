@@ -491,7 +491,7 @@ export class CaptureController {
   }
 
   /**
-   * The three capture downloads for the most recent read (`.bin`, `.syx`,
+   * The capture downloads for the most recent read (`.bin`, `.syx`, `.json`,
    * `.log`), named from `label`. Empty until a read has succeeded.
    */
   downloadFiles(label: string): CaptureFile[] {
