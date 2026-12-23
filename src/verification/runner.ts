@@ -157,10 +157,13 @@ export async function runVerification(
       }
       active = results.find((r) => r.id === group + '.restore');
       progress?.('Restoring ' + group + ' scratch record…');
+      phase = 'write';
       await writeMemory(transport, address, original, mp2);
+      phase = 'read';
       const restored = await readChunk(transport, address, original.length, mp2, 2000);
       if (!equal(original, restored)) throw new Error('Scratch record restoration differs.');
       active!.status = 'pass';
+      phase = undefined;
       active = undefined;
     }
     active = results.find((r) => r.id === 'scratch.image');
@@ -204,6 +207,8 @@ export async function runVerification(
       message === 'Full memory image differs from the backup.'
       ? message : phase === 'write' && message === 'Write acknowledgement timed out.'
         ? 'Write acknowledgement timed out. The write may have reached the device.'
+        : phase === 'write' && message === 'Unexpected device reply during write.'
+          ? 'Unexpected device reply while waiting for the write acknowledgement. The write may have reached the device.'
         : phase === 'read' && error instanceof SyncError && error.code === 'timeout'
           ? 'Read-back timed out after the write acknowledgement.'
           : 'Communication or verification failed. Inspect the device before recovery.';

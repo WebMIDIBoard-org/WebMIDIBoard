@@ -146,6 +146,37 @@ describe('verification runner', () => {
     }
   });
 
+  it('identifies a lost acknowledgement during scratch restoration', async () => {
+    const setupWrites = PROBES.filter(p => p.group === 'setup' && p.apply)
+      .reduce((count, p) => count + p.samples.length, 0);
+    class LostRestoreAckBoard extends MockBoardTransport {
+      private writes = 0;
+      override send(bytes: ArrayLike<number>): void {
+        if (bytes[4] === MSG_WRITE) this.writes++;
+        super.send(bytes);
+      }
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          if (this.writes === setupWrites + 1 && message[4] === 0x7f) return;
+          callback(message);
+        });
+      }
+    }
+    const { board, backup } = await setupBoard(new LostRestoreAckBoard({ allowWrites: true }));
+    vi.useFakeTimers();
+    try {
+      const run = runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+      await vi.runAllTimersAsync();
+      const report = await run;
+      const failure = report.results.find(r => r.status === 'fail');
+      expect(failure?.id).toBe('setup.restore');
+      expect(failure?.detail).toContain('Write acknowledgement timed out');
+      expect(writes(board)).toHaveLength(setupWrites + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops on the first mismatch and marks remaining tests skipped', async () => {
     class CorruptBoard extends MockBoardTransport {
       override send(bytes: ArrayLike<number>): void {
