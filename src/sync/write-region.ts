@@ -4,7 +4,7 @@
 // live UI caller. Callers must validate the complete image and keep the
 // pending edit when a write cannot be verified.
 
-import type { MidiTransport, MidiTransportState } from '../transport';
+import { bytesToHex, type MidiTransport, type MidiTransportState } from '../transport';
 import {
   buildWrite,
   DEFAULT_WRITE_CHUNK_SIZE,
@@ -31,16 +31,26 @@ export type RegionWriteErrorCode =
   | 'validation'
   | 'timeout'
   | 'disconnected'
+  | 'preflight'
   | 'mismatch'
   | 'malformed';
 
 export class RegionWriteError extends Error {
   readonly code: RegionWriteErrorCode;
+  readonly comparison?: { firstDifference: number; expected: string; actual: string };
+  readonly cause?: unknown;
 
-  constructor(code: RegionWriteErrorCode, message: string) {
+  constructor(
+    code: RegionWriteErrorCode,
+    message: string,
+    comparison?: { firstDifference: number; expected: string; actual: string },
+    cause?: unknown,
+  ) {
     super(message);
     this.name = 'RegionWriteError';
     this.code = code;
+    this.comparison = comparison;
+    this.cause = cause;
   }
 }
 
@@ -52,6 +62,8 @@ export interface RegionWriteOptions {
   mp2?: number;
   /** Full reviewed baseline required for a single-region write. */
   backup?: ArrayLike<number>;
+  /** Current full image expected on the device after prior verified edits. */
+  expectedImage?: ArrayLike<number>;
   /** Stable browser/device identity used to isolate persisted write eligibility. */
   deviceKey?: string;
   allowedReplyIds?: readonly number[];
@@ -88,6 +100,20 @@ function equal(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
     if (a[i] !== b[i]) return false;
   }
   return true;
+}
+
+function comparison(
+  expected: Uint8Array,
+  actual: Uint8Array,
+): NonNullable<RegionWriteError['comparison']> {
+  let firstDifference = 0;
+  while (firstDifference < Math.min(expected.length, actual.length) &&
+      expected[firstDifference] === actual[firstDifference]) firstDifference++;
+  return {
+    firstDifference,
+    expected: bytesToHex(expected),
+    actual: bytesToHex(actual),
+  };
 }
 
 function validateImage(name: string, image: ArrayLike<number>): Uint8Array {
@@ -257,6 +283,15 @@ export async function writeRegion(
   }
   const deviceKey = options.deviceKey;
   const baseline = validateImage('backup', options.backup);
+  const expectedBaseline = options.expectedImage
+    ? validateImage('expected image', options.expectedImage)
+    : baseline;
+  if (!nvrsumMatches(expectedBaseline)) {
+    throw new RegionWriteError(
+      'validation',
+      'The expected Setup-memory image failed NVRCSUM validation. No writes were sent.',
+    );
+  }
   const effectiveMp2 = options.mp2 ?? mp2;
   validateMp2(effectiveMp2);
   if (!Number.isInteger(address) || address < REGION_START || address >= REGION_LIMIT) {
@@ -292,13 +327,18 @@ export async function writeRegion(
     });
   } catch (error) {
     options.gate.finishWrite(deviceKey, scope);
-    throw error;
+    throw new RegionWriteError(
+      'preflight',
+      `Could not verify the live image before writing: ${error instanceof Error ? error.message : String(error)}`,
+      undefined,
+      error,
+    );
   }
-  if (!equal(actualBaseline, baseline)) {
+  if (!equal(actualBaseline, expectedBaseline)) {
     options.gate.finishWrite(deviceKey, scope);
     throw new RegionWriteError(
       'mismatch',
-      'The live memory differs from the reviewed backup. No writes were sent.',
+      'The live memory differs from the expected full-memory image. No writes were sent.',
     );
   }
 
@@ -329,6 +369,7 @@ export async function writeRegion(
           'mismatch',
           `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
             'The pending edit was retained; check the unit physical Memory Protect switch.',
+          comparison(chunk.bytes, actual),
         );
       }
       written += chunk.bytes.length;

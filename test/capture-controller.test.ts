@@ -11,6 +11,7 @@ import {
 import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
 import { hexToBytes, parseSessionLog, ReplayTransport } from '../src/transport';
 import type { MidiPortInfo } from '../src/transport';
+import { PROBES } from '../src/verification/catalog';
 
 function connectController(
   boardOptions?: { respondToReads: boolean },
@@ -22,6 +23,55 @@ function connectController(
 }
 
 describe('CaptureController (scaffold)', () => {
+  it('reports codec-only failures without claiming production writes stopped', async () => {
+    const probe = PROBES.find(item => item.group === 'setup' && item.id === 'P1')!;
+    const apply = probe.apply!;
+    probe.apply = (record, sample) => {
+      apply(record, sample);
+      record[0] ^= 1;
+    };
+    const controller = new CaptureController(
+      new MockBoardTransport({ allowWrites: true }),
+      { isMock: true },
+    );
+    try {
+      await controller.connect();
+      await controller.prepareVerification();
+      await controller.runVerification({ setup: 99, instrument: 89, list: 9, arp: 10 }, true, true);
+
+      expect(controller.snapshot.verificationReport?.outcome).toBe('failed');
+      expect(controller.snapshot.verificationStatus)
+        .toContain('Codec check found a mismatch; production writes completed');
+    } finally {
+      probe.apply = apply;
+      controller.close();
+    }
+  });
+
+  it('reports codec setup failures without calling them mismatches', async () => {
+    const controller = new CaptureController(
+      new MockBoardTransport(),
+      { isMock: true },
+    );
+    try {
+      await controller.connect();
+      await controller.prepareVerification();
+      await controller.runVerification(
+        { setup: 0, instrument: 89, list: 9, arp: 10 },
+        true,
+        true,
+        undefined,
+        { checks: ['codec'] },
+      );
+
+      expect(controller.snapshot.verificationReport?.outcome).toBe('failed');
+      expect(controller.snapshot.verificationStatus).toContain('Diagnostic setup failed');
+      expect(controller.snapshot.verificationStatus).not.toContain('mismatch');
+    } finally {
+      controller.close();
+    }
+  });
+
   it('retains distinct reports and receipts across consecutive runs', async () => {
     const controller = new CaptureController(new MockBoardTransport({ allowWrites: true }), { isMock: true });
     await controller.connect();
@@ -38,7 +88,7 @@ describe('CaptureController (scaffold)', () => {
     await controller.prepareVerification();
     expect(controller.verificationBackupFile()?.name).not.toBe(backupName);
     expect(controller.snapshot.diagnosticFiles).toEqual([first]);
-    await controller.runVerification(slots, true, true);
+    await controller.runVerification(slots, true, true, undefined, { checks: ['codec'] });
     await controller.recoverMasterSettings(backup, true, backupName);
     const files = controller.snapshot.diagnosticFiles;
     expect(files).toHaveLength(3);

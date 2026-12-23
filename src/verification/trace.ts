@@ -19,6 +19,21 @@ export class ComparisonError extends Error {
   }
 }
 
+function comparisonFrom(error: unknown): FailureTrace['comparison'] {
+  if (!(error instanceof Error) || !('comparison' in error)) return undefined;
+  const comparison = error.comparison;
+  if (typeof comparison !== 'object' || comparison === null ||
+      !('firstDifference' in comparison) || !('expected' in comparison) || !('actual' in comparison) ||
+      typeof comparison.firstDifference !== 'number' ||
+      typeof comparison.expected !== 'string' ||
+      typeof comparison.actual !== 'string') return undefined;
+  return {
+    firstDifference: comparison.firstDifference,
+    expected: comparison.expected,
+    actual: comparison.actual,
+  };
+}
+
 /** Capture the most recent complete wire messages while a verification runs. */
 export function traceVerification(inner: MidiTransport) {
   const start = Date.now();
@@ -49,13 +64,16 @@ export function traceVerification(inner: MidiTransport) {
     transport,
     stop: unsubscribe,
     failure(error: unknown, phase: string): FailureTrace {
+      const errorComparison = error instanceof ComparisonError
+        ? error.comparison
+        : comparisonFrom(error);
       return {
         error: error instanceof Error
           ? { name: error.name, message: error.message }
           : { name: 'Error', message: String(error) },
         phase,
         messages: messages.map(entry => ({ ...entry })),
-        ...(error instanceof ComparisonError ? { comparison: error.comparison } : {}),
+        ...(errorComparison ? { comparison: errorComparison } : {}),
       };
     },
   };

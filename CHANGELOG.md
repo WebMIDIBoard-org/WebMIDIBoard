@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add separately selectable codec and production-write diagnostics, independent
+  expected-byte comparisons, boundary or all-sample coverage, phase-specific
+  reports, and guarded scratch restoration after known interrupted writes.
+- Allow region writes to compare against an evolving, checksum-valid image while
+  retaining the original reviewed backup for gate authorization.
+- Add a separately gated diagnostic-recovery scope for scratch restoration.
+- Keep diagnostic runs recovery-required between writes and across reloads;
+  clear the flag only after full-image restoration is verified, and refuse
+  hardware runs when the marker cannot be persisted.
+- Preserve failed restoration results after follow-up recovery, leave the gate
+  usable after a no-write baseline mismatch, and report codec-only failures
+  separately from production-write failures.
+- Keep failed scratch-image reads failed after recovery, distinguish pre-write
+  read failures from read-back failures, and require production-write coverage
+  for hardware report sign-off.
+
 - Require a validated, acknowledged full backup and scoped write eligibility
   before live writes; clear recovery-required state only after reviewed,
   active master recovery succeeds.

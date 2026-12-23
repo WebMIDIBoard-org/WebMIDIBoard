@@ -9,9 +9,15 @@
 import type { DeviceSessionOptions, DeviceSessionState } from '../../../sync';
 import { DeviceSession } from '../../../sync';
 import { WriteGate } from '../../../sync/write-gate';
-import { recoverMaster, validateMasterBackup } from '../../../verification/master';
+import { recoverMaster } from '../../../verification/master';
 import { prepareVerificationBackup } from '../../../verification/transport';
-import { reportFile, runVerification, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
+import {
+  reportFile,
+  runVerification,
+  type ScratchSlots,
+  type VerificationOptions,
+  type VerificationReport,
+} from '../../../verification/runner';
 import { diagnosticFileName, diagnosticRunId } from '../../../verification/report-name';
 import { APP_COMMIT, APP_VERSION } from '../../../version';
 import type {
@@ -326,7 +332,6 @@ export class CaptureController {
     this.emit();
     try {
       const backup = await prepareVerificationBackup(this.recorder, id);
-      validateMasterBackup(backup);
       if (this.transport.state !== 'ready' || this.transport.unitId !== id) {
         throw new Error('Device changed during preparation.');
       }
@@ -353,10 +358,19 @@ export class CaptureController {
     this.emit();
   }
 
-  async runVerification(slots: ScratchSlots, backupSaved: boolean, globalConfirmed: boolean, firmwareVersion?: string): Promise<void> {
+  async runVerification(
+    slots: ScratchSlots,
+    backupSaved: boolean,
+    globalConfirmed: boolean,
+    firmwareVersion?: string,
+    options: VerificationOptions = {},
+  ): Promise<void> {
     const id = this.transport.unitId;
     const backup = this.verificationBackup;
-    if (this.busy || !backupSaved || !globalConfirmed || !backup || id === null || this.transport.state !== 'ready') return;
+    const checks = options.checks ?? ['codec', 'production-write'];
+    const includesWrites = checks.includes('production-write');
+    if (this.busy || !backupSaved || (includesWrites && !globalConfirmed) ||
+        checks.length === 0 || !backup || id === null || this.transport.state !== 'ready') return;
     this.busy = true;
     this.verificationBackup = null;
     this.verificationReport = null;
@@ -364,25 +378,53 @@ export class CaptureController {
     this.emit();
     try {
       const deviceKey = writeDeviceKey(this.transport, backup);
-      this.writeGate.reviewBackup(deviceKey, 'diagnostic-scratch', backup, backupSaved && globalConfirmed);
+      if (includesWrites) {
+        this.writeGate.reviewBackup(deviceKey, 'diagnostic-scratch', backup, backupSaved && globalConfirmed);
+        this.writeGate.reviewBackup(deviceKey, 'master-recovery', backup, globalConfirmed);
+      }
       this.verificationReport = await runVerification(this.recorder, id, slots, backup, {
         appVersion: APP_VERSION, appCommit: APP_COMMIT, mode: this.isMock ? 'mock' : 'hardware', firmwareVersion,
         backupFile: this.verificationBackupName ?? undefined,
-      }, this.writeGate, deviceKey, (message) => { this.verificationStatus = message; this.emit(); });
+      }, this.writeGate, deviceKey, (message) => { this.verificationStatus = message; this.emit(); }, options);
       this.diagnosticFiles = [...this.diagnosticFiles, {
         name: diagnosticFileName('verification', this.verificationReport.runId),
         mime: 'application/json', data: reportFile(this.verificationReport),
       }];
-      this.verificationStatus = this.verificationReport.outcome === 'failed'
-        ? (this.verificationReport.masterRecovery === 'required'
-          ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
-          : 'Verification stopped. Memory may have changed. Keep the backup and inspect the unit before recovery.')
-        : 'Verification finished and the full image was restored. Download the report.';
+      const report = this.verificationReport;
+      const productionWriteFailed = report.results.some(result =>
+        result.check === 'production-write' && result.status === 'fail',
+      );
+      const restorationIncomplete = report.checks.includes('production-write') &&
+        ['setup.restore', 'instrument.restore', 'list.restore', 'arp.restore',
+          'scratch.image', 'master.restore', 'image.restore'].some(id =>
+          !report.results.some(result =>
+            result.check === 'production-write' && result.id === id && result.status === 'pass',
+          ),
+        );
+      const codecFailed = report.results.some(result =>
+        result.check === 'codec' && result.id !== 'preflight' && result.status === 'fail',
+      );
+      const setupFailed = report.results.some(result =>
+        result.id === 'preflight' && result.status === 'fail',
+      );
+      this.verificationStatus = report.masterRecovery === 'required'
+        ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
+        : productionWriteFailed || restorationIncomplete
+          ? 'Production-write verification failed. Keep the backup and inspect the unit before any further writes.'
+          : codecFailed
+            ? report.checks.includes('production-write')
+              ? 'Codec check found a mismatch; production writes completed and the full image was restored. Download the report.'
+              : 'Codec check found a mismatch. No device write was sent; download the report.'
+            : setupFailed
+              ? 'Diagnostic setup failed. No device write was sent; check the report details.'
+            : report.checks.includes('production-write')
+              ? 'Verification finished and the full image was restored. Download the report.'
+              : 'Codec check finished without device writes. Download the report.';
     } catch (error) {
       this.verificationStatus = 'Write gate refused the diagnostic. No write sent. ' +
         (error instanceof Error ? error.message : String(error));
     } finally {
-      this.reprobeAfterWrites();
+      if (includesWrites) this.reprobeAfterWrites();
       this.busy = false;
       this.emit();
     }
