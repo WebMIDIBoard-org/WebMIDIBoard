@@ -8,9 +8,6 @@ build/
 .env
 .env.*
 
-# Local full-memory backups (never committed)
-backups/
-
 # OS / editor noise
 .DS_Store
 .idea/

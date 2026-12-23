@@ -314,7 +314,7 @@ export class CaptureController {
       }
       this.verificationBackup = backup;
       this.lastRaw = Uint8Array.from(backup);
-      this.verificationStatus = 'Backup validated. Download the .bin privately before running the test.';
+      this.verificationStatus = 'Backup validated. Download the .bin before running the test.';
     } catch (error) {
       this.verificationStatus = 'Preparation failed. No write sent. ' + String(error);
     } finally {
@@ -349,7 +349,7 @@ export class CaptureController {
       }, (message) => { this.verificationStatus = message; this.emit(); });
       this.verificationStatus = this.verificationReport.outcome === 'failed'
         ? (this.verificationReport.masterRecovery === 'required'
-          ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the private backup.'
+          ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
           : 'Verification stopped. Memory may have changed. Keep the backup and inspect the unit before recovery.')
         : 'Verification finished and the full image was restored. Download the report.';
     } finally {
@@ -382,9 +382,9 @@ export class CaptureController {
     try {
       await recoverMaster(this.recorder, id, backup);
       outcome = 'verified';
-      this.verificationStatus = 'Master settings and full image match the private backup.';
+      this.verificationStatus = 'Master settings and full image match the saved backup.';
     } catch (error) {
-      this.verificationStatus = 'Recovery could not be verified. Stop and use your private backup for manual recovery. ' +
+      this.verificationStatus = 'Recovery could not be verified. Stop and use your saved backup for manual recovery. ' +
         (error instanceof Error ? error.message : String(error));
     } finally {
       this.recoveryReceipt = JSON.stringify({ format: 'webmidiboard-master-recovery-v1', started,

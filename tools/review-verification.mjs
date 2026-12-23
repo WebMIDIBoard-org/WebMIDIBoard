@@ -63,7 +63,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const path = process.argv[2] ?? 'docs/hardware-verification/report.json';
     const report = JSON.parse(readFileSync(path, 'utf8'));
     const review = reviewReport(report);
-    console.log(JSON.stringify({ outcome: report.outcome, ...review }, null, 2));
+    const failures = Array.isArray(report.results)
+      ? report.results.filter(result => result?.status === 'fail')
+        .map(({ id, sample, detail, trace }) => ({ id, sample, detail, trace }))
+      : [];
+    console.log(JSON.stringify({ outcome: report.outcome, ...review, failures }, null, 2));
     if (review.errors.length) process.exitCode = 1;
   } catch (error) {
     console.error('Cannot review report:', error.message);

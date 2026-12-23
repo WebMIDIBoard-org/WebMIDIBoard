@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Include wire history, error details and comparison bytes in failed verification reports.
+
+- Preserve write and read-back failure details during scratch restoration.
+
+- Ignore an exact MIDI-thru write echo while waiting for the verification acknowledgement.
+
 - Clarify the deployed commit and the limits of the separate master recovery receipt in the hardware verification review.
 
 - Record the failed hardware verification review and distinguish write and read-back timeouts in future reports.

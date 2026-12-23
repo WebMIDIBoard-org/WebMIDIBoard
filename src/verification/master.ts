@@ -5,6 +5,7 @@ import type { MidiTransport } from '../transport';
 import { CHECKSUM_OFFSET, computeNvrsumRange, nvrsumMatches, REGION_START, REGION_SIZE } from '../sysex';
 import { readAll, V3_KMSI_OFFSET } from '../sync/read-all';
 import { writeMemory } from './transport';
+import { ComparisonError } from './trace';
 
 export const MASTER_SAMPLES = {
   MP1: [0, 8, 16, 99],
@@ -54,14 +55,15 @@ export async function writeMasterByte(
   next[offset] = value;
   checksum(next);
   await writeMemory(transport, REGION_START + offset, [value], 0, ids(connectedId, backup));
-  if (!equal(next, await readMasterImage(transport, connectedId, backup))) {
-    throw new Error('Master write read-back differs from the expected image.');
+  const actual = await readMasterImage(transport, connectedId, backup);
+  if (!equal(next, actual)) {
+    throw new ComparisonError('Master write read-back differs from the expected image.', next, actual);
   }
   return next;
 }
 
 /**
- * Recover only a master-only transition from a validated private backup.
+ * Recover only a master-only transition from a validated saved backup.
  * The caller must explicitly confirm the same isolated device after reconnect.
  * No writes occur until a complete, checksum-valid image matches the backup
  * except for allowed test values in the two master bytes and the checksum.

@@ -101,6 +101,28 @@ describe('verification runner', () => {
     expect(writes(board)).toHaveLength(0);
   });
 
+  it('ignores the MIDI-thru echo of a write while waiting for its acknowledgement', async () => {
+    class EchoBoard extends MockBoardTransport {
+      private listeners = new Set<(message: Uint8Array) => void>();
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        this.listeners.add(callback);
+        const off = super.onMessage(callback);
+        return () => { this.listeners.delete(callback); off(); };
+      }
+      override send(bytes: ArrayLike<number>): void {
+        const message = Uint8Array.from(bytes);
+        if (message[4] === MSG_WRITE) {
+          for (const callback of [...this.listeners]) callback(message.slice());
+        }
+        super.send(message);
+      }
+    }
+    const { board, backup } = await setupBoard(new EchoBoard({ allowWrites: true }));
+    const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+    expect(report.outcome).toBe('passed-with-limitations');
+    expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
+  });
+
   it('reports a missing write acknowledgement without retrying', async () => {
     class MissingAckBoard extends MockBoardTransport {
       override onMessage(callback: (message: Uint8Array) => void): () => void {
@@ -124,6 +146,37 @@ describe('verification runner', () => {
     }
   });
 
+  it('identifies a lost acknowledgement during scratch restoration', async () => {
+    const setupWrites = PROBES.filter(p => p.group === 'setup' && p.apply)
+      .reduce((count, p) => count + p.samples.length, 0);
+    class LostRestoreAckBoard extends MockBoardTransport {
+      private writes = 0;
+      override send(bytes: ArrayLike<number>): void {
+        if (bytes[4] === MSG_WRITE) this.writes++;
+        super.send(bytes);
+      }
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          if (this.writes === setupWrites + 1 && message[4] === 0x7f) return;
+          callback(message);
+        });
+      }
+    }
+    const { board, backup } = await setupBoard(new LostRestoreAckBoard({ allowWrites: true }));
+    vi.useFakeTimers();
+    try {
+      const run = runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
+      await vi.runAllTimersAsync();
+      const report = await run;
+      const failure = report.results.find(r => r.status === 'fail');
+      expect(failure?.id).toBe('setup.restore');
+      expect(failure?.detail).toContain('Write acknowledgement timed out');
+      expect(writes(board)).toHaveLength(setupWrites + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops on the first mismatch and marks remaining tests skipped', async () => {
     class CorruptBoard extends MockBoardTransport {
       override send(bytes: ArrayLike<number>): void {
@@ -136,6 +189,14 @@ describe('verification runner', () => {
     const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
     expect(report.outcome).toBe('failed');
     expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(1);
+    const trace = report.results.find(r => r.status === 'fail')?.trace;
+    expect(trace?.phase).toBe('setup.P1 / read');
+    expect(trace?.error.name).toBe('ComparisonError');
+    expect(trace?.comparison?.firstDifference).toBe(0);
+    expect(trace?.comparison?.expected).not.toBe(trace?.comparison?.actual);
+    expect(trace?.messages.some(m => m.dir === 'out')).toBe(true);
+    expect(trace?.messages.at(-1)?.dir).toBe('in');
+    expect(JSON.parse(reportFile(report)).results[0].trace).toEqual(trace);
     expect(report.results.some((r) => r.status === 'skipped' && r.detail?.includes('stopped'))).toBe(true);
     expect(writes(board)).toHaveLength(1);
   });

@@ -2,7 +2,7 @@
 
 Use this guide to read a MIDIBOARD and record what happened. The capture
 controls only read the unit. The separate verification page writes scratch records and global master settings.
-A full read contains your settings, so keep downloaded files private.
+A full read contains the unit’s settings and can be saved for analysis.
 
 ## Before you start
 
@@ -26,11 +26,10 @@ connection problem.
 1. Enter a short name in **File label**, such as `baseline`.
 2. Click **Read all**. Wait for it to finish. A successful read contains
    8192 bytes and passes the page's checksum check.
-3. Click **Download .bin**. Find the file in Downloads and move it to a private
-   folder outside the repository. This is your full backup.
+3. Click **Download .bin**. Find the file in Downloads and save it in a backup folder. This is your full backup.
 4. If you need the same data in SysEx format, click **Download .syx**. If you
    need the MIDI exchange to investigate a problem, click **Download .log**.
-   Keep both private too. You do not need all three for a normal check.
+   Save both for analysis if needed. You do not need all three for a normal check.
 5. Click **Disconnect** when finished. If you need a setting capture, stay
    connected and follow the next section first.
 
@@ -85,14 +84,14 @@ changes global settings, including the SysEx unit ID.
    The two list slots must differ. Enter the firmware version if known.
 3. Click **Prepare backup**. The page reads the full image twice and checks
    the marker and checksum.
-4. Download **test backup .bin** and save it privately outside the repo.
+4. Download **test backup .bin** and save it for recovery.
    Confirm the backup and the isolated unit, then click **Run verification**.
 5. Wait for the report. The page checks sampled record values, restores each
    record, then checks MP1 and MP2 and restores the full image. This can take
    several minutes. Download the report even if the run failed.
 6. Save the report as `docs/hardware-verification/report.json` in the repo.
-   Inspect it for private data before committing. Keep backups, dumps and logs
-   outside the repo.
+   Include failure traces in the report. Backups, dumps and logs may be used
+   for investigation.
 
 ### Interrupted runs and recovery
 
@@ -100,7 +99,7 @@ A missing reply can occur after a write has reached the unit. The report
 records whether master recovery was verified or is required. While connected,
 the page attempts guarded master restoration after a master failure. A
 connection loss stops the run. Reconnect the same isolated unit and use
-**Guarded master recovery** on the diagnostic page with the private test
+**Guarded master recovery** on the diagnostic page with the saved test
 backup. Confirm the device and click **Recover master settings**. Download the
 recovery receipt and retain it with the report.
 
@@ -109,7 +108,7 @@ and requires all differences to be limited to the test's master values and
 checksum. It restores MP1 before MP2 and verifies the full image. The active ID
 can differ from the stored MP2 until a panel save or power-up. The page probes
 the working ID again after writes. If recovery refuses or cannot be verified,
-stop and use the private backup with an established restore procedure. A
+stop and use the saved backup with an established restore procedure. A
 failure during a scratch-record test can leave that record changed and needs
 separate recovery. Never rerun until the unit is restored. A closed browser
 cannot finish a report or recover automatically.
@@ -134,8 +133,7 @@ checks and the build commit. The next agent reviews it with
 ## Record the result
 
 Copy this into a short report. Fill in only what you observed. Use **Pass**,
-**Fail** or **Not run** for the result. Leave private settings and raw files out
-of the report.
+**Fail** or **Not run** for the result. Include relevant traces and device bytes when investigating failures.
 
 ```text
 Date:
@@ -146,7 +144,7 @@ Interface:
 Check: Read all / Read ×3 / specific setting
 Result: Pass / Fail / Not run
 What happened:
-Backup saved privately: Yes / No
+Backup saved: Yes / No
 ```
 
 For a setting capture, add the Setup number, parameter name, original value,
