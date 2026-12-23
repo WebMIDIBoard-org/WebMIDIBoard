@@ -55,7 +55,7 @@ recovery receipt has a unique filename. See the
 [report guide](docs/hardware-verification/README.md) for reviewing a specific run.
 The full editor remains under construction. Physical
 verification is pending.
-The editor defines Setup, Instrument, Master and list models with schema-based range validation.
+The editor defines Setup, Instrument, Master and list models with schema-based range validation. Setup validation also checks item relationships and split ordering.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).
 
