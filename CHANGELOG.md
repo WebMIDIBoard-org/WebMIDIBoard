@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add Setup and Master record codecs that preserve the stored sign of zero note shifts.
+
 - Validate Setup item relationships, deletion context and split ordering.
 
 - Add typed device-memory models and schema-based range validation.
