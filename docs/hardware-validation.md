@@ -128,6 +128,19 @@ connection is lost during scratch testing, scratch restoration is not
 automatic after reconnect. Never rerun until the unit is restored. A closed
 browser cannot finish a report or recover automatically.
 
+The page's **Guarded master recovery** is not a scratch-record restore and
+will correctly refuse a full backup when scratch bytes differ. For an
+interrupted scratch write, keep the unit isolated and use an owner-approved,
+MIDIBOARD-compatible full Setup-memory restore tool with the exact saved
+8192-byte `.bin` backup. The capture page exports this raw image but does not
+write it back. Follow that tool's documented full-image procedure; do not
+improvise SysEx commands or use master recovery for this case. After restoring,
+read the full image again and compare it byte-for-byte with the saved backup,
+including the valid marker and checksum, before allowing another diagnostic.
+If no known-good full-image restore procedure is available, stop and contact
+the maintainer or qualified service rather than attempting an unverified
+restore.
+
 ### Scope and limits
 
 The source-derived catalog checks stored Setup fields and item references,

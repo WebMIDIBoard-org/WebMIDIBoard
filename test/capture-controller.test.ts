@@ -48,6 +48,30 @@ describe('CaptureController (scaffold)', () => {
     }
   });
 
+  it('reports codec setup failures without calling them mismatches', async () => {
+    const controller = new CaptureController(
+      new MockBoardTransport(),
+      { isMock: true },
+    );
+    try {
+      await controller.connect();
+      await controller.prepareVerification();
+      await controller.runVerification(
+        { setup: 0, instrument: 89, list: 9, arp: 10 },
+        true,
+        true,
+        undefined,
+        { checks: ['codec'] },
+      );
+
+      expect(controller.snapshot.verificationReport?.outcome).toBe('failed');
+      expect(controller.snapshot.verificationStatus).toContain('Diagnostic setup failed');
+      expect(controller.snapshot.verificationStatus).not.toContain('mismatch');
+    } finally {
+      controller.close();
+    }
+  });
+
   it('retains distinct reports and receipts across consecutive runs', async () => {
     const controller = new CaptureController(new MockBoardTransport({ allowWrites: true }), { isMock: true });
     await controller.connect();

@@ -68,6 +68,9 @@ function reviewV3(report, errors, counts) {
       new Set(checks).size !== checks.length) {
     errors.push('Invalid selected checks.');
   }
+  if (report.mode === 'hardware' && !checks.includes('production-write')) {
+    errors.push('Hardware sign-off requires the production-write check.');
+  }
   if (!['boundaries', 'all'].includes(report.coverage)) errors.push('Invalid production-write coverage.');
   if (report.mode !== 'hardware') errors.push('Report is not from physical hardware.');
   if (!/^[a-f0-9]{7,40}$/i.test(report.appCommit ?? '')) errors.push('Missing deployed commit SHA.');

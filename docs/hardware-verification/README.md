@@ -32,6 +32,8 @@ against independent catalog expectations; `production-write` results use the
 guarded write path and include scratch and master restoration. `write`,
 `read-back`, and `restore` phases separate transport from verification and
 recovery outcomes. Codec-only reports do not claim master coverage.
+The hardware report reviewer requires `production-write` for hardware
+sign-off; a codec-only hardware report is not a complete hardware validation.
 The write gate remains recovery-required throughout a production-write run,
 including between acknowledged writes and across page reloads. It clears only
 after a full-image comparison verifies restoration. A baseline mismatch before

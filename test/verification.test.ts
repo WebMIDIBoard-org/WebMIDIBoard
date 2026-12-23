@@ -81,7 +81,8 @@ describe('verification runner', () => {
     expect(report.results.filter(result => result.check === 'codec' && result.status === 'fail')).toHaveLength(0);
     expect(report.results.every(result => result.phase === 'codec')).toBe(true);
     expect(writes(board)).toHaveLength(0);
-    expect(reviewReport({ ...report, mode: 'hardware', appCommit: 'abcdef1234567' }).errors).toEqual([]);
+    expect(reviewReport({ ...report, mode: 'hardware', appCommit: 'abcdef1234567' }).errors)
+      .toContain('Hardware sign-off requires the production-write check.');
   });
 
   it('records codec mismatches and continues checking later samples', async () => {
@@ -339,6 +340,99 @@ describe('verification runner', () => {
     expect(reviewReport({ ...report, mode: 'hardware', appCommit: 'abcdef1234567' }).errors)
       .toContain('Run failed or was incomplete.');
     expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(false);
+  });
+
+  it('keeps a failed scratch-image read failed after scratch recovery', async () => {
+    class DropScratchImageReadBoard extends MockBoardTransport {
+      private dropFullReads = false;
+      private fullReads = 0;
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          if (this.dropFullReads && message[4] === MSG_WRITE && writeOffset(message) === 0) {
+            this.fullReads++;
+            if (this.fullReads === 2) {
+              this.dropFullReads = false;
+              return;
+            }
+          }
+          callback(message);
+        });
+      }
+      armScratchImageRead(): void {
+        this.dropFullReads = true;
+        this.fullReads = 0;
+      }
+    }
+    const board = new DropScratchImageReadBoard({ allowWrites: true });
+    const { backup } = await setupBoard(board);
+    const gate = reviewedGate(backup);
+    vi.useFakeTimers();
+    try {
+      const reportPromise = runVerification(
+        board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey,
+        message => {
+          if (message === 'Restoring arp scratch record…') board.armScratchImageRead();
+        },
+      );
+      await vi.runAllTimersAsync();
+      const report = await reportPromise;
+      const imageResult = report.results.find(result =>
+        result.check === 'production-write' && result.id === 'scratch.image',
+      );
+
+      expect(report.outcome).toBe('failed');
+      expect(imageResult?.status).toBe('fail');
+      expect(imageResult?.phase).toBe('read-back');
+      expect(imageResult?.detail).toContain('Read timed out after 2000 ms');
+      expect(report.results.filter(result => result.id.startsWith('master.'))
+        .every(result => result.status === 'skipped')).toBe(true);
+      expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('labels a timeout during the pre-write full-image check as a write failure', async () => {
+    class DropPreWriteImageReadBoard extends MockBoardTransport {
+      private armed = false;
+      private fullReads = 0;
+      private dropped = false;
+      armPreWriteRead(): void { this.armed = true; }
+      override onMessage(callback: (message: Uint8Array) => void): () => void {
+        return super.onMessage(message => {
+          if (this.armed && !this.dropped && message[4] === MSG_WRITE &&
+              writeOffset(message) === 0 && ++this.fullReads === 2) {
+            this.dropped = true;
+            return;
+          }
+          callback(message);
+        });
+      }
+    }
+    const board = new DropPreWriteImageReadBoard({ allowWrites: true });
+    const { backup } = await setupBoard(board);
+    vi.useFakeTimers();
+    try {
+      const reportPromise = runVerification(
+        board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey,
+        message => {
+          if (message === 'Checking the prepared baseline…') board.armPreWriteRead();
+        },
+      );
+      await vi.runAllTimersAsync();
+      const report = await reportPromise;
+      const failedWrite = report.results.find(result =>
+        result.check === 'production-write' && result.id === 'setup.P1' &&
+        result.status === 'fail',
+      );
+
+      expect(failedWrite?.phase).toBe('write');
+      expect(failedWrite?.detail).toContain('Could not verify the live image before writing');
+      expect(failedWrite?.detail).toContain('Read timed out after 2000 ms');
+      expect(report.outcome).toBe('failed');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

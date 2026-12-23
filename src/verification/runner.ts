@@ -1,7 +1,7 @@
 import type { MidiTransport } from '../transport';
 import { REGION_START, CHECKSUM_OFFSET, computeNvrsumRange, nvrsumMatches } from '../sysex';
 import { readAll } from '../sync/read-all';
-import { writeRegion } from '../sync/write-region';
+import { RegionWriteError, writeRegion } from '../sync/write-region';
 import type { WriteGate } from '../sync/write-gate';
 import { ComparisonError, traceVerification, type FailureTrace } from './trace';
 import { PROBES, type Group, type Probe } from './catalog';
@@ -161,6 +161,7 @@ function boundarySamples(probe: Probe, coverage: VerificationCoverage): readonly
 }
 
 function writeFailurePhase(error: unknown, fallback: VerificationPhase): VerificationPhase {
+  if (error instanceof RegionWriteError && error.code === 'preflight') return 'write';
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes('Read-back mismatch') || message.startsWith('Read timed out')) return 'read-back';
   return fallback;
@@ -558,7 +559,7 @@ export async function runVerification(
         const imageResult = results.find(item =>
           item.check === 'production-write' && item.id === 'scratch.image',
         );
-        if (imageResult) {
+        if (imageResult?.status === 'skipped') {
           imageResult.phase = 'read-back';
           imageResult.status = 'pass';
         }

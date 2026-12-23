@@ -31,22 +31,26 @@ export type RegionWriteErrorCode =
   | 'validation'
   | 'timeout'
   | 'disconnected'
+  | 'preflight'
   | 'mismatch'
   | 'malformed';
 
 export class RegionWriteError extends Error {
   readonly code: RegionWriteErrorCode;
   readonly comparison?: { firstDifference: number; expected: string; actual: string };
+  readonly cause?: unknown;
 
   constructor(
     code: RegionWriteErrorCode,
     message: string,
     comparison?: { firstDifference: number; expected: string; actual: string },
+    cause?: unknown,
   ) {
     super(message);
     this.name = 'RegionWriteError';
     this.code = code;
     this.comparison = comparison;
+    this.cause = cause;
   }
 }
 
@@ -323,7 +327,12 @@ export async function writeRegion(
     });
   } catch (error) {
     options.gate.finishWrite(deviceKey, scope);
-    throw error;
+    throw new RegionWriteError(
+      'preflight',
+      `Could not verify the live image before writing: ${error instanceof Error ? error.message : String(error)}`,
+      undefined,
+      error,
+    );
   }
   if (!equal(actualBaseline, expectedBaseline)) {
     options.gate.finishWrite(deviceKey, scope);

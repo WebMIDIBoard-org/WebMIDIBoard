@@ -402,7 +402,10 @@ export class CaptureController {
           ),
         );
       const codecFailed = report.results.some(result =>
-        result.check === 'codec' && result.status === 'fail',
+        result.check === 'codec' && result.id !== 'preflight' && result.status === 'fail',
+      );
+      const setupFailed = report.results.some(result =>
+        result.id === 'preflight' && result.status === 'fail',
       );
       this.verificationStatus = report.masterRecovery === 'required'
         ? 'Master recovery is required. Reconnect the same isolated unit and use guarded recovery with the saved backup.'
@@ -412,6 +415,8 @@ export class CaptureController {
             ? report.checks.includes('production-write')
               ? 'Codec check found a mismatch; production writes completed and the full image was restored. Download the report.'
               : 'Codec check found a mismatch. No device write was sent; download the report.'
+            : setupFailed
+              ? 'Diagnostic setup failed. No device write was sent; check the report details.'
             : report.checks.includes('production-write')
               ? 'Verification finished and the full image was restored. Download the report.'
               : 'Codec check finished without device writes. Download the report.';

@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Preserve failed restoration results after follow-up recovery, leave the gate
   usable after a no-write baseline mismatch, and report codec-only failures
   separately from production-write failures.
+- Keep failed scratch-image reads failed after recovery, distinguish pre-write
+  read failures from read-back failures, and require production-write coverage
+  for hardware report sign-off.
 
 - Require a validated, acknowledged full backup and scoped write eligibility
   before live writes; clear recovery-required state only after reviewed,
