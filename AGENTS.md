@@ -54,6 +54,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
 | `src/verification/` | Source-derived record probes, guarded master checks and recovery, backup preparation, acknowledged writes, and report runner. |
 | `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes). |
+| `src/schema/` | Shared parameter descriptors and Master and list fields. |
 | `src/ui/diagnostics/capture/` | Hardware capture and verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.log` downloads, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
@@ -68,7 +69,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 Do not assume these modules exist:
 
-- `src/schema` — typed device data model · `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor's schema-generated forms (`src/ui/diagnostics/` already contains capture and verification views; the shell step, plan 63, preserves their navigation) · `test/fixtures` — capture-derived test vectors.
+- `src/model` · `src/validation` — range and cross-field rules · `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor's schema-generated forms (`src/ui/diagnostics/` already contains capture and verification views).
 
 ### Root
 
