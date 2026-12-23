@@ -5,6 +5,8 @@
 
 export type { MidiTransport, MidiTransportState } from './interface';
 export { TransportStateError } from './interface';
+export type { FakeTransportOptions } from './fake';
+export { FakeTransport } from './fake';
 export type { MockExchange } from './mock';
 export { MockTransport } from './mock';
 export type {
