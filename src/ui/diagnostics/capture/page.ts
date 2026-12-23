@@ -106,6 +106,15 @@ export function createCapturePage(
   const firmwareInput = element('input', { attrs: {
     id: 'test-firmware', type: 'text', placeholder: 'e.g. 3.01', maxlength: '12',
   } });
+  const codecCheck = element('input', { attrs: { id: 'test-codec', type: 'checkbox' } });
+  codecCheck.checked = true;
+  const writeCheck = element('input', { attrs: { id: 'test-production-write', type: 'checkbox' } });
+  writeCheck.checked = true;
+  const coverageSelect = element('select', { attrs: { id: 'test-coverage' } });
+  coverageSelect.append(
+    element('option', { text: 'Boundary samples (recommended)', attrs: { value: 'boundaries' } }),
+    element('option', { text: 'All samples (long-running)', attrs: { value: 'all' } }),
+  );
   const savedInput = element('input', { attrs: { id: 'test-saved', type: 'checkbox' } });
   const globalInput = element('input', { attrs: { id: 'test-global', type: 'checkbox' } });
   const runButton = element('button', { text: 'Run verification' });
@@ -114,16 +123,19 @@ export function createCapturePage(
   const results = element('pre');
   testStatus.setAttribute('role', 'status');
   testSection.append(
-    element('h2', { text: 'Storage verification' }),
-    element('p', { text: 'Choose main-bank records. The two list slots must differ. The test also changes global master settings, including the SysEx unit ID. Connect only the intended unit and keep it idle. MIDI writes may bypass Memory Protect.' }),
+    element('h2', { text: 'Combined diagnostic' }),
+    element('p', { text: 'Choose either or both checks. Codec comparisons do not write to the device. Production-write checks use the production write path on selected scratch records, then test global master settings including the SysEx unit ID. Keep one isolated unit connected and idle. MIDI writes may bypass Memory Protect.' }),
     prepareButton, backupButton,
     labelFor('Setup', 'slot-setup'), slotInputs.setup,
     labelFor('Instrument', 'slot-instrument'), slotInputs.instrument,
     labelFor('MIDI list', 'slot-list'), slotInputs.list,
     labelFor('Arpeggiator list', 'slot-arp'), slotInputs.arp,
     labelFor('Firmware version (optional)', 'test-firmware'), firmwareInput,
+    codecCheck, labelFor('Compare codecs with independent expected bytes', 'test-codec'),
+    writeCheck, labelFor('Exercise production writes and guarded master transitions', 'test-production-write'),
+    labelFor('Production-write coverage', 'test-coverage'), coverageSelect,
     savedInput, labelFor('I saved the backup', 'test-saved'),
-    globalInput, labelFor('One isolated unit is connected and global changes are acceptable', 'test-global'),
+    globalInput, labelFor('One isolated unit is connected and production writes plus global changes are acceptable', 'test-global'),
     runButton, reportButton, testStatus, results,
   );
   const recoveryInput = element('input', { attrs: { id: 'recovery-file', type: 'file', accept: '.bin,application/octet-stream' } });
@@ -200,7 +212,10 @@ export function createCapturePage(
     for (const input of Object.values(slotInputs)) input.disabled = snapshot.busy;
     firmwareInput.disabled = snapshot.busy;
     savedInput.disabled = !snapshot.verificationReady;
-    globalInput.disabled = !snapshot.verificationReady;
+    codecCheck.disabled = snapshot.busy;
+    writeCheck.disabled = snapshot.busy;
+    coverageSelect.disabled = snapshot.busy || !writeCheck.checked;
+    globalInput.disabled = !snapshot.verificationReady || !writeCheck.checked;
     recoveryInput.disabled = snapshot.busy;
     recoveryConfirm.disabled = snapshot.busy || snapshot.transportState !== 'ready';
     recoverButton.disabled = snapshot.busy || snapshot.transportState !== 'ready' ||
@@ -210,14 +225,17 @@ export function createCapturePage(
     const valid = Object.entries(slots).every(([key, value]) => Number.isInteger(value) &&
       value >= 1 && value <= (key === 'setup' ? 99 : key === 'instrument' ? 89 : 10)) &&
       slots.list !== slots.arp;
-    runButton.disabled = !snapshot.verificationReady || !savedInput.checked || !globalInput.checked || !valid;
+    const checksSelected = codecCheck.checked || writeCheck.checked;
+    runButton.disabled = !snapshot.verificationReady || !savedInput.checked ||
+      (writeCheck.checked && !globalInput.checked) || !checksSelected || !valid;
     reportButton.disabled = !snapshot.verificationReport || snapshot.busy;
     testStatus.textContent = snapshot.verificationStatus;
     if (lastReport !== snapshot.verificationReport) {
       lastReport = snapshot.verificationReport;
       results.textContent = lastReport ? lastReport.outcome + '\n' +
-        lastReport.results.map((r) => r.id + (r.sample === undefined ? '' : ' [' + r.sample + ']') +
-          ' ' + r.status + (r.detail ? ' — ' + r.detail : '')).join('\n') : '';
+        lastReport.results.map((r) => r.check + ' / ' + r.id +
+          (r.sample === undefined ? '' : ' [' + r.sample + ']') + ' ' + r.phase + ' ' + r.status +
+          (r.detail ? ' — ' + r.detail : '')).join('\n') : '';
     }
     results.hidden = !lastReport;
   }
@@ -309,7 +327,7 @@ export function createCapturePage(
   for (const input of Object.values(slotInputs)) {
     input.addEventListener('input', () => renderTestControls(controller.snapshot));
   }
-  for (const input of [savedInput, globalInput, recoveryInput, recoveryConfirm]) {
+  for (const input of [codecCheck, writeCheck, coverageSelect, savedInput, globalInput, recoveryInput, recoveryConfirm]) {
     input.addEventListener('change', () => renderTestControls(controller.snapshot));
   }
   recoverButton.addEventListener('click', async () => {
@@ -335,7 +353,13 @@ export function createCapturePage(
   });
   runButton.addEventListener('click', () => {
     if (runButton.disabled) return;
-    void controller.runVerification(readSlots(), savedInput.checked, globalInput.checked, firmwareInput.value.trim());
+    void controller.runVerification(readSlots(), savedInput.checked, globalInput.checked, firmwareInput.value.trim(), {
+      checks: [
+        ...(codecCheck.checked ? ['codec' as const] : []),
+        ...(writeCheck.checked ? ['production-write' as const] : []),
+      ],
+      coverage: coverageSelect.value === 'all' ? 'all' : 'boundaries',
+    });
     savedInput.checked = false;
     globalInput.checked = false;
   });

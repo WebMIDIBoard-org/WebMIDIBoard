@@ -7,6 +7,7 @@ import { V3_KMSI_OFFSET } from './read-all';
 export type WriteScope =
   | 'ordinary-save'
   | 'diagnostic-scratch'
+  | 'diagnostic-recovery'
   | 'master-recovery';
 
 export type WriteGateErrorCode =
@@ -112,7 +113,9 @@ type PersistedGateRecord = {
   recoveryRequired?: boolean;
 };
 
-const SCOPES: readonly WriteScope[] = ['ordinary-save', 'diagnostic-scratch', 'master-recovery'];
+const SCOPES: readonly WriteScope[] = [
+  'ordinary-save', 'diagnostic-scratch', 'diagnostic-recovery', 'master-recovery',
+];
 
 export class WriteGate {
   private readonly storage: WriteGateStorage | null;
@@ -179,7 +182,7 @@ export class WriteGate {
     if (Object.values(device.scopes).some((review) => review?.inProgress)) {
       throw new WriteGateError('write-in-progress', 'A backup cannot be reviewed during an active device write.');
     }
-    if (device.recoveryRequired && scope !== 'master-recovery') {
+    if (device.recoveryRequired && scope !== 'master-recovery' && scope !== 'diagnostic-recovery') {
       throw new WriteGateError(
         'recovery-required',
         'Recovery is required after an uncertain write for this device.',
@@ -206,7 +209,7 @@ export class WriteGate {
       this.migrateLegacy(deviceKey, backup);
     }
     const device = this.devices[this.validateDeviceKey(deviceKey)];
-    if (device?.recoveryRequired && scope !== 'master-recovery') {
+    if (device?.recoveryRequired && scope !== 'master-recovery' && scope !== 'diagnostic-recovery') {
       throw new WriteGateError('recovery-required', 'Recovery is required after an uncertain write for this device.');
     }
     const review = device?.scopes[scope];
@@ -252,9 +255,12 @@ export class WriteGate {
   }
 
   clearRecovery(deviceKey: string, backup: ArrayLike<number>): void {
-    this.assertCanWrite(deviceKey, 'master-recovery', backup);
     const device = this.devices[this.validateDeviceKey(deviceKey)];
-    const recoveryReview = device.scopes['master-recovery'];
+    const recoveryScope: WriteScope = device?.scopes['diagnostic-recovery']?.inProgress
+      ? 'diagnostic-recovery'
+      : 'master-recovery';
+    this.assertCanWrite(deviceKey, recoveryScope, backup);
+    const recoveryReview = device.scopes[recoveryScope];
     if (!recoveryReview?.inProgress) {
       throw new WriteGateError(
         'recovery-not-in-progress',

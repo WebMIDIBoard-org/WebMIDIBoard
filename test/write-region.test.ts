@@ -53,6 +53,31 @@ describe('production region writes', () => {
     expect(write?.[2]).toBe(0x40);
   });
 
+  it('uses the reviewed backup for the gate and the evolving image for subsequent writes', async () => {
+    const backup = makeValidRegion();
+    const fake = new FakeTransport({ memory: backup });
+    const gate = openGate(backup);
+    const first = Uint8Array.from(backup);
+    first[0x20] = 0x81;
+    let checksum = computeNvrsumRange(first, 0, CHECKSUM_COVERED);
+    first[CHECKSUM_OFFSET] = checksum & 0xff;
+    first[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const second = Uint8Array.from(first);
+    second[0x21] = 0x42;
+    checksum = computeNvrsumRange(second, 0, CHECKSUM_COVERED);
+    second[CHECKSUM_OFFSET] = checksum & 0xff;
+    second[CHECKSUM_OFFSET + 1] = checksum >> 8;
+
+    await writeRegion(fake, 0x2020, [0x81], 0x32, {
+      gate, backup, deviceKey, scope: 'ordinary-save',
+    });
+    await writeRegion(fake, 0x2021, [0x42], 0x32, {
+      gate, backup, expectedImage: first, deviceKey, scope: 'ordinary-save',
+    });
+
+    expect(fake.memory).toEqual(second);
+  });
+
   it('applies allowedReplyIds to the full-image baseline read', async () => {
     const original = makeValidRegion();
     const pending = Uint8Array.from(original);

@@ -1,13 +1,13 @@
 import type { MidiTransport } from '../transport';
-import { REGION_START } from '../sysex';
-import { readAll, readChunk } from '../sync/read-all';
-import { SyncError } from '../sync/errors';
-import { writeMemory } from './transport';
+import { REGION_START, CHECKSUM_OFFSET, computeNvrsumRange, nvrsumMatches } from '../sysex';
+import { readAll } from '../sync/read-all';
+import { writeRegion } from '../sync/write-region';
+import type { WriteGate } from '../sync/write-gate';
 import { ComparisonError, traceVerification, type FailureTrace } from './trace';
-import { PROBES, type Group } from './catalog';
+import { PROBES, type Group, type Probe } from './catalog';
 import { MASTER_SAMPLES, readMasterImage, recoverMaster, validateMasterBackup, writeMasterByte } from './master';
 import { diagnosticRunId } from './report-name';
-import type { WriteGate } from '../sync/write-gate';
+import { encodeProbeModel } from './codec-check';
 
 export interface ScratchSlots {
   setup: number;
@@ -15,18 +15,33 @@ export interface ScratchSlots {
   list: number;
   arp: number;
 }
+
+export type DiagnosticCheck = 'codec' | 'production-write';
+export type VerificationPhase = 'codec' | 'write' | 'read-back' | 'restore';
+export type VerificationCoverage = 'boundaries' | 'all';
+
+export interface VerificationOptions {
+  checks?: readonly DiagnosticCheck[];
+  coverage?: VerificationCoverage;
+}
+
 export interface TestResult {
   id: string;
   name: string;
   status: 'pass' | 'fail' | 'skipped';
+  check: DiagnosticCheck;
+  phase: VerificationPhase;
   sample?: number;
   detail?: string;
   trace?: FailureTrace;
 }
+
 export interface VerificationReport {
-  format: 'webmidiboard-verification-v2';
+  format: 'webmidiboard-verification-v3';
   runId: string;
   backupFile?: string;
+  checks: DiagnosticCheck[];
+  coverage: VerificationCoverage;
   masterRecovery: 'not-needed' | 'verified' | 'required';
   started: string;
   finished: string;
@@ -59,14 +74,37 @@ export function scratchOffsets(slots: ScratchSlots): Record<Group, number> {
 
 const GROUPS: readonly Group[] = ['setup', 'instrument', 'list', 'arp'];
 const SIZES: Record<Group, number> = { setup: 18, instrument: 32, list: 30, arp: 30 };
+const DEFAULT_OPTIONS: Required<VerificationOptions> = {
+  checks: ['codec', 'production-write'],
+  coverage: 'boundaries',
+};
 
-function equal(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((value, i) => value === b[i]);
+function equal(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
-function template(group: Group, baseline: Uint8Array, offset: number): Uint8Array {
+function template(
+  group: Group,
+  baseline: Uint8Array,
+  offset: number,
+  codecSafe = false,
+): Uint8Array {
   const record = baseline.slice(offset, offset + SIZES[group]);
-  // Use valid list headers and populated arp slots for field probes.
+  if (codecSafe) {
+    record.fill(0x55);
+    if (group === 'setup') {
+      record.set([2, 3, 4, 5, 6, 7, 8, 9], 0);
+      record[8] = 39;
+      record[9] = 51;
+      record[15] = 0x55;
+      record[16] = 0x4f;
+      record[17] = 85;
+    }
+    if (group === 'instrument') record[3] = 0x05;
+    if (group === 'list') { record[0] = 28; record[1] = 5; }
+  }
   if (group === 'list') { record[0] = 28; record[1] = 0; }
   if (group === 'arp') {
     record.fill(0);
@@ -78,200 +116,459 @@ function template(group: Group, baseline: Uint8Array, offset: number): Uint8Arra
   return record;
 }
 
+function withRecord(image: Uint8Array, offset: number, record: Uint8Array): Uint8Array {
+  const next = Uint8Array.from(image);
+  next.set(record, offset);
+  const checksum = computeNvrsumRange(next, 0, CHECKSUM_OFFSET);
+  next[CHECKSUM_OFFSET] = checksum & 0xff;
+  next[CHECKSUM_OFFSET + 1] = checksum >> 8;
+  return next;
+}
+
+function result(
+  check: DiagnosticCheck,
+  id: string,
+  name: string,
+  phase: VerificationPhase,
+  sample?: number,
+  status: TestResult['status'] = 'skipped',
+  detail?: string,
+): TestResult {
+  return {
+    check, id, name, phase, status,
+    ...(sample === undefined ? {} : { sample }),
+    ...(detail ? { detail } : {}),
+  };
+}
+
+function findResult(
+  results: TestResult[],
+  check: DiagnosticCheck,
+  id: string,
+  sample?: number,
+): TestResult {
+  const found = results.find(item =>
+    item.check === check && item.id === id && item.sample === sample,
+  );
+  if (!found) throw new Error(`Missing ${check} result ${id}${sample === undefined ? '' : `:${sample}`}.`);
+  return found;
+}
+
+function boundarySamples(probe: Probe, coverage: VerificationCoverage): readonly number[] {
+  return coverage === 'all'
+    ? probe.samples
+    : [...new Set([probe.samples[0], probe.samples.at(-1)!])];
+}
+
+function writeFailurePhase(error: unknown, fallback: VerificationPhase): VerificationPhase {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes('Read-back mismatch') || message.startsWith('Read timed out')) return 'read-back';
+  return fallback;
+}
+
+function validateCodecImage(image: Uint8Array): void {
+  if (image.length !== 8192 || !nvrsumMatches(image) ||
+      String.fromCharCode(...image.subarray(8110, 8114)) !== 'KMSI') {
+    throw new Error('A valid v3 8192-byte backup is required.');
+  }
+}
+
+function appendFailure(
+  trace: ReturnType<typeof traceVerification>,
+  target: TestResult,
+  error: unknown,
+  phase: VerificationPhase,
+  detail?: string,
+): void {
+  target.status = 'fail';
+  target.phase = phase;
+  target.detail = detail ?? (error instanceof Error ? error.message : String(error));
+  target.trace = trace.failure(error, `${target.id} / ${phase}`);
+}
+
 /**
- * Probe each source-derived field by writing a scratch record, reading it back,
- * and comparing every record byte. Stop all writes on any failure. Restore
- * each record after its group, then test and restore the master bytes. Verify
- * the complete image at the end.
+ * Run the selected offline codec comparisons and guarded production-write
+ * checks. Codec expectations come from the independent probe catalog.
  */
 export async function runVerification(
-  inputTransport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
-  identity: { appVersion: string; appCommit: string; mode: 'hardware' | 'mock'; firmwareVersion?: string | null; backupFile?: string },
+  inputTransport: MidiTransport,
+  mp2: number,
+  slots: ScratchSlots,
+  backup: Uint8Array,
+  identity: {
+    appVersion: string;
+    appCommit: string;
+    mode: 'hardware' | 'mock';
+    firmwareVersion?: string | null;
+    backupFile?: string;
+  },
   gate: WriteGate,
   deviceKey: string,
   progress?: (message: string) => void,
+  requestedOptions: VerificationOptions = {},
 ): Promise<VerificationReport> {
   const trace = traceVerification(inputTransport);
   const transport = trace.transport;
   const started = new Date().toISOString();
+  const checks = [...new Set(requestedOptions.checks ?? DEFAULT_OPTIONS.checks)];
+  const coverage = requestedOptions.coverage ?? DEFAULT_OPTIONS.coverage;
+  const baseline = Uint8Array.from(backup);
   const results: TestResult[] = [];
   const report: VerificationReport = {
-    format: 'webmidiboard-verification-v2', runId: diagnosticRunId(started), masterRecovery: 'not-needed', started, finished: '',
-    appVersion: identity.appVersion, appCommit: identity.appCommit, mode: identity.mode,
+    format: 'webmidiboard-verification-v3',
+    runId: diagnosticRunId(started),
     ...(identity.backupFile ? { backupFile: identity.backupFile } : {}),
+    checks,
+    coverage,
+    masterRecovery: 'not-needed',
+    started,
+    finished: '',
+    appVersion: identity.appVersion,
+    appCommit: identity.appCommit,
     firmwareVersion: identity.firmwareVersion && /^\d{1,3}(?:\.\d{1,3}){0,2}$/.test(identity.firmwareVersion)
       ? identity.firmwareVersion : null,
-    slots: { ...slots }, outcome: 'failed', results,
-    scope: 'Source-derived scratch-record storage and MIDI read-back, using sampled values.',
+    mode: identity.mode,
+    slots: { ...slots },
+    outcome: 'failed',
+    scope: checks.includes('production-write')
+      ? `Independent codec comparisons and ${coverage}-coverage production writes on selected scratch records.`
+      : 'Independent codec comparisons on selected scratch-record templates; no device writes.',
     limitations: [
-      'Does not observe the panel, runtime MIDI output, or editor codecs.',
+      'Does not observe the panel, runtime MIDI output, or physical controls.',
       'Setup positions P3–P9 and P15–P19 have no stored fields.',
-      'Master checks verify stored bytes. The active SysEx ID may change at panel save or power-up.',
-      'A disconnected master test requires guarded recovery on the same isolated unit.',
-
-      'Only main-bank scratch records are exercised. Auxiliary banks and all slots are not tested.',
-      'List capture, item operations, protect switch behavior and physical controls require separate checks.',
-      'A failed or interrupted run may leave a scratch record changed. Keep the saved backup.',
+      'Only selected main-bank scratch records are exercised. Auxiliary banks and all slots are not tested.',
+      'A failed or interrupted live write requires inspection and recovery before further checks.',
+      ...(checks.includes('production-write') ? [
+        'Master checks verify stored bytes. The active SysEx ID may change at panel save or power-up.',
+        'A disconnected master test requires guarded recovery on the same isolated unit.',
+      ] : []),
     ],
+    results,
   };
-  const pending: TestResult[] = [];
-  for (const p of PROBES) {
-    if (p.unavailable) {
-      pending.push({ id: p.group + '.' + p.id, name: p.name, status: 'skipped', detail: p.unavailable });
-    } else {
-      for (const sample of p.samples) {
-        pending.push({ id: p.group + '.' + p.id, name: p.name, sample, status: 'skipped' });
+
+  for (const probe of PROBES) {
+    if (probe.group === 'master') continue;
+    if (checks.includes('codec')) {
+      if (probe.unavailable) {
+        results.push(result('codec', `${probe.group}.${probe.id}`, probe.name, 'codec',
+          undefined, 'skipped', probe.unavailable));
+      } else {
+        for (const sample of probe.samples) {
+          results.push(result('codec', `${probe.group}.${probe.id}`, probe.name, 'codec', sample));
+        }
+      }
+    }
+    if (checks.includes('production-write')) {
+      if (probe.unavailable) {
+        results.push(result('production-write', `${probe.group}.${probe.id}`, probe.name, 'write',
+          undefined, 'skipped', probe.unavailable));
+      } else if (probe.apply) {
+        for (const sample of boundarySamples(probe, coverage)) {
+          results.push(result('production-write', `${probe.group}.${probe.id}`, probe.name, 'write', sample));
+        }
       }
     }
   }
-  for (const group of GROUPS) pending.push({
-    id: group + '.restore', name: 'Restore ' + group + ' scratch record', status: 'skipped',
-  });
-  pending.push({ id: 'scratch.image', name: 'Full image after scratch restoration', status: 'skipped' });
-  for (const key of ['MP1', 'MP2'] as const) {
-    for (const sample of MASTER_SAMPLES[key]) {
-      pending.push({ id: 'master.' + key, name: key + ' stored value', sample, status: 'skipped' });
-    }
-  }
-  pending.push({ id: 'master.restore', name: 'Restore master settings', status: 'skipped' });
-  pending.push({ id: 'image.restore', name: 'Full image restoration', status: 'skipped' });
-  results.push(...pending);
-  let active: TestResult | undefined;
-  let masterStarted = false;
-  let writeStarted = false;
-  let gateStarted = false;
-  let phase: 'write' | 'read' | undefined;
-  const baseline = Uint8Array.from(backup);
-  try {
-    const offsets = scratchOffsets(slots);
-    validateMasterBackup(baseline);
-    gate.beginWrite(deviceKey, 'diagnostic-scratch', baseline);
-    gateStarted = true;
-    progress?.('Checking the prepared baseline…');
-    const current = await readAll(transport, { mp2 });
-    if (!equal(current, baseline)) throw new Error('Memory changed since preparation. No writes sent.');
+  if (checks.includes('production-write')) {
     for (const group of GROUPS) {
-      const offset = offsets[group], address = REGION_START + offset;
-      const original = baseline.slice(offset, offset + SIZES[group]);
-      for (const p of PROBES.filter((candidate) => candidate.group === group && candidate.apply)) {
-        for (const sample of p.samples) {
-          active = results.find((r) => r.id === group + '.' + p.id && r.sample === sample);
-          if (!active) throw new Error('Missing test result.');
-          progress?.('Testing ' + active.id + ' (' + sample + ')');
-          const expected = template(group, baseline, offset);
-          p.apply!(expected, sample);
-          phase = 'write';
-          writeStarted = true;
-          await writeMemory(transport, address, expected, mp2);
-          phase = 'read';
-          const actual = await readChunk(transport, address, expected.length, mp2, 2000);
-          if (!equal(expected, actual)) throw new ComparisonError('Scratch record read-back differs.', expected, actual);
-          active.status = 'pass';
-          phase = undefined;
+      results.push(result('production-write', `${group}.restore`, `Restore ${group} scratch record`, 'restore'));
+    }
+    results.push(result('production-write', 'scratch.image', 'Full image after scratch restoration', 'read-back'));
+    for (const key of ['MP1', 'MP2'] as const) {
+      for (const sample of MASTER_SAMPLES[key]) {
+        results.push(result('production-write', `master.${key}`, `${key} stored value`, 'write', sample));
+      }
+    }
+    results.push(result('production-write', 'master.restore', 'Restore master settings', 'restore'));
+    results.push(result('production-write', 'image.restore', 'Full image restoration', 'read-back'));
+  }
+
+  let offsets: Record<Group, number> | undefined;
+  let active: TestResult | undefined;
+  let currentImage: Uint8Array = Uint8Array.from(baseline);
+  let attemptedImage: Uint8Array | undefined;
+  const touchedGroups = new Set<Group>();
+  let writeStarted = false;
+  let masterStarted = false;
+
+  try {
+    if (checks.length === 0 || checks.some(check => check !== 'codec' && check !== 'production-write')) {
+      throw new Error('Select at least one supported diagnostic check.');
+    }
+    if (coverage !== 'boundaries' && coverage !== 'all') throw new Error('Invalid production-write coverage.');
+    validateCodecImage(baseline);
+    offsets = scratchOffsets(slots);
+
+    if (checks.includes('codec')) {
+      for (const probe of PROBES) {
+        const group = probe.group;
+        if (group === 'master') continue;
+        const samples = probe.unavailable ? [undefined] : probe.samples;
+        for (const sample of samples) {
+          const item = findResult(results, 'codec', `${group}.${probe.id}`, sample);
+          if (sample === undefined || !probe.apply) continue;
+          active = item;
+          try {
+            const original = template(group, baseline, offsets[group], true);
+            const expected = Uint8Array.from(original);
+            probe.apply(expected, sample);
+            const actual = encodeProbeModel(group, probe, sample, original);
+            if (!equal(expected, actual)) {
+              throw new ComparisonError('Codec output differs from independent expected bytes.', expected, actual);
+            }
+            item.status = 'pass';
+          } catch (error) {
+            appendFailure(trace, item, error, 'codec',
+              error instanceof Error ? error.message : String(error));
+          }
           active = undefined;
         }
       }
-      active = results.find((r) => r.id === group + '.restore');
-      progress?.('Restoring ' + group + ' scratch record…');
-      phase = 'write';
-      writeStarted = true;
-      await writeMemory(transport, address, original, mp2);
-      phase = 'read';
-      const restored = await readChunk(transport, address, original.length, mp2, 2000);
-      if (!equal(original, restored)) throw new ComparisonError('Scratch record restoration differs.', original, restored);
-      active!.status = 'pass';
-      phase = undefined;
-      active = undefined;
     }
-    active = results.find((r) => r.id === 'scratch.image');
-    progress?.('Verifying the restored scratch image…');
-    const scratchImage = await readAll(transport, { mp2 });
-    if (!equal(baseline, scratchImage)) {
-      throw new ComparisonError('Full memory image differs from the backup.', baseline, scratchImage);
-    }
-    active!.status = 'pass';
-    active = undefined;
-    let expected: Uint8Array = Uint8Array.from(baseline);
-    for (const key of ['MP1', 'MP2'] as const) {
-      for (const sample of MASTER_SAMPLES[key]) {
-        active = results.find((r) => r.id === 'master.' + key && r.sample === sample);
-        if (!active) throw new Error('Missing master result.');
-        progress?.('Testing ' + key + ' (' + sample + ')');
-        masterStarted = true;
+
+    if (checks.includes('production-write')) {
+      validateMasterBackup(baseline);
+      gate.assertCanWrite(deviceKey, 'diagnostic-scratch', baseline);
+      gate.assertCanWrite(deviceKey, 'master-recovery', baseline);
+      progress?.('Checking the prepared baseline…');
+      const live = await readAll(transport, { mp2 });
+      if (!equal(live, baseline)) {
+        gate.markUncertain(deviceKey, 'diagnostic-scratch');
+        throw new Error('Memory changed since preparation. No writes sent.');
+      }
+
+      for (const group of GROUPS) {
+        const offset = offsets[group];
+        const address = REGION_START + offset;
+        const original = baseline.slice(offset, offset + SIZES[group]);
+        const probes = PROBES.filter(candidate => candidate.group === group && candidate.apply);
+        for (const probe of probes) {
+          for (const sample of boundarySamples(probe, coverage)) {
+            active = findResult(results, 'production-write', `${group}.${probe.id}`, sample);
+            progress?.(`Writing ${active.id} (${sample})`);
+            const expectedRecord = template(group, baseline, offset);
+            probe.apply!(expectedRecord, sample);
+            const nextImage = withRecord(currentImage, offset, expectedRecord);
+            touchedGroups.add(group);
+            attemptedImage = nextImage;
+            writeStarted = true;
+            try {
+              await writeRegion(transport, address, expectedRecord, mp2, {
+                backup: baseline,
+                expectedImage: currentImage,
+                gate,
+                deviceKey,
+                scope: 'diagnostic-scratch',
+                allowedReplyIds: [mp2],
+              });
+            } catch (error) {
+              active.phase = writeFailurePhase(error, 'write');
+              throw error;
+            }
+            currentImage = nextImage;
+            attemptedImage = undefined;
+            active.phase = 'read-back';
+            active.status = 'pass';
+            active = undefined;
+          }
+        }
+
+        active = findResult(results, 'production-write', `${group}.restore`);
+        progress?.(`Restoring ${group} scratch record…`);
+        const restoredImage = withRecord(currentImage, offset, original);
+        attemptedImage = restoredImage;
         writeStarted = true;
-        report.masterRecovery = 'required';
-        expected = await writeMasterByte(transport, mp2, baseline, expected, key === 'MP1' ? 30 : 31, sample);
+        try {
+          await writeRegion(transport, address, original, mp2, {
+            backup: baseline,
+            expectedImage: currentImage,
+            gate,
+            deviceKey,
+            scope: 'diagnostic-scratch',
+            allowedReplyIds: [mp2],
+          });
+        } catch (error) {
+          active.phase = 'restore';
+          throw error;
+        }
+        currentImage = restoredImage;
+        attemptedImage = undefined;
         active.status = 'pass';
         active = undefined;
       }
-    }
-    active = results.find((r) => r.id === 'master.restore');
-    progress?.('Restoring master settings…');
-    gate.finishWrite(deviceKey, 'diagnostic-scratch');
-    gate.reviewBackup(deviceKey, 'master-recovery', baseline, true);
-    gate.beginWrite(deviceKey, 'master-recovery', baseline);
-    try {
-      await recoverMaster(transport, mp2, baseline);
-      gate.finishWrite(deviceKey, 'master-recovery');
-    } catch (error) {
-      gate.markUncertain(deviceKey, 'master-recovery');
-      throw error;
-    }
-    active!.status = 'pass';
-    active = undefined;
-    report.masterRecovery = 'verified';
-    active = results.find((r) => r.id === 'image.restore');
-    const finalImage = await readMasterImage(transport, mp2, baseline);
-    if (!equal(baseline, finalImage)) {
-      throw new ComparisonError('Full memory image differs from the backup.', baseline, finalImage);
-    }
-    active!.status = 'pass';
-    report.outcome = 'passed-with-limitations';
-    gate.finishWrite(deviceKey, 'diagnostic-scratch');
-  } catch (error) {
-    if (writeStarted) gate.markUncertain(deviceKey, 'diagnostic-scratch');
-    else if (gateStarted) gate.finishWrite(deviceKey, 'diagnostic-scratch');
-    const message = error instanceof Error ? error.message : '';
-    const detail = message === 'A valid v3 backup with legal master settings is required.' ||
-      message === 'Memory changed since preparation. No writes sent.' ||
-      message === 'Scratch record read-back differs.' ||
-      message === 'Scratch record restoration differs.' ||
-      message === 'Full memory image differs from the backup.'
-      ? message : phase === 'write' && message === 'Write acknowledgement timed out.'
-        ? 'Write acknowledgement timed out. The write may have reached the device.'
-        : phase === 'write' && message === 'Unexpected device reply during write.'
-          ? 'Unexpected device reply while waiting for the write acknowledgement. The write may have reached the device.'
-        : phase === 'read' && error instanceof SyncError && error.code === 'timeout'
-          ? 'Read-back timed out after the write acknowledgement.'
-          : 'Communication or verification failed. Inspect the device before recovery.';
-    const failureTrace = trace.failure(error, (active?.id ?? 'preflight') + (phase ? ' / ' + phase : ''));
-    if (active) { active.status = 'fail'; active.detail = detail; active.trace = failureTrace; }
-    else results.unshift({ id: 'preflight', name: 'Verification setup', status: 'fail', detail, trace: failureTrace });
-    // An ACK may be lost after the device has written. Attempt recovery only
-    // after a fresh complete image proves a master-only, allowed transition.
-    if (masterStarted && transport.state === 'ready') {
+
+      active = findResult(results, 'production-write', 'scratch.image');
+      const scratchImage = await readAll(transport, { mp2 });
+      if (!equal(baseline, scratchImage)) {
+        throw new ComparisonError('Full memory image differs from the backup after scratch restoration.', baseline, scratchImage);
+      }
+      currentImage = Uint8Array.from(scratchImage);
+      active.status = 'pass';
+      active = undefined;
+
+      let expectedMaster: Uint8Array = Uint8Array.from(baseline);
+      for (const key of ['MP1', 'MP2'] as const) {
+        for (const sample of MASTER_SAMPLES[key]) {
+          active = findResult(results, 'production-write', `master.${key}`, sample);
+          progress?.(`Testing ${key} (${sample})`);
+          masterStarted = true;
+          writeStarted = true;
+          report.masterRecovery = 'required';
+          gate.beginWrite(deviceKey, 'master-recovery', baseline);
+          try {
+            expectedMaster = await writeMasterByte(
+              transport,
+              mp2,
+              baseline,
+              expectedMaster,
+              key === 'MP1' ? 30 : 31,
+              sample,
+            );
+            gate.finishWrite(deviceKey, 'master-recovery');
+          } catch (error) {
+            gate.markUncertain(deviceKey, 'master-recovery');
+            active.phase = writeFailurePhase(error, 'write');
+            throw error;
+          }
+          active.phase = 'read-back';
+          active.status = 'pass';
+          active = undefined;
+        }
+      }
+
+      active = findResult(results, 'production-write', 'master.restore');
+      progress?.('Restoring master settings…');
+      gate.beginWrite(deviceKey, 'master-recovery', baseline);
       try {
-        progress?.('Checking whether guarded master restoration is possible…');
+        await recoverMaster(transport, mp2, baseline);
+        gate.clearRecovery(deviceKey, baseline);
+      } catch (error) {
+        gate.markUncertain(deviceKey, 'master-recovery');
+        throw error;
+      }
+      active.status = 'pass';
+      active = undefined;
+      report.masterRecovery = 'verified';
+
+      active = findResult(results, 'production-write', 'image.restore');
+      const finalImage = await readMasterImage(transport, mp2, baseline);
+      if (!equal(baseline, finalImage)) {
+        throw new ComparisonError('Full memory image differs from the backup.', baseline, finalImage);
+      }
+      active.status = 'pass';
+      active = undefined;
+    }
+  } catch (error) {
+    const failedPhase = active?.phase ?? 'write';
+    if (active) {
+      appendFailure(trace, active, error, failedPhase);
+    } else {
+      const preflight = result(
+        checks.includes('production-write') ? 'production-write' : 'codec',
+        'preflight',
+        'Verification setup',
+        failedPhase,
+        undefined,
+        'fail',
+        error instanceof Error ? error.message : String(error),
+      );
+      preflight.trace = trace.failure(error, `preflight / ${failedPhase}`);
+      results.push(preflight);
+    }
+
+    if (writeStarted && masterStarted && transport.state === 'ready') {
+      try {
         gate.reviewBackup(deviceKey, 'master-recovery', baseline, true);
         gate.beginWrite(deviceKey, 'master-recovery', baseline);
         await recoverMaster(transport, mp2, baseline);
-        report.masterRecovery = 'verified';
         gate.clearRecovery(deviceKey, baseline);
+        report.masterRecovery = 'verified';
         for (const id of ['master.restore', 'image.restore']) {
-          const result = results.find((r) => r.id === id)!;
-          if (result.status !== 'fail') result.status = 'pass';
+          const restore = results.find(item => item.check === 'production-write' && item.id === id);
+          if (restore) restore.status = 'pass';
         }
-      } catch {
+      } catch (recoveryError) {
         gate.markUncertain(deviceKey, 'master-recovery');
         report.masterRecovery = 'required';
+        const restore = results.find(item =>
+          item.check === 'production-write' && item.id === 'master.restore',
+        );
+        if (restore && restore.status === 'skipped') {
+          appendFailure(trace, restore, recoveryError, 'restore');
+        }
       }
-    }
-    for (const result of results) {
-      if (result.status === 'skipped' && !result.detail) result.detail = 'Run stopped before this test.';
+    } else if (writeStarted && checks.includes('production-write') &&
+        touchedGroups.size > 0 && transport.state === 'ready') {
+      const recoveryResult = result(
+        'production-write',
+        'scratch.recovery',
+        'Restore scratch records after an interrupted write',
+        'restore',
+      );
+      results.push(recoveryResult);
+      try {
+        const live = await readAll(transport, { mp2 });
+        const knownImages = [currentImage, ...(attemptedImage ? [attemptedImage] : [])];
+        if (!knownImages.some(image => equal(live, image))) {
+          throw new Error('Live memory differs from both known diagnostic write states. No recovery write sent.');
+        }
+        currentImage = Uint8Array.from(live);
+        gate.markUncertain(deviceKey, 'diagnostic-scratch');
+        gate.reviewBackup(deviceKey, 'diagnostic-recovery', baseline, true);
+
+        for (const group of GROUPS) {
+          if (!touchedGroups.has(group)) continue;
+          const offset = offsets![group];
+          const address = REGION_START + offset;
+          const original = baseline.slice(offset, offset + SIZES[group]);
+          const restoredImage = withRecord(currentImage, offset, original);
+          await writeRegion(transport, address, original, mp2, {
+            backup: baseline,
+            expectedImage: currentImage,
+            gate,
+            deviceKey,
+            scope: 'diagnostic-recovery',
+            allowedReplyIds: [mp2],
+          });
+          currentImage = restoredImage;
+          const restore = results.find(item =>
+            item.check === 'production-write' && item.id === `${group}.restore`,
+          );
+          if (restore?.status === 'skipped') {
+            restore.phase = 'restore';
+            restore.status = 'pass';
+          }
+        }
+        const restored = await readAll(transport, { mp2 });
+        if (!equal(restored, baseline)) {
+          throw new ComparisonError('Scratch recovery did not restore the full backup image.', baseline, restored);
+        }
+        gate.beginWrite(deviceKey, 'diagnostic-recovery', baseline);
+        gate.clearRecovery(deviceKey, baseline);
+        currentImage = Uint8Array.from(restored);
+        const imageResult = results.find(item =>
+          item.check === 'production-write' && item.id === 'scratch.image',
+        );
+        if (imageResult) {
+          imageResult.phase = 'read-back';
+          imageResult.status = 'pass';
+        }
+        recoveryResult.status = 'pass';
+      } catch (recoveryError) {
+        gate.markUncertain(deviceKey, 'diagnostic-recovery');
+        appendFailure(trace, recoveryResult, recoveryError, 'restore');
+      }
     }
   } finally {
     trace.stop();
   }
+
+  for (const item of results) {
+    if (item.status === 'skipped' && !item.detail) item.detail = 'Run stopped before this test.';
+  }
+  report.outcome = results.some(item => item.status === 'fail')
+    ? 'failed'
+    : 'passed-with-limitations';
   report.finished = new Date().toISOString();
   return report;
 }

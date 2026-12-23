@@ -93,6 +93,24 @@ describe('write gates', () => {
     gate.assertCanWrite(device, 'diagnostic-scratch', backup);
   });
 
+  it('allows only the separately reviewed diagnostic recovery scope after uncertainty', () => {
+    const gate = new WriteGate(null);
+    const backup = validBackup();
+    gate.reviewBackup(device, 'diagnostic-scratch', backup, true);
+    gate.beginWrite(device, 'diagnostic-scratch', backup);
+    gate.markUncertain(device, 'diagnostic-scratch');
+
+    expectGateError(() => gate.assertCanWrite(device, 'diagnostic-scratch', backup), 'recovery-required');
+    gate.reviewBackup(device, 'diagnostic-recovery', backup, true);
+    gate.assertCanWrite(device, 'diagnostic-recovery', backup);
+    expectGateError(() => gate.assertCanWrite(device, 'ordinary-save', backup), 'recovery-required');
+    gate.beginWrite(device, 'diagnostic-recovery', backup);
+    gate.clearRecovery(device, backup);
+
+    expect(gate.state.devices[device]?.recoveryRequired).toBe(false);
+    expect(gate.state.devices[device]?.scopes['diagnostic-recovery']?.inProgress).toBe(false);
+  });
+
   it('keeps recovery requirements isolated by device identity', () => {
     const values = new Map<string, string>();
     const storage = {

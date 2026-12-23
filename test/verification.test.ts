@@ -18,6 +18,7 @@ async function setupBoard(board = new MockBoardTransport({ allowWrites: true }))
 function reviewedGate(backup: Uint8Array): WriteGate {
   const gate = new WriteGate(null);
   gate.reviewBackup(deviceKey, 'diagnostic-scratch', backup, true);
+  gate.reviewBackup(deviceKey, 'master-recovery', backup, true);
   return gate;
 }
 function writes(board: MockBoardTransport) {
@@ -67,16 +68,71 @@ describe('verification catalog', () => {
 });
 
 describe('verification runner', () => {
+  it('compares every codec sample with independent bytes without sending writes', async () => {
+    const { board, backup } = await setupBoard();
+    const report = await runVerification(
+      board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey,
+      undefined, { checks: ['codec'] },
+    );
+
+    expect(report.outcome).toBe('passed-with-limitations');
+    expect(report.checks).toEqual(['codec']);
+    expect(report.masterRecovery).toBe('not-needed');
+    expect(report.results.filter(result => result.check === 'codec' && result.status === 'fail')).toHaveLength(0);
+    expect(report.results.every(result => result.phase === 'codec')).toBe(true);
+    expect(writes(board)).toHaveLength(0);
+    expect(reviewReport({ ...report, mode: 'hardware', appCommit: 'abcdef1234567' }).errors).toEqual([]);
+  });
+
+  it('records codec mismatches and continues checking later samples', async () => {
+    const { board, backup } = await setupBoard();
+    const probe = PROBES.find(item => item.group === 'setup' && item.id === 'P1')!;
+    const apply = probe.apply!;
+    probe.apply = (record, sample) => {
+      apply(record, sample);
+      record[0] ^= 1;
+    };
+    try {
+      const report = await runVerification(
+        board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey,
+        undefined, { checks: ['codec'] },
+      );
+      expect(report.results.filter(item => item.check === 'codec' && item.id === 'setup.P1' && item.status === 'fail'))
+        .toHaveLength(probe.samples.length);
+      expect(report.results.find(item => item.check === 'codec' && item.id === 'instrument.P48')?.status).toBe('pass');
+      expect(writes(board)).toHaveLength(0);
+    } finally {
+      probe.apply = apply;
+    }
+  });
+
+  it('runs production-write checks alone with full sample coverage when selected', async () => {
+    const { board, backup } = await setupBoard();
+    const report = await runVerification(
+      board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey,
+      undefined, { checks: ['production-write'], coverage: 'all' },
+    );
+
+    expect(report.outcome).toBe('passed-with-limitations');
+    expect(report.checks).toEqual(['production-write']);
+    expect(report.coverage).toBe('all');
+    expect(report.results.some(result => result.check === 'codec')).toBe(false);
+    expect(report.results.filter(result => result.check === 'production-write' &&
+      result.id === 'setup.P26' && result.sample !== undefined)).toHaveLength(15);
+    expect(report.masterRecovery).toBe('verified');
+    expect(reviewReport({ ...report, mode: 'hardware', appCommit: 'abcdef1234567' }).errors).toEqual([]);
+  });
+
   it('checks every sample, restores all records and produces a private report', async () => {
     const { board, backup } = await setupBoard();
     const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
     expect(report.outcome).toBe('passed-with-limitations');
     expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(0);
-    expect(report.results.filter((r) => r.status === 'skipped').map((r) => r.id))
-      .toEqual(['arp.P2']);
+    expect(report.results.filter((r) => r.status === 'skipped').map((r) => `${r.check}/${r.id}`))
+      .toEqual(['codec/arp.P2', 'production-write/arp.P2']);
     expect(report.results.filter((r) => r.status === 'pass').length).toBeGreaterThan(300);
     expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
-    expect(JSON.parse(reportFile(report)).format).toBe('webmidiboard-verification-v2');
+    expect(JSON.parse(reportFile(report)).format).toBe('webmidiboard-verification-v3');
     expect(JSON.parse(reportFile(report)).runId).toBe(report.runId);
     expect(report.runId).toMatch(/^\d{8}T\d{9}Z-[0-9a-f]{32}$/);
     const offsets = scratchOffsets(slots);
@@ -96,7 +152,7 @@ describe('verification runner', () => {
     const structuralFixture = { ...report, mode: 'hardware', appCommit: 'abcdef1234567' };
     expect(reviewReport(structuralFixture).errors).toEqual([]);
     structuralFixture.results = structuralFixture.results.filter((r) => r.id !== 'instrument.P48');
-    expect(reviewReport(structuralFixture).errors).toContain('Missing coverage: instrument.P48');
+    expect(reviewReport(structuralFixture).errors).toContain('Missing coverage: codec/instrument.P48');
   });
 
   it('refuses stale backups and invalid slots without writes', async () => {
@@ -106,7 +162,8 @@ describe('verification runner', () => {
     expect(invalid.outcome).toBe('failed');
     backup[0] ^= 1;
     const stale = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, gate, deviceKey);
-    expect(stale.results[0].detail).toContain('valid v3 backup');
+    expect(stale.results.find(result => result.id === 'preflight')?.detail)
+      .toContain('valid v3 8192-byte backup');
     expect(writes(board)).toHaveLength(0);
   });
 
@@ -141,9 +198,14 @@ describe('verification runner', () => {
 
   it('reports a missing write acknowledgement without retrying', async () => {
     class MissingAckBoard extends MockBoardTransport {
+      private dropped = false;
       override onMessage(callback: (message: Uint8Array) => void): () => void {
         return super.onMessage(message => {
-          if (message[4] !== 0x7f) callback(message);
+          if (!this.dropped && message[4] === 0x7f) {
+            this.dropped = true;
+            return;
+          }
+          callback(message);
         });
       }
     }
@@ -155,8 +217,9 @@ describe('verification runner', () => {
       const report = await run;
       expect(report.results.find(r => r.status === 'fail')?.detail)
         .toContain('Write acknowledgement timed out');
-      expect(writes(board)).toHaveLength(1);
-      expect(report.results.find(r => r.id === 'setup.restore')?.status).toBe('skipped');
+      expect(writes(board)).toHaveLength(2);
+      expect(report.results.find(r => r.id === 'setup.restore')?.status).toBe('pass');
+      expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
     } finally {
       vi.useRealTimers();
     }
@@ -164,7 +227,7 @@ describe('verification runner', () => {
 
   it('identifies a lost acknowledgement during scratch restoration', async () => {
     const setupWrites = PROBES.filter(p => p.group === 'setup' && p.apply)
-      .reduce((count, p) => count + p.samples.length, 0);
+      .reduce((count, p) => count + new Set([p.samples[0], p.samples.at(-1)]).size, 0);
     class LostRestoreAckBoard extends MockBoardTransport {
       private writes = 0;
       override send(bytes: ArrayLike<number>): void {
@@ -187,7 +250,8 @@ describe('verification runner', () => {
       const failure = report.results.find(r => r.status === 'fail');
       expect(failure?.id).toBe('setup.restore');
       expect(failure?.detail).toContain('Write acknowledgement timed out');
-      expect(writes(board)).toHaveLength(setupWrites + 1);
+      expect(writes(board)).toHaveLength(setupWrites + 2);
+      expect(await readAll(board, { mp2: MOCK_UNIT_ID })).toEqual(backup);
     } finally {
       vi.useRealTimers();
     }
@@ -204,15 +268,18 @@ describe('verification runner', () => {
     const { board, backup } = await setupBoard(new CorruptBoard({ allowWrites: true }));
     const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity, reviewedGate(backup), deviceKey);
     expect(report.outcome).toBe('failed');
-    expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(1);
+    expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(2);
     const trace = report.results.find(r => r.status === 'fail')?.trace;
-    expect(trace?.phase).toBe('setup.P1 / read');
-    expect(trace?.error.name).toBe('ComparisonError');
+    expect(trace?.phase).toBe('setup.P1 / read-back');
+    expect(trace?.error.name).toBe('RegionWriteError');
     expect(trace?.comparison?.firstDifference).toBe(0);
     expect(trace?.comparison?.expected).not.toBe(trace?.comparison?.actual);
     expect(trace?.messages.some(m => m.dir === 'out')).toBe(true);
     expect(trace?.messages.at(-1)?.dir).toBe('in');
-    expect(JSON.parse(reportFile(report)).results[0].trace).toEqual(trace);
+    expect(JSON.parse(reportFile(report)).results.find(
+      (result: { check: string; id: string }) =>
+        result.check === 'production-write' && result.id === 'setup.P1',
+    )?.trace).toEqual(trace);
     expect(report.results.some((r) => r.status === 'skipped' && r.detail?.includes('stopped'))).toBe(true);
     expect(writes(board)).toHaveLength(1);
   });
