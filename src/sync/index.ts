@@ -19,3 +19,13 @@ export {
 } from './read-all';
 export type { DeviceSessionOptions, DeviceSessionState } from './session';
 export { DeviceSession } from './session';
+export type {
+  RegionWriteErrorCode,
+  RegionWriteOptions,
+  RegionWriteResult,
+} from './write-region';
+export {
+  RegionWriteError,
+  writeRegion,
+  writeRegionImage,
+} from './write-region';

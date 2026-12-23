@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add validated, acknowledged, read-back-verified Setup-memory region writes
+  with chunk progress and no ordinary live UI entry point.
+
 - Add full-memory codecs for all record groups, preserve wheel-mode flags in
   P14/P16 edits, and expose a decoded session view without mutating the raw
   snapshot.

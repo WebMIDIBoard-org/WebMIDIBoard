@@ -1,0 +1,359 @@
+// Production-region writes for the Setup-memory safe region.
+//
+// This module is deliberately not attached to DeviceSession or any ordinary
+// live UI caller. Callers must validate the complete image and keep the
+// pending edit when a write cannot be verified.
+
+import type { MidiTransport, MidiTransportState } from '../transport';
+import {
+  buildWrite,
+  DEFAULT_WRITE_CHUNK_SIZE,
+  HEADER_SIZE,
+  MANUFACTURER_ID,
+  MSG_WRITE,
+  MSG_READ,
+  nvrsumMatches,
+  parseAck,
+  planWrites,
+  PRODUCT_ID,
+  REGION_LIMIT,
+  REGION_SIZE,
+  REGION_START,
+  SOX,
+  unpackNibbles,
+} from '../sysex';
+import { readAll, readChunk } from './read-all';
+import { SyncDisconnectError, SyncTimeoutError } from './errors';
+
+export type RegionWriteErrorCode =
+  | 'validation'
+  | 'timeout'
+  | 'disconnected'
+  | 'mismatch'
+  | 'malformed';
+
+export class RegionWriteError extends Error {
+  readonly code: RegionWriteErrorCode;
+
+  constructor(code: RegionWriteErrorCode, message: string) {
+    super(message);
+    this.name = 'RegionWriteError';
+    this.code = code;
+  }
+}
+
+export interface RegionWriteOptions {
+  chunkSize?: number;
+  timeoutMs?: number;
+  ackTimeoutMs?: number;
+  /** Overrides the positional mp2 argument when present. */
+  mp2?: number;
+  allowedReplyIds?: readonly number[];
+  onProgress?: (bytesWritten: number, totalBytes: number) => void;
+}
+
+export interface RegionWriteResult {
+  bytesWritten: number;
+  chunks: number;
+}
+
+const DEFAULT_ACK_TIMEOUT_MS = 4000;
+
+function disconnected(state: MidiTransportState): boolean {
+  return state !== 'ready';
+}
+
+function equal(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function validateImage(name: string, image: ArrayLike<number>): Uint8Array {
+  if (image.length !== REGION_SIZE) {
+    throw new RegionWriteError(
+      'validation',
+      `${name} must contain exactly ${REGION_SIZE} Setup-memory bytes.`,
+    );
+  }
+  const copy = new Uint8Array(image.length);
+  for (let i = 0; i < image.length; i++) {
+    const byte = image[i];
+    if (!Number.isInteger(byte) || byte < 0 || byte > 0xff) {
+      throw new RegionWriteError(
+        'validation',
+        `${name} byte ${i} is not an 8-bit value.`,
+      );
+    }
+    copy[i] = byte;
+  }
+  return copy;
+}
+
+function validateMp2(mp2: number): void {
+  if (!Number.isInteger(mp2) || mp2 < 0 || mp2 > 0x7f) {
+    throw new RegionWriteError(
+      'validation',
+      `mp2 ${mp2} is not a MIDI unit ID ($00-$7F).`,
+    );
+  }
+}
+
+function waitForAck(
+  transport: MidiTransport,
+  message: Uint8Array,
+  mp2: number,
+  timeoutMs: number,
+  allowedReplyIds?: readonly number[],
+): Promise<void> {
+  if (disconnected(transport.state)) {
+    return Promise.reject(
+      new SyncDisconnectError(
+        `cannot write while transport is "${transport.state}"`,
+      ),
+    );
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let unsubMessage: (() => void) | null = null;
+    let unsubState: (() => void) | null = null;
+
+    const cleanup = (): void => {
+      if (timer !== null) clearTimeout(timer);
+      unsubMessage?.();
+      unsubState?.();
+      unsubMessage = null;
+      unsubState = null;
+    };
+    const finish = (error?: Error): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error);
+      else resolve();
+    };
+
+    timer = setTimeout(() => {
+      const fields = unpackNibbles(message.subarray(HEADER_SIZE, HEADER_SIZE + 8));
+      const address = (fields[0] << 8) | fields[1];
+      finish(
+        new SyncTimeoutError(
+          `Write acknowledgement timed out at $${address.toString(16).padStart(4, '0')}.`,
+        ),
+      );
+    }, timeoutMs);
+
+    unsubState = transport.onState((state) => {
+      if (disconnected(state)) {
+        finish(new SyncDisconnectError(`MIDI transport disconnected during write ("${state}")`));
+      }
+    });
+
+    unsubMessage = transport.onMessage((reply) => {
+      // MIDI merge forwards the host's own Write before the real Ack.
+      if (reply.length === message.length && equal(reply, message)) return;
+      if (
+        reply.length < HEADER_SIZE ||
+        reply[0] !== SOX ||
+        reply[1] !== MANUFACTURER_ID ||
+        reply[3] !== PRODUCT_ID
+      ) return;
+
+      const ack = parseAck(reply);
+      if (!ack) {
+        if (reply[4] !== MSG_READ && reply[4] !== MSG_WRITE) {
+          finish(new RegionWriteError('malformed', 'Unexpected reply during write acknowledgement.'));
+        }
+        return;
+      }
+      if (
+        (allowedReplyIds && !allowedReplyIds.includes(ack.mp2)) ||
+        (ack.mp2 !== mp2 && ack.mp2 !== 0 && mp2 !== 0)
+      ) {
+        finish(new RegionWriteError('malformed', 'Unexpected unit ID in write acknowledgement.'));
+        return;
+      }
+      finish();
+    });
+
+    try {
+      transport.send(message);
+    } catch (error) {
+      finish(
+        error instanceof Error
+          ? new SyncDisconnectError(error.message)
+          : new SyncDisconnectError(String(error)),
+      );
+    }
+  });
+}
+
+function diffRegions(original: Uint8Array, next: Uint8Array): Array<{ address: number; bytes: Uint8Array }> {
+  const regions: Array<{ address: number; bytes: Uint8Array }> = [];
+  let start = -1;
+  for (let i = 0; i <= REGION_SIZE; i++) {
+    const changed = i < REGION_SIZE && original[i] !== next[i];
+    if (changed && start < 0) start = i;
+    if (!changed && start >= 0) {
+      regions.push({
+        address: REGION_START + start,
+        bytes: next.slice(start, i),
+      });
+      start = -1;
+    }
+  }
+  return regions;
+}
+
+export async function writeRegion(
+  transport: MidiTransport,
+  address: number,
+  bytes: ArrayLike<number>,
+  mp2: number,
+  options: RegionWriteOptions = {},
+): Promise<RegionWriteResult> {
+  const effectiveMp2 = options.mp2 ?? mp2;
+  validateMp2(effectiveMp2);
+  if (!Number.isInteger(address) || address < REGION_START || address >= REGION_LIMIT) {
+    throw new RegionWriteError(
+      'validation',
+      `Write address $${Number(address).toString(16).padStart(4, '0')} is outside the safe Setup-memory region.`,
+    );
+  }
+  if (options.timeoutMs !== undefined &&
+      (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)) {
+    throw new RegionWriteError('validation', 'timeoutMs must be a positive number.');
+  }
+  if (options.ackTimeoutMs !== undefined &&
+      (!Number.isFinite(options.ackTimeoutMs) || options.ackTimeoutMs <= 0)) {
+    throw new RegionWriteError('validation', 'ackTimeoutMs must be a positive number.');
+  }
+
+  const plan = planWrites(address, bytes, { chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE });
+  if (plan.length === 0) return { bytesWritten: 0, chunks: 0 };
+
+  const timeoutMs = options.timeoutMs ?? 2000;
+  const ackTimeoutMs = options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS;
+  let written = 0;
+  for (const chunk of plan) {
+    if (disconnected(transport.state)) {
+      throw new SyncDisconnectError(`MIDI transport disconnected before write at $${chunk.address.toString(16)}`);
+    }
+    await waitForAck(
+      transport,
+      buildWrite(chunk.address, chunk.bytes, effectiveMp2),
+      effectiveMp2,
+      ackTimeoutMs,
+      options.allowedReplyIds,
+    );
+
+    const actual = await readChunk(
+      transport,
+      chunk.address,
+      chunk.bytes.length,
+      effectiveMp2,
+      timeoutMs,
+      options.allowedReplyIds,
+    );
+    if (!equal(actual, chunk.bytes)) {
+      throw new RegionWriteError(
+        'mismatch',
+        `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
+          'The pending edit was retained; check the unit physical Memory Protect switch.',
+      );
+    }
+    written += chunk.bytes.length;
+    options.onProgress?.(written, plan.reduce((n, item) => n + item.bytes.length, 0));
+  }
+  return { bytesWritten: written, chunks: plan.length };
+}
+
+export async function writeRegionImage(
+  transport: MidiTransport,
+  original: ArrayLike<number>,
+  next: ArrayLike<number>,
+  mp2: number,
+  options: RegionWriteOptions = {},
+): Promise<RegionWriteResult> {
+  const baseline = validateImage('original', original);
+  const pending = validateImage('next', next);
+  const effectiveMp2 = options.mp2 ?? mp2;
+  validateMp2(effectiveMp2);
+
+  if (!nvrsumMatches(baseline)) {
+    throw new RegionWriteError(
+      'validation',
+      'The original Setup-memory image failed NVRCSUM validation. No writes were sent.',
+    );
+  }
+  if (!nvrsumMatches(pending)) {
+    throw new RegionWriteError(
+      'validation',
+      'The pending Setup-memory image failed NVRCSUM validation. No writes were sent.',
+    );
+  }
+
+  const timeoutMs = options.timeoutMs ?? 2000;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new RegionWriteError('validation', 'timeoutMs must be a positive number.');
+  }
+  if (options.ackTimeoutMs !== undefined &&
+      (!Number.isFinite(options.ackTimeoutMs) || options.ackTimeoutMs <= 0)) {
+    throw new RegionWriteError('validation', 'ackTimeoutMs must be a positive number.');
+  }
+  if (options.chunkSize !== undefined &&
+      (!Number.isInteger(options.chunkSize) || options.chunkSize < 1 || options.chunkSize > 0xffff)) {
+    throw new RegionWriteError('validation', 'chunkSize must be an integer 1-65535.');
+  }
+  const actualBaseline = await readAll(transport, {
+    mp2: effectiveMp2,
+    timeoutMs,
+    allowedReplyIds: options.allowedReplyIds,
+  });
+  if (!equal(actualBaseline, baseline)) {
+    throw new RegionWriteError(
+      'mismatch',
+      'The live memory differs from the validated original image. No writes were sent.',
+    );
+  }
+
+  const regions = diffRegions(baseline, pending);
+  const chunks = regions.flatMap(region =>
+    planWrites(region.address, region.bytes, {
+      chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE,
+    }),
+  );
+  const totalBytes = chunks.reduce((total, chunk) => total + chunk.bytes.length, 0);
+  let written = 0;
+  for (const chunk of chunks) {
+    await waitForAck(
+      transport,
+      buildWrite(chunk.address, chunk.bytes, effectiveMp2),
+      effectiveMp2,
+      options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS,
+      options.allowedReplyIds,
+    );
+    const actual = await readChunk(
+      transport,
+      chunk.address,
+      chunk.bytes.length,
+      effectiveMp2,
+      timeoutMs,
+      options.allowedReplyIds,
+    );
+    if (!equal(actual, chunk.bytes)) {
+      throw new RegionWriteError(
+        'mismatch',
+        `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
+          'The pending edit was retained; check the unit physical Memory Protect switch.',
+      );
+    }
+    written += chunk.bytes.length;
+    options.onProgress?.(written, totalBytes);
+  }
+  return { bytesWritten: written, chunks: chunks.length };
+}

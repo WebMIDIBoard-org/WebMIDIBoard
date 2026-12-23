@@ -1,0 +1,185 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CHECKSUM_COVERED,
+  CHECKSUM_OFFSET,
+  computeNvrsumRange,
+  HEADER_SIZE,
+  MSG_WRITE,
+  REGION_SIZE,
+  unpackNibbles,
+} from '../src/sysex';
+import {
+  RegionWriteError,
+  writeRegion,
+  writeRegionImage,
+} from '../src/sync';
+import { FakeTransport } from '../src/transport';
+import { SyncDisconnectError, SyncError, SyncTimeoutError } from '../src/sync';
+
+function makeValidRegion(seed = 0): Uint8Array {
+  const region = new Uint8Array(REGION_SIZE);
+  for (let i = 0; i < CHECKSUM_COVERED; i++) {
+    region[i] = (i + seed) & 0xff;
+  }
+  region[0x1f] = 0x32;
+  region.set([0x4b, 0x4d, 0x53, 0x49], 8110);
+  const checksum = computeNvrsumRange(region, 0, CHECKSUM_COVERED);
+  region[CHECKSUM_OFFSET] = checksum & 0xff;
+  region[CHECKSUM_OFFSET + 1] = checksum >> 8;
+  return region;
+}
+
+describe('production region writes', () => {
+  it('uses the mp2 options override for writes and read-back', async () => {
+    const original = makeValidRegion();
+    const fake = new FakeTransport({ memory: original, mp2: 0x40 });
+
+    await expect(
+      writeRegion(fake, 0x2020, [0x81], 0x32, { mp2: 0x40 }),
+    ).resolves.toEqual({ bytesWritten: 1, chunks: 1 });
+
+    const write = fake.sent.find(message => message[4] === MSG_WRITE);
+    expect(write?.[2]).toBe(0x40);
+  });
+
+  it('applies allowedReplyIds to the full-image baseline read', async () => {
+    const original = makeValidRegion();
+    const pending = Uint8Array.from(original);
+    pending[0x20] = 0x81;
+    const checksum = computeNvrsumRange(pending, 0, CHECKSUM_COVERED);
+    pending[CHECKSUM_OFFSET] = checksum & 0xff;
+    pending[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const fake = new FakeTransport({ memory: original });
+
+    await expect(
+      writeRegionImage(fake, original, pending, 0x32, {
+        allowedReplyIds: [0x33],
+      }),
+    ).rejects.toBeInstanceOf(SyncError);
+    expect(fake.sent.filter(message => message[4] === MSG_WRITE)).toHaveLength(0);
+  });
+
+  it('writes changed bytes, acknowledges chunks, and verifies read-back', async () => {
+    const original = makeValidRegion();
+    const pending = Uint8Array.from(original);
+    pending[0x20] = 0x81;
+    pending[0x21] = 0x01;
+    const checksum = computeNvrsumRange(pending, 0, CHECKSUM_COVERED);
+    pending[CHECKSUM_OFFSET] = checksum & 0xff;
+    pending[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const fake = new FakeTransport({ memory: original });
+    const progress: number[] = [];
+
+    const result = await writeRegionImage(fake, original, pending, 0x32, {
+      chunkSize: 512,
+      onProgress: (done) => progress.push(done),
+    });
+
+    expect(result).toEqual({ bytesWritten: 4, chunks: 2 });
+    expect(fake.memory).toEqual(pending);
+    expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(2);
+    expect(progress).toEqual([2, 4]);
+  });
+
+  it('refuses invalid pending or stale images before any send', async () => {
+    const original = makeValidRegion();
+    const pending = Uint8Array.from(original);
+    pending[0x20] = 0x81;
+    const fake = new FakeTransport({ memory: original });
+
+    await expect(
+      writeRegionImage(fake, original, pending, 0x32),
+    ).rejects.toMatchObject({ code: 'validation' });
+    expect(fake.sent).toHaveLength(0);
+
+    const stale = Uint8Array.from(original);
+    stale[0x20] ^= 1;
+    await expect(
+      writeRegionImage(fake, stale, Uint8Array.from(stale), 0x32),
+    ).rejects.toMatchObject({ code: 'validation' });
+    expect(fake.sent).toHaveLength(0);
+  });
+
+  it('does not retry or send later chunks after a missing acknowledgement', async () => {
+    const fake = new FakeTransport({
+      memory: makeValidRegion(),
+      dropAcknowledgments: 1,
+    });
+
+    vi.useFakeTimers();
+    try {
+      const write = writeRegion(fake, 0x2020, [0x81], 0x32, { ackTimeoutMs: 4000 });
+      const assertion = expect(write).rejects.toBeInstanceOf(SyncTimeoutError);
+      await vi.runAllTimersAsync();
+      await assertion;
+      expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retains the pending edit and reports read-back mismatch', async () => {
+    class MismatchTransport extends FakeTransport {
+      override send(bytes: ArrayLike<number>): void {
+        const message = Uint8Array.from(bytes);
+        if (message[4] === MSG_WRITE) {
+          const fields = unpackNibbles(message.subarray(HEADER_SIZE, HEADER_SIZE + 8));
+          const count = (fields[2] << 8) | fields[3];
+          if (count > 0) {
+            message[HEADER_SIZE + 9] ^= 1;
+          }
+        }
+        super.send(message);
+      }
+    }
+    const fake = new MismatchTransport({ memory: makeValidRegion() });
+
+    await expect(
+      writeRegion(fake, 0x2020, [0x81], 0x32),
+    ).rejects.toMatchObject({
+      code: 'mismatch',
+      message: expect.stringContaining('Memory Protect'),
+    });
+    expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(1);
+  });
+
+  it('stops on disconnect at the Ack/read boundary', async () => {
+    const fake = new FakeTransport({
+      memory: makeValidRegion(),
+      disconnectAfterReplies: 1,
+    });
+
+    await expect(
+      writeRegion(fake, 0x2020, [0x81], 0x32),
+    ).rejects.toBeInstanceOf(SyncDisconnectError);
+    expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(1);
+  });
+
+  it('refuses stale live state before a full-image write', async () => {
+    const original = makeValidRegion();
+    const pending = Uint8Array.from(original);
+    pending[0x20] = 0x81;
+    const checksum = computeNvrsumRange(pending, 0, CHECKSUM_COVERED);
+    pending[CHECKSUM_OFFSET] = checksum & 0xff;
+    pending[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const live = makeValidRegion(1);
+    const fake = new FakeTransport({ memory: live });
+
+    await expect(
+      writeRegionImage(fake, original, pending, 0x32),
+    ).rejects.toMatchObject({
+      code: 'mismatch',
+      message: expect.stringContaining('No writes'),
+    });
+    expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(0);
+  });
+
+  it('validates address and rejects invalid write data', async () => {
+    const fake = new FakeTransport({ memory: makeValidRegion() });
+    await expect(writeRegion(fake, 0x4000, [1], 0x32)).rejects.toBeInstanceOf(RegionWriteError);
+    await expect(writeRegion(fake, 0x2020, [0x100], 0x32)).rejects.toBeInstanceOf(RangeError);
+    await expect(writeRegion(fake, 0x2020, [1], 0x32, { chunkSize: 0 })).rejects.toBeInstanceOf(RangeError);
+    await expect(writeRegion(fake, 0x2020, [1], 0x32, { mp2: 0x80 })).rejects.toBeInstanceOf(RegionWriteError);
+    expect(fake.sent).toHaveLength(0);
+  });
+});
