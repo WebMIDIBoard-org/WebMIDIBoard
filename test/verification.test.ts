@@ -189,6 +189,14 @@ describe('verification runner', () => {
     const report = await runVerification(board, MOCK_UNIT_ID, slots, backup, identity);
     expect(report.outcome).toBe('failed');
     expect(report.results.filter((r) => r.status === 'fail')).toHaveLength(1);
+    const trace = report.results.find(r => r.status === 'fail')?.trace;
+    expect(trace?.phase).toBe('setup.P1 / read');
+    expect(trace?.error.name).toBe('ComparisonError');
+    expect(trace?.comparison?.firstDifference).toBe(0);
+    expect(trace?.comparison?.expected).not.toBe(trace?.comparison?.actual);
+    expect(trace?.messages.some(m => m.dir === 'out')).toBe(true);
+    expect(trace?.messages.at(-1)?.dir).toBe('in');
+    expect(JSON.parse(reportFile(report)).results[0].trace).toEqual(trace);
     expect(report.results.some((r) => r.status === 'skipped' && r.detail?.includes('stopped'))).toBe(true);
     expect(writes(board)).toHaveLength(1);
   });

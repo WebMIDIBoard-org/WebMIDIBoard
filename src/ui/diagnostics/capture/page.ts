@@ -121,7 +121,7 @@ export function createCapturePage(
     labelFor('MIDI list', 'slot-list'), slotInputs.list,
     labelFor('Arpeggiator list', 'slot-arp'), slotInputs.arp,
     labelFor('Firmware version (optional)', 'test-firmware'), firmwareInput,
-    savedInput, labelFor('I saved the private backup', 'test-saved'),
+    savedInput, labelFor('I saved the backup', 'test-saved'),
     globalInput, labelFor('One isolated unit is connected and global changes are acceptable', 'test-global'),
     runButton, reportButton, testStatus, results,
   );
@@ -132,8 +132,8 @@ export function createCapturePage(
   const recoverySection = element('section', { className: 'capture-test' });
   recoverySection.append(
     element('h2', { text: 'Guarded master recovery' }),
-    element('p', { text: 'After a master-test failure, reconnect the same isolated unit and select its private test backup. Recovery checks the full image before restoring master bytes. Other memory changes require manual recovery.' }),
-    labelFor('Private backup', 'recovery-file'), recoveryInput,
+    element('p', { text: 'After a master-test failure, reconnect the same isolated unit and select its saved test backup. Recovery checks the full image before restoring master bytes. Other memory changes require manual recovery.' }),
+    labelFor('Saved backup', 'recovery-file'), recoveryInput,
     recoveryConfirm, labelFor('This is the same isolated unit and its matching backup', 'recovery-confirm'),
     recoverButton, receiptButton,
   );
@@ -295,7 +295,7 @@ export function createCapturePage(
     const file = recoveryInput.files?.[0];
     if (!file || recoverButton.disabled) return;
     if (file.size !== 8192) {
-      testStatus.textContent = 'Select the 8192-byte private backup.';
+      testStatus.textContent = 'Select the 8192-byte saved backup.';
       return;
     }
     try {

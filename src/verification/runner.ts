@@ -3,6 +3,7 @@ import { REGION_START } from '../sysex';
 import { readAll, readChunk } from '../sync/read-all';
 import { SyncError } from '../sync/errors';
 import { writeMemory } from './transport';
+import { ComparisonError, traceVerification, type FailureTrace } from './trace';
 import { PROBES, type Group } from './catalog';
 import { MASTER_SAMPLES, readMasterImage, recoverMaster, validateMasterBackup, writeMasterByte } from './master';
 
@@ -18,6 +19,7 @@ export interface TestResult {
   status: 'pass' | 'fail' | 'skipped';
   sample?: number;
   detail?: string;
+  trace?: FailureTrace;
 }
 export interface VerificationReport {
   format: 'webmidiboard-verification-v2';
@@ -79,10 +81,12 @@ function template(group: Group, baseline: Uint8Array, offset: number): Uint8Arra
  * the complete image at the end.
  */
 export async function runVerification(
-  transport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
+  inputTransport: MidiTransport, mp2: number, slots: ScratchSlots, backup: Uint8Array,
   identity: { appVersion: string; appCommit: string; mode: 'hardware' | 'mock'; firmwareVersion?: string | null },
   progress?: (message: string) => void,
 ): Promise<VerificationReport> {
+  const trace = traceVerification(inputTransport);
+  const transport = trace.transport;
   const started = new Date().toISOString();
   const results: TestResult[] = [];
   const report: VerificationReport = {
@@ -100,7 +104,7 @@ export async function runVerification(
 
       'Only main-bank scratch records are exercised. Auxiliary banks and all slots are not tested.',
       'List capture, item operations, protect switch behavior and physical controls require separate checks.',
-      'A failed or interrupted run may leave a scratch record changed. Keep the private backup.',
+      'A failed or interrupted run may leave a scratch record changed. Keep the saved backup.',
     ],
   };
   const pending: TestResult[] = [];
@@ -149,7 +153,7 @@ export async function runVerification(
           await writeMemory(transport, address, expected, mp2);
           phase = 'read';
           const actual = await readChunk(transport, address, expected.length, mp2, 2000);
-          if (!equal(expected, actual)) throw new Error('Scratch record read-back differs.');
+          if (!equal(expected, actual)) throw new ComparisonError('Scratch record read-back differs.', expected, actual);
           active.status = 'pass';
           phase = undefined;
           active = undefined;
@@ -161,15 +165,16 @@ export async function runVerification(
       await writeMemory(transport, address, original, mp2);
       phase = 'read';
       const restored = await readChunk(transport, address, original.length, mp2, 2000);
-      if (!equal(original, restored)) throw new Error('Scratch record restoration differs.');
+      if (!equal(original, restored)) throw new ComparisonError('Scratch record restoration differs.', original, restored);
       active!.status = 'pass';
       phase = undefined;
       active = undefined;
     }
     active = results.find((r) => r.id === 'scratch.image');
     progress?.('Verifying the restored scratch image…');
-    if (!equal(baseline, await readAll(transport, { mp2 }))) {
-      throw new Error('Full memory image differs from the backup.');
+    const scratchImage = await readAll(transport, { mp2 });
+    if (!equal(baseline, scratchImage)) {
+      throw new ComparisonError('Full memory image differs from the backup.', baseline, scratchImage);
     }
     active!.status = 'pass';
     active = undefined;
@@ -193,8 +198,9 @@ export async function runVerification(
     active = undefined;
     report.masterRecovery = 'verified';
     active = results.find((r) => r.id === 'image.restore');
-    if (!equal(baseline, await readMasterImage(transport, mp2, baseline))) {
-      throw new Error('Full memory image differs from the backup.');
+    const finalImage = await readMasterImage(transport, mp2, baseline);
+    if (!equal(baseline, finalImage)) {
+      throw new ComparisonError('Full memory image differs from the backup.', baseline, finalImage);
     }
     active!.status = 'pass';
     report.outcome = 'passed-with-limitations';
@@ -212,8 +218,9 @@ export async function runVerification(
         : phase === 'read' && error instanceof SyncError && error.code === 'timeout'
           ? 'Read-back timed out after the write acknowledgement.'
           : 'Communication or verification failed. Inspect the device before recovery.';
-    if (active) { active.status = 'fail'; active.detail = detail; }
-    else results.unshift({ id: 'preflight', name: 'Verification setup', status: 'fail', detail });
+    const failureTrace = trace.failure(error, (active?.id ?? 'preflight') + (phase ? ' / ' + phase : ''));
+    if (active) { active.status = 'fail'; active.detail = detail; active.trace = failureTrace; }
+    else results.unshift({ id: 'preflight', name: 'Verification setup', status: 'fail', detail, trace: failureTrace });
     // An ACK may be lost after the device has written. Attempt recovery only
     // after a fresh complete image proves a master-only, allowed transition.
     if (masterStarted && transport.state === 'ready') {
@@ -232,6 +239,8 @@ export async function runVerification(
     for (const result of results) {
       if (result.status === 'skipped' && !result.detail) result.detail = 'Run stopped before this test.';
     }
+  } finally {
+    trace.stop();
   }
   report.finished = new Date().toISOString();
   return report;
