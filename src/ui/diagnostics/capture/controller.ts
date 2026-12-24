@@ -30,7 +30,7 @@ import { recordTransport } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
 import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
-import type { Instrument, Setup } from '../../../model/models';
+import type { Instrument, Master, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -155,6 +155,7 @@ export class CaptureController {
   private hexRaw: Uint8Array | null = null;
   private hexText: string | null = null;
   private lastRaw: Uint8Array | null = null;
+  private masterRecoveryBackup: Uint8Array | null = null;
   private lastReads: Uint8Array[] = [];
   private comparison: ReadComparison | null = null;
   private lastError: string | null = null;
@@ -397,9 +398,11 @@ export class CaptureController {
       }, original);
       const unitId = this.transport.unitId;
       if (unitId === null) throw new RangeError('A stable unit ID is required for Setup saves.');
+      const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
       await writeRegionImage(this.transport, original, next, unitId, {
         gate: this.writeGate,
-        deviceKey: `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`,
+        deviceKey,
         scope: 'ordinary-save',
         mp2: unitId,
         verifyImage: true,
@@ -458,6 +461,63 @@ export class CaptureController {
       this.busy = false;
       this.emit();
     }
+  }
+
+  /** Save global Master parameters with a full-image check; ID changes are re-probed. */
+  async saveMaster(master: Master, confirmedIdChange = false): Promise<boolean> {
+    if (this.busy) return false;
+    if (this.lastRaw === null || this.transport.state !== 'ready') {
+      this.lastError = 'Connect and read the device before saving Master parameters.';
+      this.emit();
+      return false;
+    }
+    const original = Uint8Array.from(this.lastRaw);
+    const memory = decodeDeviceMemory(original);
+    const changesId = master.params.MP2 !== memory.master.params.MP2;
+    if (changesId && !confirmedIdChange) {
+      this.lastError = 'Confirm the SysEx unit ID change before saving.';
+      this.emit();
+      return false;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.emit();
+    try {
+      const next = encodeDeviceMemory({ ...memory, master }, original);
+      const unitId = this.transport.unitId;
+      if (unitId === null) throw new RangeError('A stable unit ID is required for Master saves.');
+      const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
+      if (changesId) this.masterRecoveryBackup = original;
+      await writeRegionImage(this.transport, original, next, unitId, {
+        gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: unitId, verifyImage: true,
+        ...(changesId ? {
+          allowedReplyIds: [unitId, master.params.MP2], unitIdChangeTo: master.params.MP2,
+        } : {}),
+      });
+      this.lastRaw = next;
+      if (changesId) {
+        this.reprobeAfterWrites();
+        this.busy = false;
+        await this.readAll();
+        if (this.transport.unitId !== master.params.MP2) {
+          throw new Error('New unit ID did not respond to the re-probe. Keep the saved pre-change image for recovery.');
+        }
+        this.masterRecoveryBackup = null;
+      }
+      return true;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** Copy of the pre-change image retained after an uncertain ID transition. */
+  masterRecoveryImage(): Uint8Array | null {
+    return this.masterRecoveryBackup ? Uint8Array.from(this.masterRecoveryBackup) : null;
   }
 
   refresh(): void { this.emit(); }

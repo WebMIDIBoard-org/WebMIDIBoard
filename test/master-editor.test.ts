@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { decodeDeviceMemory } from '../src/codec/memory';
+import { CaptureController, MOCK_UNIT_ID, MockBoardTransport } from '../src/ui/diagnostics/capture';
+import { receiveProgramChangePreview } from '../src/ui/master-editor';
+import { CHECKSUM_COVERED, CHECKSUM_OFFSET, computeNvrsumRange, NVRAM_SIZE } from '../src/sysex';
+
+function validImage(): Uint8Array {
+  const image = new Uint8Array(NVRAM_SIZE);
+  image.set(Array.from({ length: 30 }, (_, index) => index), 0);
+  image.set([99, MOCK_UNIT_ID], 30);
+  for (let index = 0; index < 99; index++) image[32 + index * 18 + 17] = 1;
+  image[32] = 1; image[44] = 0x80;
+  for (const offset of [2414, 5262]) for (let index = 0; index < 89; index++) image[offset + index * 32 + 4] = 1;
+  image.set([0x4b, 0x4d, 0x53, 0x49], 8110);
+  image[8116] = 0xa5;
+  const checksum = computeNvrsumRange(image, 0, CHECKSUM_COVERED);
+  image[CHECKSUM_OFFSET] = checksum & 0xff; image[CHECKSUM_OFFSET + 1] = checksum >> 8;
+  return image;
+}
+
+describe('Master editor', () => {
+  it('previews the Setup selected by a received Program Change', () => {
+    expect(receiveProgramChangePreview(3, 0)).toBe('Program Change 0 on channel 3 selects Setup 1.');
+    expect(() => receiveProgramChangePreview(17, 0)).toThrow();
+  });
+
+  it('blocks invalid values and unconfirmed ID changes, then re-probes a confirmed ID change', async () => {
+    const board = new MockBoardTransport({ allowWrites: true, masterIdBehavior: 'immediate' });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect(); await controller.readAll();
+    const original = decodeDeviceMemory(controller.snapshot.raw!).master;
+    expect(await controller.saveMaster({ params: { MP1: 2, MP2: 65 } })).toBe(false);
+    expect(controller.snapshot.error).toMatch(/Confirm/);
+    expect(await controller.saveMaster({ params: { MP1: 17, MP2: MOCK_UNIT_ID } }, true)).toBe(false);
+    expect(controller.snapshot.error).toBeTruthy();
+    const saved = await controller.saveMaster({ params: { MP1: 99, MP2: MOCK_UNIT_ID } });
+    expect(saved, controller.snapshot.error ?? 'no controller error').toBe(true);
+    expect(decodeDeviceMemory(controller.snapshot.raw!).master.params.MP1).toBe(99);
+    expect(original.params.MP2).toBe(MOCK_UNIT_ID);
+    const changed = await controller.saveMaster({ params: { MP1: 99, MP2: 65 } }, true);
+    expect(changed, controller.snapshot.error ?? 'no controller error').toBe(true);
+    expect(controller.snapshot.unitId).toBe(65);
+    expect(controller.masterRecoveryImage()).toBeNull();
+    controller.close();
+  });
+
+  it('retains the pre-change image when a re-probe does not find the requested ID', async () => {
+    const board = new MockBoardTransport({ allowWrites: true, masterIdBehavior: 'stored-only' });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect(); await controller.readAll();
+    expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(false);
+    expect(controller.snapshot.error).toMatch(/timed out/);
+    expect(controller.masterRecoveryImage()).toEqual(validImage());
+    controller.close();
+  });
+});
