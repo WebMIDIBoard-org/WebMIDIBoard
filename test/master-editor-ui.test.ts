@@ -107,4 +107,31 @@ describe('Master editor UI', () => {
     confirmSpy.mockRestore();
     controller.close();
   });
+
+  it('previews Setup selection from the Program Change input for channels 0, 1-16, and 99', async () => {
+    const board = new MockBoardTransport({ allowWrites: true });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+
+    const page = createMasterEditorPage(controller);
+    const mapping = page.querySelector('select[aria-label="Receive Program Change channel"]') as HTMLSelectElement;
+    const programInput = page.querySelector('input[aria-label="Preview Program Change"]') as HTMLInputElement;
+    expect(page.textContent).not.toContain('assigned bin contents');
+    expect(page.textContent).toContain('Program Change 0 on any channel selects Setup 1.');
+
+    programInput.value = '12';
+    programInput.dispatchEvent(new Event('input'));
+    expect(page.textContent).toContain('Program Change 12 on any channel selects Setup 13.');
+
+    mapping.value = '0';
+    mapping.dispatchEvent(new Event('change'));
+    expect(page.textContent).toContain('Program Change 12 is ignored for Setup selection.');
+
+    mapping.value = '3';
+    mapping.dispatchEvent(new Event('change'));
+    expect(page.textContent).toContain('Program Change 12 on channel 3 selects Setup 13.');
+    controller.close();
+  });
 });

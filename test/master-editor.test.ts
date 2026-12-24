@@ -21,7 +21,12 @@ function validImage(): Uint8Array {
 describe('Master editor', () => {
   it('previews the Setup selected by a received Program Change', () => {
     expect(receiveProgramChangePreview(3, 0)).toBe('Program Change 0 on channel 3 selects Setup 1.');
+    expect(receiveProgramChangePreview(3, 98)).toBe('Program Change 98 on channel 3 selects Setup 99.');
+    expect(receiveProgramChangePreview(0, 5)).toContain('ignored');
+    expect(receiveProgramChangePreview(99, 5)).toContain('any channel');
     expect(() => receiveProgramChangePreview(17, 0)).toThrow();
+    expect(() => receiveProgramChangePreview(3, 99)).toThrow();
+    expect(() => receiveProgramChangePreview(3, -1)).toThrow();
   });
 
   it('blocks invalid values and unconfirmed ID changes, then re-probes a confirmed ID change', async () => {

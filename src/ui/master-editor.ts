@@ -3,8 +3,14 @@ import type { Master } from '../model/models';
 import { validateMaster } from '../model/models';
 
 export function receiveProgramChangePreview(channel: number, program: number): string {
-  if (!Number.isInteger(channel) || channel < 1 || channel > 16) throw new RangeError('Channel must be 1–16');
-  if (!Number.isInteger(program) || program < 0 || program > 127) throw new RangeError('Program must be 0–127');
+  if (!Number.isInteger(channel) || (channel !== 0 && channel !== 99 && (channel < 1 || channel > 16))) {
+    throw new RangeError('Channel must be 0, 1–16, or 99');
+  }
+  if (!Number.isInteger(program) || program < 0 || program > 98) {
+    throw new RangeError('Program must be 0–98');
+  }
+  if (channel === 0) return `Program Change ${program} is ignored for Setup selection.`;
+  if (channel === 99) return `Program Change ${program} on any channel selects Setup ${program + 1}.`;
   return `Program Change ${program} on channel ${channel} selects Setup ${program + 1}.`;
 }
 
@@ -32,6 +38,11 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
   mappingLabel.append(mapping);
   const idLabel = document.createElement('label'); idLabel.textContent = 'SysEx unit ID ';
   const id = document.createElement('input'); id.type = 'number'; id.min = '0'; id.max = '127'; id.setAttribute('aria-label', 'SysEx unit ID'); idLabel.append(id);
+  const programLabel = document.createElement('label'); programLabel.textContent = 'Preview Program Change (0–98) ';
+  const programInput = document.createElement('input');
+  programInput.type = 'number'; programInput.min = '0'; programInput.max = '98'; programInput.value = '0';
+  programInput.setAttribute('aria-label', 'Preview Program Change');
+  programLabel.append(programInput);
   const preview = document.createElement('p');
   const note = document.createElement('p');
   const status = document.createElement('p'); status.setAttribute('role', 'status');
@@ -75,10 +86,12 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     const mp1 = Number(mapping.value);
     const idTrimmed = id.value.trim();
     const mp2 = idTrimmed === '' ? Number.NaN : Number(idTrimmed);
-    preview.textContent = mp1 === 0 ? 'Incoming Program Changes are ignored for Setup selection.' :
-      mp1 === 99 ? 'Incoming Program Changes on any MIDI channel can select Setups.' :
-        `Incoming Program Changes on channel ${mp1} can select Setups.`;
-    note.textContent = 'A selected Setup recalls its assigned bin contents; this channel setting controls which incoming Program Changes trigger Setup selection. Program 0–98 selects Setup 1–99.';
+    const pgTrimmed = programInput.value.trim();
+    const pg = pgTrimmed === '' ? Number.NaN : Number(pgTrimmed);
+    preview.textContent = Number.isInteger(pg) && pg >= 0 && pg <= 98
+      ? receiveProgramChangePreview(mp1, pg)
+      : 'Enter a Program Change number 0–98 to preview Setup selection.';
+    note.textContent = 'This channel setting controls which incoming Program Changes trigger Setup selection. Program 0–98 selects Setup 1–99.';
     save.disabled = !memory || snapshot.busy || snapshot.transportState !== 'ready' ||
       validateMaster({ params: { MP1: mp1, MP2: mp2 } }).length > 0;
     status.textContent = snapshot.error ??
@@ -88,7 +101,7 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     updateRecoveryLink();
   }
   const edit = (): void => update(controller.snapshot);
-  mapping.addEventListener('change', edit); id.addEventListener('input', edit);
+  mapping.addEventListener('change', edit); id.addEventListener('input', edit); programInput.addEventListener('input', edit);
   refresh.addEventListener('click', async () => {
     await controller.refreshMaster();
     base = null;
@@ -113,7 +126,7 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     }
   });
   controller.onChange(update);
-  section.append(heading, mappingLabel, document.createElement('br'), idLabel, preview, note, save, refresh, status, recovery);
+  section.append(heading, mappingLabel, document.createElement('br'), idLabel, document.createElement('br'), programLabel, preview, note, save, refresh, status, recovery);
   update(controller.snapshot);
   return section;
 }
