@@ -37,3 +37,24 @@ export function shellConnectionStatus(
   if (state === 'insecure') return 'WebMIDI requires a secure HTTPS origin.';
   return 'Not connected. Editing and backups may use a saved image.';
 }
+
+export interface ShellNavigationGuardDecision {
+  readonly allowed: boolean;
+  readonly replaceHash?: string;
+  readonly reason: 'busy' | 'unsaved' | null;
+}
+
+export function shellNavigationGuard(
+  activeRoute: ShellRoute,
+  requestedRoute: ShellRoute,
+  busy: boolean,
+  hasUnsavedDrafts: boolean,
+): ShellNavigationGuardDecision {
+  if (!busy && !hasUnsavedDrafts) return { allowed: true, reason: null };
+  const reason = busy ? 'busy' : 'unsaved';
+  return {
+    allowed: false,
+    replaceHash: SHELL_NAVIGATION.find((item) => item.route === activeRoute)?.href,
+    reason,
+  };
+}
