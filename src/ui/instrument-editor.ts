@@ -74,17 +74,31 @@ export function prepareInstrumentSave(original: Uint8Array, instrument: Instrume
   return encodeDeviceMemory({ ...memory, instruments }, original);
 }
 
+export function affectedInstrumentSetups(memory: DeviceMemory, bank: Bank, number: number): readonly number[] {
+  return memory.setups.filter(setup => setup.items.some(item =>
+    item?.kind === 'instrument' && item.bank === bank && item.number === number))
+    .map(setup => setup.number);
+}
+
+export function firstUnreferencedInstrument(memory: DeviceMemory, bank: Bank, except: number): number | null {
+  for (let number = 1; number <= 89; number++) {
+    if (number !== except && affectedInstrumentSetups(memory, bank, number).length === 0) return number;
+  }
+  return null;
+}
+
 export interface InstrumentEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  saveInstrument(instrument: Instrument): Promise<boolean>;
 }
 
 export function createInstrumentEditorPage(controller: InstrumentEditorController): HTMLElement {
   const section = document.createElement('section');
   section.className = 'capture';
   section.insertAdjacentHTML('afterbegin',
-    '<h2>Instrument Editor</h2><p>Banked draft editor. Instrument save is not available in this step.</p>');
+    '<h2>Instrument Editor</h2><p>Save drafts to a new number to keep existing Setups unchanged.</p>');
 
   const bankSelect = document.createElement('select');
   bankSelect.setAttribute('aria-label', 'Instrument bank');
@@ -95,6 +109,10 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
   refresh.textContent = 'Refresh';
   const discard = document.createElement('button');
   discard.textContent = 'Discard draft';
+  const saveAsNew = document.createElement('button');
+  saveAsNew.textContent = 'Save as new number';
+  const saveOver = document.createElement('button');
+  saveOver.textContent = 'Overwrite this number';
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const groups = document.createElement('div');
@@ -132,6 +150,9 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
 
     refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
     discard.disabled = !draft || !instrumentDraftIsDirty(base, draft);
+    saveAsNew.disabled = snapshot.busy || !draft || instrumentParameterErrors(draft).length > 0;
+    saveOver.disabled = snapshot.busy || !draft || !instrumentDraftIsDirty(base, draft) ||
+      instrumentParameterErrors(draft).length > 0;
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
     groups.replaceChildren();
     if (!memory || !draft) {
@@ -212,12 +233,38 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     draft = null;
     render(controller.snapshot);
   });
+  saveAsNew.addEventListener('click', async () => {
+    if (!draft || !controller.snapshot.raw) return;
+    const memory = decodeDeviceMemory(controller.snapshot.raw);
+    const target = firstUnreferencedInstrument(memory, draft.bank, draft.number);
+    if (target === null) {
+      status.textContent = 'No unreferenced Instrument number is available in this bank.';
+      return;
+    }
+    const saved = { ...draft, number: target };
+    if (await controller.saveInstrument(saved)) {
+      base = cloneInstrument(saved); draft = cloneInstrument(saved); numberSelect.value = String(target);
+      registry.register(instrumentDraftKey(saved.bank, target), `${saved.bank} ${target}`, saved);
+      status.textContent = `Saved as ${saved.bank === 'main' ? 'Main' : 'Aux'} ${target}.`;
+      render(controller.snapshot);
+    } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
+  });
+  saveOver.addEventListener('click', async () => {
+    if (!draft || !controller.snapshot.raw) return;
+    const memory = decodeDeviceMemory(controller.snapshot.raw);
+    const affected = affectedInstrumentSetups(memory, draft.bank, draft.number);
+    if (affected.length && !window.confirm(`Overwrite this Instrument? Setups ${affected.join(', ')} will change.`)) return;
+    if (await controller.saveInstrument(draft)) {
+      base = cloneInstrument(draft);
+      status.textContent = affected.length ? `Saved. Affected Setups: ${affected.join(', ')}.` : 'Instrument saved.';
+    } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
+  });
   refresh.addEventListener('click', () => void controller.readAll());
 
   renderPicker();
   numberSelect.value = '1';
   controller.onChange(render);
-  section.append(bankSelect, numberSelect, refresh, discard, status, groups);
+  section.append(bankSelect, numberSelect, refresh, discard, saveAsNew, saveOver, status, groups);
   return section;
 }
 

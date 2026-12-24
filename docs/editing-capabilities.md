@@ -232,10 +232,10 @@ on the connected system in real time, while the stored values stay safe:
 - **Compare:** after changing at least one parameter, pressing EDIT toggles the display
   (and the audible system state) between old and new values — a built-in A/B preview.
 - **Cancel:** SHFT-QUIT (×2, with a flash warning) returns the unedited values.
-- **Save to same number:** replaces the stored Instrument — with *no warning* if that
-  number is in use by other Setups (those Setups silently change too).
-- **Save to a new number:** SHFT INS/CH, new number (optional SHFT-BANK1/2 for the
-  auxiliary bank), then SHFT-SAVE (×2). Recommended practice — creates an unused clone.
+- **Save to same number:** replaces the stored Instrument. The editor warns when
+  Setups reference that number and lists each affected Setup before confirmation.
+- **Save to a new number:** the editor recommends the first unreferenced number in
+  the same bank, creating a clone without changing existing Setup references.
 - Temporary value changes made outside edit mode are lost on the next Setup select;
   saving always requires entering INSTRUMENT EDIT first.
 
