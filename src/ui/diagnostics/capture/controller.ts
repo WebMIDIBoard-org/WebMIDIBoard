@@ -484,13 +484,13 @@ export class CaptureController {
     this.lastError = null;
     this.masterIdPendingFlag = false;
     this.emit();
+    let deviceKey: string | null = null;
     try {
       const next = encodeDeviceMemory({ ...memory, master }, original);
       const unitId = this.transport.unitId;
       if (unitId === null) throw new RangeError('A stable unit ID is required for Master saves.');
-      const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
       this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
-      if (changesId) this.masterRecoveryBackup = original;
       const requestMp2 = changesId ? 0 : unitId;
       await writeRegionImage(this.transport, original, next, requestMp2, {
         gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: requestMp2, verifyImage: true,
@@ -500,13 +500,10 @@ export class CaptureController {
       if (changesId) {
         const probed = await this.reprobeAndWait();
         if (probed && this.transport.unitId === master.params.MP2) {
-          this.masterRecoveryBackup = null;
           this.masterIdPendingFlag = false;
         } else if (probed && this.transport.unitId === unitId) {
-          this.masterRecoveryBackup = null;
           this.masterIdPendingFlag = true;
         } else {
-          this.masterRecoveryBackup = null;
           this.masterIdPendingFlag = false;
           this.lastError =
             'Master settings saved and verified, but the unit did not respond as expected on re-probe. Reconnect and press Refresh.';
@@ -514,6 +511,11 @@ export class CaptureController {
       }
       return true;
     } catch (error) {
+      if (changesId && deviceKey !== null && this.writeGate.state.devices[deviceKey]?.recoveryRequired) {
+        const newKey = `$${master.params.MP2.toString(16).toUpperCase().padStart(2, '0')}`;
+        this.writeGate.markUncertain(newKey, 'ordinary-save');
+        if (this.masterRecoveryBackup === null) this.masterRecoveryBackup = original;
+      }
       this.lastError = error instanceof Error ? error.message : String(error);
       return false;
     } finally {

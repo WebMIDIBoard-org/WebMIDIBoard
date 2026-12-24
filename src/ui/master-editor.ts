@@ -35,9 +35,36 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
   const preview = document.createElement('p');
   const note = document.createElement('p');
   const status = document.createElement('p'); status.setAttribute('role', 'status');
+  const recovery = document.createElement('p');
   const save = document.createElement('button'); save.textContent = 'Save Master settings';
   const refresh = document.createElement('button'); refresh.textContent = 'Refresh';
   let base: Master | null = null;
+  let recoveryBackup: Uint8Array | null = null;
+  let recoveryUrl: string | null = null;
+  function updateRecoveryLink(): void {
+    const backup = controller.masterRecoveryImage();
+    if (!backup) {
+      if (recoveryUrl !== null) {
+        URL.revokeObjectURL(recoveryUrl);
+        recoveryUrl = null;
+      }
+      recoveryBackup = null;
+      recovery.replaceChildren();
+      return;
+    }
+    const changed = recoveryUrl === null || recoveryBackup === null ||
+      recoveryBackup.length !== backup.length ||
+      recoveryBackup.some((byte, index) => byte !== backup[index]);
+    if (!changed) return;
+    if (recoveryUrl !== null) URL.revokeObjectURL(recoveryUrl);
+    recoveryBackup = backup;
+    recoveryUrl = URL.createObjectURL(new Blob([Uint8Array.from(backup).buffer]));
+    const link = document.createElement('a');
+    link.textContent = 'Download retained pre-change recovery image';
+    link.href = recoveryUrl;
+    link.download = 'master-pre-change.bin';
+    recovery.replaceChildren(link);
+  }
   function update(snapshot: MasterEditorController['snapshot']): void {
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     if (memory && !base) {
@@ -54,6 +81,7 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
       (controller.masterIdPending()
         ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
         : snapshot.sessionStatus);
+    updateRecoveryLink();
   }
   const edit = (): void => update(controller.snapshot);
   mapping.addEventListener('change', edit); id.addEventListener('input', edit);
@@ -74,16 +102,10 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
       }
     } else {
       status.textContent = controller.snapshot.error ?? 'Master save failed or was blocked.';
-      const backup = controller.masterRecoveryImage();
-      if (backup) {
-        const link = document.createElement('a'); link.textContent = ' Download retained pre-change recovery image';
-        const url = URL.createObjectURL(new Blob([Uint8Array.from(backup).buffer])); link.href = url; link.download = 'master-pre-change.bin';
-        status.append(link);
-      }
     }
   });
   controller.onChange(update);
-  section.append(heading, mappingLabel, document.createElement('br'), idLabel, preview, note, save, refresh, status);
+  section.append(heading, mappingLabel, document.createElement('br'), idLabel, preview, note, save, refresh, status, recovery);
   update(controller.snapshot);
   return section;
 }

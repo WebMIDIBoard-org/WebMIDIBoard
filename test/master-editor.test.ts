@@ -115,4 +115,48 @@ describe('Master editor', () => {
       ctrlToZero.close();
     },
   );
+
+  it('gives no recovery image on preflight mismatch', async () => {
+    const board = new MockBoardTransport({ allowWrites: true, masterIdBehavior: 'immediate' });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect(); await controller.readAll();
+    const region = (board as unknown as { region: Uint8Array }).region;
+    region[0] ^= 1;
+    const checksum = computeNvrsumRange(region, 0, CHECKSUM_COVERED);
+    region[CHECKSUM_OFFSET] = checksum & 0xff;
+    region[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(false);
+    expect(controller.snapshot.error).toMatch(/differs|mismatch/i);
+    expect(controller.masterRecoveryImage()).toBeNull();
+    controller.close();
+  });
+
+  it('retains a recovery image and blocks saves under both keys after a write failure', async () => {
+    class FailOnWriteBoard extends MockBoardTransport {
+      override send(bytes: ArrayLike<number>): void {
+        if (bytes[4] === 0x05) {
+          throw new Error('simulated write disconnect');
+        }
+        super.send(bytes);
+      }
+    }
+    const board = new FailOnWriteBoard({ allowWrites: true, masterIdBehavior: 'immediate' });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect(); await controller.readAll();
+    expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(false);
+    expect(controller.masterRecoveryImage()).toEqual(validImage());
+    // Both old key ($10) and new key ($41) are blocked from ordinary saves.
+    expect(await controller.saveMaster({ params: { MP1: 1, MP2: MOCK_UNIT_ID } })).toBe(false);
+    expect(controller.snapshot.error).toMatch(/recovery/i);
+    (board as unknown as { activeUnitId: number }).activeUnitId = 65;
+    await controller.refreshMaster();
+    expect(controller.snapshot.unitId).toBe(65);
+    expect(await controller.saveMaster({ params: { MP1: 1, MP2: 65 } }, true)).toBe(false);
+    expect(controller.snapshot.error).toMatch(/recovery/i);
+    // Recovery image is preserved across subsequent failed attempts.
+    expect(controller.masterRecoveryImage()).toEqual(validImage());
+    controller.close();
+  });
 });
