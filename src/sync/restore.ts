@@ -1,14 +1,17 @@
 // Explicit restore of a complete, checksum-valid saved Setup-memory image.
 
-import { nvrsumMatches, REGION_SIZE } from '../sysex';
+import { REGION_SIZE } from '../sysex';
 import type { MidiTransport } from '../transport';
 import { readAll, VERIFICATION_READ_CHUNK_SIZE } from './read-all';
-import type { WriteGate } from './write-gate';
+import { validateWriteBackup, type WriteGate } from './write-gate';
 import { writeRegionImage, type RegionWriteResult } from './write-region';
+
+const MP2_OFFSET = 0x1f;
 
 export type SavedImageRestoreErrorCode =
   | 'invalid-image'
-  | 'unconfirmed';
+  | 'unconfirmed'
+  | 'unit-id-change';
 
 export class SavedImageRestoreError extends Error {
   readonly code: SavedImageRestoreErrorCode;
@@ -30,14 +33,6 @@ export interface SavedImageRestoreOptions {
   ackTimeoutMs?: number;
   allowedReplyIds?: readonly number[];
   onProgress?: (bytesWritten: number, totalBytes: number) => void;
-}
-
-function equal(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
 }
 
 export async function restoreSavedImage(
@@ -69,10 +64,12 @@ export async function restoreSavedImage(
     }
     pending[i] = byte;
   }
-  if (!nvrsumMatches(pending)) {
+  try {
+    validateWriteBackup(pending);
+  } catch {
     throw new SavedImageRestoreError(
       'invalid-image',
-      'The saved image failed NVRCSUM validation.',
+      'The saved image needs a valid NVRCSUM and the v3 KMSI marker.',
     );
   }
 
@@ -90,26 +87,20 @@ export async function restoreSavedImage(
     chunkSize: VERIFICATION_READ_CHUNK_SIZE,
   });
   options.gate.assertCanWrite(options.deviceKey, 'saved-image-restore', original);
-
-  try {
-    const result = await writeRegionImage(transport, original, pending, effectiveMp2, {
-      ...common,
-      gate: options.gate,
-      deviceKey: options.deviceKey,
-      scope: 'saved-image-restore',
-      onProgress: options.onProgress,
-    });
-    const restored = await readAll(transport, {
-      ...common,
-      chunkSize: VERIFICATION_READ_CHUNK_SIZE,
-    });
-    if (!equal(restored, pending)) {
-      options.gate.markUncertain(options.deviceKey, 'saved-image-restore');
-      throw new Error('The full post-restore image differs from the saved image.');
-    }
-    return result;
-  } catch (error) {
-    options.gate.markUncertain(options.deviceKey, 'saved-image-restore');
-    throw error;
+  if (pending[MP2_OFFSET] !== original[MP2_OFFSET]) {
+    throw new SavedImageRestoreError(
+      'unit-id-change',
+      'The saved image has a different SysEx unit ID. No writes were sent.',
+    );
   }
+
+  // writeRegionImage marks recovery itself, and only once writing has started.
+  return writeRegionImage(transport, original, pending, effectiveMp2, {
+    ...common,
+    gate: options.gate,
+    deviceKey: options.deviceKey,
+    scope: 'saved-image-restore',
+    verifyImage: true,
+    onProgress: options.onProgress,
+  });
 }

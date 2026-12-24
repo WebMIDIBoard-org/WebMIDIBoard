@@ -81,6 +81,8 @@ export interface RegionWriteDirectOptions extends RegionWriteOptions {
 export interface RegionWriteImageOptions extends RegionWriteOptions {
   gate: WriteGate;
   deviceKey: string;
+  /** Re-read the whole image and compare it before the gate is released. */
+  verifyImage?: boolean;
 }
 
 export interface RegionWriteResult {
@@ -396,7 +398,7 @@ export async function writeRegionImage(
   original: ArrayLike<number>,
   next: ArrayLike<number>,
   mp2: number,
-  options: RegionWriteOptions = {},
+  options: RegionWriteOptions & { verifyImage?: boolean } = {},
 ): Promise<RegionWriteResult> {
   if (!options.gate) {
     throw new WriteGateError(
@@ -498,6 +500,17 @@ export async function writeRegionImage(
       }
       written += chunk.bytes.length;
       options.onProgress?.(written, totalBytes);
+    }
+    if (options.verifyImage) {
+      const full = await readAll(transport, {
+        chunkSize: VERIFICATION_READ_CHUNK_SIZE,
+        mp2: effectiveMp2,
+        timeoutMs,
+        allowedReplyIds: options.allowedReplyIds,
+      });
+      if (!equal(full, pending)) {
+        throw new RegionWriteError('mismatch', 'The full image differs from the pending image.');
+      }
     }
   } catch (error) {
     options.gate.markUncertain(deviceKey, scope);

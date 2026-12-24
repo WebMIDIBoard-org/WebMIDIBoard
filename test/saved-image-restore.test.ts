@@ -100,3 +100,92 @@ describe('saved-image restore', () => {
     expect(gate.state.devices[deviceKey]?.recoveryRequired).toBe(true);
   });
 });
+
+function seal(region: Uint8Array): Uint8Array {
+  const checksum = computeNvrsumRange(region, 0, CHECKSUM_COVERED);
+  region[CHECKSUM_OFFSET] = checksum & 0xff;
+  region[CHECKSUM_OFFSET + 1] = checksum >> 8;
+  return region;
+}
+const writes = (fake: FakeTransport) => fake.sent.filter(message => message[4] === 0x05).length;
+const flagged = (gate: WriteGate) => gate.state.devices[deviceKey]?.recoveryRequired;
+
+describe('saved-image restore failure handling', () => {
+  it('rejects a missing marker or changed unit ID without writes', async () => {
+    const original = makeValidRegion();
+    const noMarker = makeValidRegion(1);
+    noMarker[8110] = 0;
+    const otherId = makeValidRegion(1);
+    otherId[0x1f] = 0x33;
+    for (const [image, code] of [[seal(noMarker), 'invalid-image'], [seal(otherId), 'unit-id-change']] as const) {
+      const fake = new FakeTransport({ memory: original });
+      const gate = openRestoreGate(original);
+      await expect(restoreSavedImage(fake, image, 0x32, { confirmed: true, gate, deviceKey }))
+        .rejects.toMatchObject({ code });
+      expect(writes(fake)).toBe(0);
+      expect(flagged(gate)).toBe(false);
+    }
+  });
+
+  it('does not require recovery when preflight fails', async () => {
+    const original = makeValidRegion();
+    const changed = Uint8Array.from(original);
+    changed[100] ^= 1;
+    seal(changed);
+    const fake = new FakeTransport({ memory: original });
+    const gate = openRestoreGate(original);
+    const send = fake.send.bind(fake);
+    let reads = 0;
+    fake.send = bytes => {
+      // Read 33 is the first read of the writer's preflight.
+      if (bytes[4] === 0x06 && ++reads === 33) {
+        (fake as unknown as { memoryBytes: Uint8Array }).memoryBytes.set(changed);
+      }
+      send(bytes);
+    };
+    await expect(restoreSavedImage(fake, makeValidRegion(5), 0x32, { confirmed: true, gate, deviceKey }))
+      .rejects.toMatchObject({ code: 'mismatch' });
+    expect(writes(fake)).toBe(0);
+    expect(flagged(gate)).toBe(false);
+  });
+
+  it('a concurrent call does not poison the first', async () => {
+    const original = makeValidRegion();
+    const fake = new FakeTransport({ memory: original });
+    const gate = openRestoreGate(original);
+    const options = { confirmed: true, gate, deviceKey };
+    const results = await Promise.allSettled([
+      restoreSavedImage(fake, makeValidRegion(5), 0x32, options),
+      restoreSavedImage(fake, makeValidRegion(5), 0x32, options),
+    ]);
+    expect(results.map(result => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(flagged(gate)).toBe(false);
+  });
+
+  it('holds the gate through final verification and flags a mismatch', async () => {
+    const original = makeValidRegion();
+    const fake = new FakeTransport({ memory: original });
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+      removeItem: (key: string) => { store.delete(key); },
+    };
+    const gate = new WriteGate(storage);
+    gate.reviewBackup(deviceKey, 'saved-image-restore', original, true);
+    let reloadFlag: boolean | undefined;
+    await expect(restoreSavedImage(fake, makeValidRegion(5), 0x32, {
+      confirmed: true,
+      gate,
+      deviceKey,
+      onProgress: (done, total) => {
+        if (done !== total) return;
+        reloadFlag = flagged(new WriteGate(storage));
+        // A byte outside checksum coverage, changed after its chunk was verified.
+        (fake as unknown as { memoryBytes: Uint8Array }).memoryBytes[8150] ^= 1;
+      },
+    })).rejects.toMatchObject({ code: 'mismatch' });
+    expect(reloadFlag).toBe(true);
+    expect(flagged(gate)).toBe(true);
+  });
+});
