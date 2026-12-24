@@ -298,8 +298,8 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
         registry.update(key, draft);
         syncButtons();
         updatePreview();
+        for (let i = 0; i < 28; i++) updateCellLabel(i);
         status.textContent = 'Byte count updated in draft.';
-        render(controller.snapshot);
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : 'Invalid byte count';
       }
@@ -322,6 +322,16 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
     helperBar.textContent = 'Channel-1 status helpers: ';
     const grid = document.createElement('div');
     const byteInputs: HTMLInputElement[] = [];
+    const cellTexts: HTMLSpanElement[] = [];
+
+    const updateCellLabel = (index: number): void => {
+      const span = cellTexts[index];
+      if (!span || !draft) return;
+      const paramId = `P${index + 3}` as keyof MidiList['params'];
+      const active = index < draft.params.P1;
+      const statusHint = channel1StatusLabel(draft.params[paramId]);
+      span.textContent = `#${index + 1}${active ? '*' : ''}${statusHint ? ` (${statusHint})` : ''}`;
+    };
 
     for (const helper of CHANNEL_1_STATUS_BYTES) {
       const btn = document.createElement('button');
@@ -332,6 +342,7 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
         const paramId = `P${selectedByteIndex + 3}`;
         draft = updateMidiListParameter(draft, paramId, helper.byte);
         registry.update(key, draft);
+        updateCellLabel(selectedByteIndex);
         const cell = byteInputs[selectedByteIndex];
         if (cell) cell.value = formatHexByte(helper.byte);
         syncButtons();
@@ -345,9 +356,9 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
       const paramId = `P${index + 3}` as keyof MidiList['params'];
       const value = draft.params[paramId];
       const cellLabel = document.createElement('label');
-      const active = index < draft.params.P1;
-      const statusHint = channel1StatusLabel(value);
-      cellLabel.textContent = `#${index + 1}${active ? '*' : ''}${statusHint ? ` (${statusHint})` : ''}`;
+      const cellText = document.createElement('span');
+      cellTexts.push(cellText);
+      updateCellLabel(index);
       const cellInput = document.createElement('input');
       cellInput.type = 'text';
       cellInput.size = 4;
@@ -362,6 +373,7 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
           const parsed = parseHexByte(cellInput.value);
           draft = updateMidiListParameter(draft, paramId, parsed);
           registry.update(key, draft);
+          updateCellLabel(index);
           cellInput.value = formatHexByte(parsed);
           syncButtons();
           updatePreview();
@@ -374,7 +386,7 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
         }
       });
       byteInputs.push(cellInput);
-      cellLabel.append(document.createTextNode(' '), cellInput);
+      cellLabel.append(cellText, ' ', cellInput);
       grid.append(cellLabel, document.createTextNode(' '));
     }
 
@@ -427,8 +439,9 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
       const key = midiListDraftKey(draft.bank, draft.number);
       registry.commit(key, draft);
       base = cloneMidiList(draft);
+      discard.disabled = true;
+      save.disabled = true;
       status.textContent = 'MIDI list saved.';
-      render(controller.snapshot);
     } else {
       status.textContent = controller.snapshot.error ?? 'MIDI list save failed or was blocked.';
     }
