@@ -1,6 +1,6 @@
 import { contains } from '../schema/descriptor';
 import type { Descriptor } from '../schema/descriptor';
-import { decodeDestination, encodeDestination } from '../schema/destination';
+import { decodeDestination, destinationLabel, encodeDestination } from '../schema/destination';
 import type { Destination, DestinationFamily } from '../schema/destination';
 
 export interface FormControlDescriptor {
@@ -51,39 +51,14 @@ export function descriptorToControl(descriptor: Descriptor): FormControlDescript
 
 function destinationOptions(family: DestinationFamily): readonly { readonly value: number; readonly label: string }[] {
   const max = family === 'continuous' ? 125 : 128;
-  const options: { readonly value: number; readonly label: string }[] = [{ value: 0, label: 'Off' }];
-  for (let stored = 1; stored <= max; stored++) {
-    const destination = decodeDestination(stored, family);
-    options.push({
-      value: destination.type === 'off' ? 0 :
-        destination.type === 'cc' ? destination.number :
-          destination.number,
-      label: destinationLabelText(destination),
-    });
-  }
-  return options.filter((option, index, all) => all.findIndex(item => item.value === option.value) === index);
-}
-
-function destinationLabelText(destination: Destination): string {
-  if (destination.type === 'off') return 'Off';
-  if (destination.type === 'special') {
-    const names: Readonly<Record<number, string>> = {
-      122: 'Pitch bend', 123: 'Channel pressure', 124: 'Pitch bend up',
-      125: 'Pitch bend down', 126: 'Sequencer Start',
-      127: 'Sequencer Continue', 128: 'Sequencer Stop',
-    };
-    return names[destination.number] ?? `Special ${destination.number}`;
-  }
-  const names: Readonly<Record<number, string>> = {
-    1: 'Modulation', 2: 'Breath', 5: 'Foot controller', 6: 'Portamento time',
-    7: 'Data entry', 10: 'Pan', 11: 'Expression', 64: 'Sustain',
-    65: 'Portamento', 66: 'Sostenuto', 67: 'Soft pedal',
-  };
-  return `MIDI CC ${destination.number}${names[destination.number] ? ' · ' + names[destination.number] : ''}`;
+  return Array.from({ length: max + 1 }, (_, stored) => ({
+    value: stored,
+    label: destinationLabel(stored, family),
+  }));
 }
 
 export function logicalDestinationLabel(stored: number, family: DestinationFamily): string {
-  return destinationLabelText(decodeDestination(stored, family));
+  return destinationLabel(stored, family);
 }
 
 export function logicalDestinationFromStored(stored: number, family: DestinationFamily): Destination {

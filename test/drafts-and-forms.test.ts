@@ -12,7 +12,8 @@ import {
   logicalDestinationLabel,
   validateControlValue,
 } from '../src/ui/forms';
-import { findDescriptor } from '../src/schema/descriptor';
+import { findDescriptor, readValue, writeValue } from '../src/schema/descriptor';
+import { destinationLabel } from '../src/schema/destination';
 import { SETUP_DESCRIPTORS } from '../src/schema/setup';
 import { INSTRUMENT_DESCRIPTORS } from '../src/schema/instrument-b';
 
@@ -41,6 +42,28 @@ describe('draft registry', () => {
 });
 
 describe('schema-driven forms', () => {
+  it('uses stored bytes for every destination option', () => {
+    for (const descriptor of INSTRUMENT_DESCRIPTORS.filter(field =>
+      field.destinationFamily !== undefined)) {
+      const family = descriptor.destinationFamily!;
+      const max = family === 'continuous' ? 125 : 128;
+      const control = descriptorToControl(descriptor);
+      expect(control.options.map(option => option.value)).toEqual(
+        Array.from({ length: max + 1 }, (_, value) => value),
+      );
+      for (const option of control.options) {
+        expect(validateControlValue(descriptor, option.value).valid).toBe(true);
+        const record = new Uint8Array(40);
+        writeValue(record, descriptor, option.value);
+        const stored = readValue(record, descriptor);
+        expect(destinationLabel(stored, family)).toBe(option.label);
+      }
+    }
+
+    const slider = descriptorToControl(findDescriptor(INSTRUMENT_DESCRIPTORS, 'P17'));
+    expect(slider.options.find(option => option.label === 'MIDI CC 1 · Modulation')?.value).toBe(2);
+  });
+
   it('declares a destination family on every instrument destination descriptor', () => {
     for (const descriptor of INSTRUMENT_DESCRIPTORS.filter(field =>
       field.label.toLowerCase().includes('destination'))) {
