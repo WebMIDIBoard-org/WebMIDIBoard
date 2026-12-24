@@ -8,6 +8,8 @@ import {
   buildInstrumentPickerOptions,
   instrumentDraftKey,
   instrumentDraftIsDirty,
+  affectedInstrumentSetups,
+  firstUnreferencedInstrument,
   instrumentParameterErrors,
   instrumentPickerBounds,
   prepareInstrumentSave,
@@ -89,5 +91,40 @@ describe('Instrument editor', () => {
     expect(saved?.params.P2).toBe(64);
     expect(decodeDeviceMemory(output).instruments[1]?.params.P2)
       .toBe(memory.instruments[1]?.params.P2);
+  });
+
+  it('finds affected Setups and chooses the first unreferenced number for a clone', () => {
+    const memory = decodeDeviceMemory(imageVector());
+    const setups = memory.setups.map((setup, index) => {
+      if (index !== 0) return setup;
+      const items = [...setup.items] as unknown as (typeof setup.items)[number][];
+      items[0] = { kind: 'instrument', bank: 'main', number: 1 };
+      return { ...setup, items: items as unknown as typeof setup.items };
+    });
+    const withReference = { ...memory, setups };
+    expect(affectedInstrumentSetups(withReference, 'main', 1)).toEqual([1]);
+    expect(firstUnreferencedInstrument(withReference, 'main', 1)).toBe(2);
+    const changed = updateInstrumentParameter(memory.instruments[0]!, 'P2', 64);
+    const clone = { ...changed, number: 2 };
+    const output = prepareInstrumentSave(imageVector(), clone);
+    const saved = decodeDeviceMemory(output);
+    expect(saved.instruments.find(item => item.bank === 'main' && item.number === 1)?.params.P2)
+      .toBe(memory.instruments[0]?.params.P2);
+    expect(saved.instruments.find(item => item.bank === 'main' && item.number === 2)?.params.P2).toBe(64);
+  });
+
+  it('commits an overwritten Instrument so later renders see a clean draft', () => {
+    const instrument = decodeDeviceMemory(imageVector()).instruments[0]!;
+    const registry = new DraftRegistry<typeof instrument>();
+    registry.register('main:1', 'Main 1', instrument);
+    const saved = updateInstrumentParameter(instrument, 'P2', instrument.params.P2 === 64 ? 63 : 64);
+    registry.update('main:1', saved);
+    expect(registry.isDirty('main:1')).toBe(true);
+
+    registry.commit('main:1', saved);
+
+    expect(registry.isDirty('main:1')).toBe(false);
+    expect(registry.get('main:1')?.original).toEqual(saved);
+    expect(registry.get('main:1')?.current).toEqual(saved);
   });
 });

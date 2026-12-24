@@ -30,7 +30,7 @@ import { recordTransport } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
 import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
-import type { Setup } from '../../../model/models';
+import type { Instrument, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -403,6 +403,51 @@ export class CaptureController {
         scope: 'ordinary-save',
         mp2: unitId,
         verifyImage: true,
+      });
+      this.lastRaw = next;
+      return true;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** Save one Instrument through the ordinary-save gated and verified path. */
+  async saveInstrument(instrument: Instrument): Promise<boolean> {
+    if (this.busy) return false;
+    if (this.lastRaw === null) {
+      this.lastError = 'Read the device before saving.';
+      this.emit();
+      return false;
+    }
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit before saving.';
+      this.emit();
+      return false;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.emit();
+    try {
+      const original = Uint8Array.from(this.lastRaw);
+      const memory = decodeDeviceMemory(original);
+      const exists = memory.instruments.some(candidate =>
+        candidate.bank === instrument.bank && candidate.number === instrument.number);
+      if (!exists) throw new RangeError('The target Instrument number is unavailable.');
+      const next = encodeDeviceMemory({
+        ...memory,
+        instruments: memory.instruments.map(candidate =>
+          candidate.bank === instrument.bank && candidate.number === instrument.number ? instrument : candidate),
+      }, original);
+      const unitId = this.transport.unitId;
+      if (unitId === null) throw new RangeError('A stable unit ID is required for Instrument saves.');
+      const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
+      await writeRegionImage(this.transport, original, next, unitId, {
+        gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: unitId, verifyImage: true,
       });
       this.lastRaw = next;
       return true;

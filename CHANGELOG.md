@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Add banked Instrument selection and descriptor-driven Core, Controller, and
   Buttons and pedals draft editing. Logical MIDI destinations display shared
-  labels; edits remain local until an Instrument save flow is available.
+  labels. Saves use the ordinary-save gate and full-image verification; saving
+  to a new unreferenced number is recommended, and overwrites list affected Setups.
 - Add a Setup editor with positional item slots, lowest-gap insertion,
   duplicate/full/last-Instrument validation, Lead Instrument and shared-channel
   indicators, split preview, tempo display and explicit parameter saves through

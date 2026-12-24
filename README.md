@@ -67,8 +67,9 @@ use that same connection and backup to complete recovery.
 The full editor remains under construction. Physical
 verification is pending.
 The editor defines Setup, Instrument, Master and list models with schema-based range validation. Setup validation also checks item relationships and split ordering.
-The Setup and Instrument editors provide banked draft editing; Instrument edits
-are not written to the device yet.
+The Setup and Instrument editors provide banked draft editing. Instrument saves
+use the guarded write path; saving to a new unreferenced number is recommended,
+and overwriting an Instrument lists the Setups it will affect before confirmation.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
 
