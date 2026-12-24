@@ -441,7 +441,15 @@ export class CaptureController {
         confirmed,
         gate: this.writeGate,
         deviceKey,
-        onProgress,
+        onProgress: (bytesWritten, totalBytes) => {
+          this.progress = {
+            bytesRead: bytesWritten,
+            totalBytes,
+            text: `Writing ${bytesWritten} of ${totalBytes} bytes (${Math.round((100 * bytesWritten) / totalBytes)}%)`,
+          };
+          this.emit();
+          onProgress?.(bytesWritten, totalBytes);
+        },
       });
       this.busy = false;
       await this.readAll();
