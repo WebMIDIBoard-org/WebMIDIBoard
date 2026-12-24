@@ -27,6 +27,7 @@ import type {
   RecordedTransport,
 } from '../../../transport';
 import { recordTransport } from '../../../transport';
+import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -86,6 +87,10 @@ export interface CaptureSnapshot {
   readonly canRead: boolean;
   readonly canDownload: boolean;
   readonly verificationReady: boolean;
+  readonly restoreTarget: Uint8Array | null;
+  readonly restoreTargetName: string | null;
+  readonly preRestoreReady: boolean;
+  readonly backupStatus: string;
   readonly verificationStatus: string;
   readonly verificationReport: VerificationReport | null;
   readonly recoveryReceipt: CaptureFile | null;
@@ -135,6 +140,11 @@ export class CaptureController {
   private busy = false;
   private verificationBackup: Uint8Array | null = null;
   private verificationBackupName: string | null = null;
+  private restoreTarget: Uint8Array | null = null;
+  private restoreTargetName: string | null = null;
+  private preRestore: Uint8Array | null = null;
+  private preRestoreName: string | null = null;
+  private backupStatus = '';
   private verificationStatus = '';
   private verificationReport: VerificationReport | null = null;
   private recoveryReceipt: CaptureFile | null = null;
@@ -167,7 +177,11 @@ export class CaptureController {
     });
     this.unsubs.push(
       this.transport.onState((state) => {
-        if (state !== 'ready') this.verificationBackup = null;
+        if (state !== 'ready') {
+          this.verificationBackup = null;
+          this.preRestore = null;
+          this.preRestoreName = null;
+        }
         this.emit();
       }),
       this.transport.onPorts(() => this.emit()),
@@ -202,6 +216,10 @@ export class CaptureController {
       canRead: !this.busy && state === 'ready',
       canDownload: this.lastRaw !== null && !this.busy,
       verificationReady: this.verificationBackup !== null && state === 'ready' && !this.busy,
+      restoreTarget: this.restoreTarget,
+      restoreTargetName: this.restoreTargetName,
+      preRestoreReady: this.preRestore !== null && state === 'ready' && !this.busy,
+      backupStatus: this.backupStatus,
       verificationStatus: this.verificationStatus,
       verificationReport: this.verificationReport,
       recoveryReceipt: this.recoveryReceipt,
@@ -236,12 +254,14 @@ export class CaptureController {
 
   selectInput(id: string): void {
     this.verificationBackup = null;
+    this.clearRestorePreBackup();
     this.transport.selectInput(id);
     this.emit();
   }
 
   selectOutput(id: string): void {
     this.verificationBackup = null;
+    this.clearRestorePreBackup();
     this.transport.selectOutput(id);
     this.emit();
   }
@@ -323,6 +343,7 @@ export class CaptureController {
   /** Read two matching images before enabling the write test. */
   async prepareVerification(): Promise<void> {
     const id = this.transport.unitId;
+    this.clearRestorePreBackup();
     if (this.busy || this.transport.state !== 'ready' || id === null) return;
     this.busy = true;
     this.verificationBackup = null;
@@ -349,8 +370,149 @@ export class CaptureController {
 
   refresh(): void { this.emit(); }
 
+  /** Import a checksum-valid saved image for restore, without replacing device reads. */
+  importImage(image: Uint8Array, name: string): boolean {
+    if (this.busy) return false;
+    this.restoreTarget = Uint8Array.from(image);
+    this.restoreTargetName = name;
+    this.clearRestorePreBackup();
+    this.emit();
+    return true;
+  }
+
+  clearRestoreTarget(): void {
+    if (this.busy) return;
+    this.restoreTarget = null;
+    this.restoreTargetName = null;
+    this.clearRestorePreBackup();
+    this.emit();
+  }
+
+  /** Read and save the current device image before a saved-image restore. */
+  async prepareRestore(): Promise<void> {
+    const id = this.transport.unitId;
+    if (this.busy || !this.restoreTarget || this.transport.state !== 'ready' || id === null) return;
+    this.busy = true;
+    this.clearRestorePreBackup();
+    this.backupStatus = 'Reading the current device for a pre-restore backup…';
+    this.emit();
+    try {
+      const backup = await prepareVerificationBackup(this.recorder, id);
+      if (this.transport.state !== 'ready' || this.transport.unitId !== id) {
+        throw new Error('Device changed during pre-restore backup preparation.');
+      }
+      this.preRestore = backup;
+      this.preRestoreName = 'pre-restore-backup-' + diagnosticRunId(new Date().toISOString()) + '.bin';
+      this.backupStatus = 'Pre-restore backup validated. Save the .bin before restoring.';
+    } catch (error) {
+      this.backupStatus = 'Pre-restore backup failed. No restore prepared. ' +
+        (error instanceof Error ? error.message : String(error));
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  preRestoreFile(): CaptureFile | null {
+    if (!this.preRestore || !this.preRestoreName || this.busy) return null;
+    return {
+      name: this.preRestoreName,
+      mime: 'application/octet-stream',
+      data: this.preRestore,
+    };
+  }
+
+  /** Restore the current saved image with explicit confirmation. */
+  async restoreSavedImage(confirmed: boolean, onProgress?: (bytesWritten: number, totalBytes: number) => void): Promise<string> {
+    if (this.busy) return 'A restore or other operation is already in progress.';
+    if (!confirmed) return 'Confirm the saved-image restore before continuing.';
+    if (!this.restoreTarget) return 'Import a saved image first.';
+    if (!this.preRestore) return 'Prepare and save the current pre-restore backup first.';
+    const mp2 = this.transport.unitId;
+    if (mp2 === null || this.transport.state !== 'ready') {
+      return 'Connect to the matching unit before restoring.';
+    }
+    this.busy = true;
+    this.emit();
+    const deviceKey = writeDeviceKey(this.transport, this.preRestore);
+    try {
+      this.writeGate.reviewBackup(deviceKey, 'saved-image-restore', this.preRestore, confirmed);
+      await restoreSavedImage(this.recorder, this.restoreTarget, mp2, {
+        confirmed,
+        gate: this.writeGate,
+        deviceKey,
+        onProgress: (bytesWritten, totalBytes) => {
+          this.progress = {
+            bytesRead: bytesWritten,
+            totalBytes,
+            text: `Writing ${bytesWritten} of ${totalBytes} bytes (${Math.round((100 * bytesWritten) / totalBytes)}%)`,
+          };
+          this.emit();
+          onProgress?.(bytesWritten, totalBytes);
+        },
+      });
+      this.busy = false;
+      await this.readAll();
+      const message = 'Saved image restored and verified byte-for-byte.';
+      this.backupStatus = message;
+      return message;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const outcome = `Restore not completed: ${message}`;
+      this.backupStatus = outcome;
+      return outcome;
+    } finally {
+      this.clearRestorePreBackup();
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
+  async recoverRestore(
+    backup: Uint8Array,
+    target: Uint8Array,
+    direction: 'rollback' | 'retry',
+    confirmed: boolean,
+  ): Promise<string> {
+    if (this.busy) return 'A restore or recovery operation is already in progress.';
+    if (!confirmed) return 'Confirm the interrupted restore recovery before continuing.';
+    const id = this.transport.unitId;
+    if (id === null || this.transport.state !== 'ready') {
+      return 'Connect to the matching unit before recovery.';
+    }
+    this.busy = true;
+    this.emit();
+    const deviceKey = writeDeviceKey(this.transport, backup);
+    try {
+      await recoverSavedImage(this.recorder, backup, target, id, {
+        confirmed,
+        gate: this.writeGate,
+        deviceKey,
+        direction,
+      });
+      this.busy = false;
+      await this.readAll();
+      const message = direction === 'rollback'
+        ? 'Interrupted restore rolled back and the pre-restore backup is verified.'
+        : 'Interrupted restore retried and the target image is verified.';
+      this.backupStatus = message;
+      return message;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const outcome = `Restore recovery not completed: ${message}`;
+      this.backupStatus = outcome;
+      return outcome;
+    } finally {
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
   close(): void {
     this.verificationBackup = null;
+    this.clearRestorePreBackup();
     this.session.close();
     this.transport.close();
     for (const unsubscribe of this.unsubs.splice(0)) unsubscribe();
@@ -365,6 +527,7 @@ export class CaptureController {
     firmwareVersion?: string,
     options: VerificationOptions = {},
   ): Promise<void> {
+    this.clearRestorePreBackup();
     const id = this.transport.unitId;
     const backup = this.verificationBackup;
     const checks = options.checks ?? ['codec', 'production-write'];
@@ -430,6 +593,11 @@ export class CaptureController {
     }
   }
 
+  private clearRestorePreBackup(): void {
+    this.preRestore = null;
+    this.preRestoreName = null;
+  }
+
   /** Re-select the output to probe the current working ID after a master write. */
   private reprobeAfterWrites(): void {
     const output = this.transport.selectedOutputId;
@@ -441,6 +609,7 @@ export class CaptureController {
 
   /** Explicit recovery after reconnect. The backup remains local to this page. */
   async recoverMasterSettings(backup: Uint8Array, confirmed: boolean, backupFile?: string): Promise<void> {
+    this.clearRestorePreBackup();
     const id = this.transport.unitId;
     if (this.busy || !confirmed || id === null || this.transport.state !== 'ready') return;
     this.busy = true;

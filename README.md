@@ -41,6 +41,12 @@ For read checks, backup instructions, and automated hardware verification, see t
 [hardware capture guide](docs/hardware-validation.md).
 The capture page can save a raw `.bin`, SysEx `.syx`, or versioned `.json`
 memory backup; `.bin` remains the format used by guarded diagnostic recovery.
+The Backup & restore route keeps an imported image separate from the live
+device read. Before a restore, the app reads and validates the unit twice,
+requires the pre-restore `.bin` to be saved, and requires explicit confirmation.
+Interrupted restores can be recovered by rollback or retry from the saved
+pre-restore backup and restore target; live hardware writes remain separate
+from automated mock/fake tests.
 
 ## Privacy
 

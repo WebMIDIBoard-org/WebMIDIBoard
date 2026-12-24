@@ -1,7 +1,7 @@
 // Capture page controller (plan step 29): the connect / port-selection /
 // probe-status state machine, driven against the dev mock board (no DOM).
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CaptureController,
   createMockBoardRegion,
@@ -12,6 +12,12 @@ import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
 import { hexToBytes, parseSessionLog, ReplayTransport } from '../src/transport';
 import type { MidiPortInfo } from '../src/transport';
 import { PROBES } from '../src/verification/catalog';
+import {
+  CHECKSUM_COVERED,
+  CHECKSUM_OFFSET,
+  MSG_WRITE,
+  computeNvrsumRange,
+} from '../src/sysex';
 
 function connectController(
   boardOptions?: { respondToReads: boolean },
@@ -327,6 +333,150 @@ describe('CaptureController (read all)', () => {
       expect(received[i]).toEqual(expected[i]);
     }
   });
+});
+
+describe('CaptureController (saved-image restore)', () => {
+  function validTarget(): Uint8Array {
+    const target = createMockBoardRegion();
+    target[0] ^= 0x01;
+    const checksum = computeNvrsumRange(target, 0, CHECKSUM_COVERED);
+    target[CHECKSUM_OFFSET] = checksum & 0xff;
+    target[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    return target;
+  }
+
+  it('imports, prepares, restores and reads back the target', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const board = new MockBoardTransport({ allowWrites: true });
+      const controller = new CaptureController(board, { isMock: true });
+      await controller.connect();
+      const target = validTarget();
+      expect(controller.importImage(target, 'target.json')).toBe(true);
+      expect(controller.snapshot.restoreTarget).toEqual(target);
+      await controller.prepareRestore();
+      expect(controller.snapshot.preRestoreReady).toBe(true);
+      expect(controller.preRestoreFile()?.name).toMatch(/^pre-restore-backup-.+\.bin$/);
+      const result = await controller.restoreSavedImage(true);
+      expect(result).toContain('verified byte-for-byte');
+      expect(controller.snapshot.raw).toEqual(target);
+      expect(controller.snapshot.preRestoreReady).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refuses restore without preparation or saved-backup confirmation', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const board = new MockBoardTransport({ allowWrites: true });
+      const controller = new CaptureController(board, { isMock: true });
+      await controller.connect();
+      controller.importImage(validTarget(), 'target.json');
+      const writesBefore = board.sent.filter((message) => message[4] === MSG_WRITE).length;
+      await controller.restoreSavedImage(true);
+      expect(board.sent.filter((message) => message[4] === MSG_WRITE)).toHaveLength(writesBefore);
+      await controller.prepareRestore();
+      await controller.restoreSavedImage(false);
+      expect(board.sent.filter((message) => message[4] === MSG_WRITE)).toHaveLength(writesBefore);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps a target separate from device reads', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const board = new MockBoardTransport({ allowWrites: true });
+      const controller = new CaptureController(board, { isMock: true });
+      await controller.connect();
+      const target = validTarget();
+      controller.importImage(target, 'target.json');
+      await controller.readAll();
+      expect(controller.snapshot.restoreTarget).toEqual(target);
+      expect(controller.snapshot.raw).toEqual(createMockBoardRegion());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('clears a prepared backup on a new import or port change', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const board = new MockBoardTransport({ allowWrites: true });
+      const controller = new CaptureController(board, { isMock: true });
+      await controller.connect();
+      controller.importImage(validTarget(), 'first.json');
+      await controller.prepareRestore();
+      expect(controller.snapshot.preRestoreReady).toBe(true);
+      controller.importImage(validTarget(), 'second.json');
+      expect(controller.snapshot.preRestoreReady).toBe(false);
+
+      controller.importImage(validTarget(), 'third.json');
+      await controller.prepareRestore();
+      expect(controller.snapshot.preRestoreReady).toBe(true);
+      controller.selectInput('mock-input');
+      expect(controller.snapshot.preRestoreReady).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each(['rollback', 'retry'] as const)(
+    'recovers an interrupted restore with %s',
+    async (direction) => {
+      vi.stubGlobal('localStorage', undefined);
+      vi.useFakeTimers();
+      try {
+        const board = new MockBoardTransport({ allowWrites: true });
+        const controller = new CaptureController(board, { isMock: true });
+        await controller.connect();
+        const target = validTarget();
+        controller.importImage(target, 'target.json');
+        await controller.prepareRestore();
+        const backupFile = controller.preRestoreFile();
+        expect(backupFile?.data).toBeInstanceOf(Uint8Array);
+        if (!(backupFile?.data instanceof Uint8Array)) throw new Error('Expected pre-restore backup');
+        const backup = Uint8Array.from(backupFile.data);
+
+        const send = board.send.bind(board);
+        let dropped = false;
+        board.send = (bytes) => {
+          if (!dropped && bytes[4] === MSG_WRITE) {
+            dropped = true;
+            return;
+          }
+          send(bytes);
+        };
+
+        const restore = controller.restoreSavedImage(true);
+        await vi.runAllTimersAsync();
+        expect(await restore).toContain('Restore not completed');
+
+        await controller.prepareRestore();
+        const writeCount = board.sent.filter((message) => message[4] === MSG_WRITE).length;
+        expect(await controller.restoreSavedImage(true)).toContain('Recovery is required');
+        expect(board.sent.filter((message) => message[4] === MSG_WRITE)).toHaveLength(writeCount);
+
+        const recovery = controller.recoverRestore(backup, target, direction, true);
+        await vi.runAllTimersAsync();
+        expect(await recovery).toContain(direction === 'rollback' ? 'rolled back' : 'retried');
+        expect(controller.snapshot.raw).toEqual(direction === 'rollback' ? backup : target);
+
+        await controller.prepareRestore();
+        await vi.runAllTimersAsync();
+        const acceptedWriteCount = board.sent.filter((message) => message[4] === MSG_WRITE).length;
+        await controller.restoreSavedImage(true);
+        await vi.runAllTimersAsync();
+        expect(board.sent.filter((message) => message[4] === MSG_WRITE).length).toBeGreaterThanOrEqual(
+          acceptedWriteCount,
+        );
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });
 
 describe('CaptureController (read ×3)', () => {

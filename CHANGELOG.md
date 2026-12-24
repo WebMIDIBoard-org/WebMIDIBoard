@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add a keyboard-labelled shell with Editor, Backup & restore and Hardware
+  verification routes, shared connection status and busy-route guarding.
+  The backup route supports saved-image import, offline export and guarded
+  restore entry points without requiring the app to edit a live connection.
+  Restores require a saved, validated pre-restore backup and explicit unit
+  confirmation; interrupted restores support rollback or retry recovery.
 - Add an explicit, confirmation-required full saved-image restore helper.
   Restore images are rejected unless complete and NVRCSUM-valid, and live
   restore writes use a separate reviewed scope with full read-back verification
