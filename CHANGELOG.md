@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add a banked MIDI List editor (Main/Aux 90–99) with a 28-byte hex grid,
+  channel-1 status helpers, channel-modifier recall-stream preview (`0` = none,
+  `1–16` applied to channel-1 status bytes `80H`–`E0H` while leaving `F0H`
+  unchanged), arp-list slot protection (`P2 = 99`), and explicit gated saves.
 - Add banked Instrument selection and descriptor-driven Core, Controller, and
   Buttons and pedals draft editing. Logical MIDI destinations display shared
   labels. Saves use the ordinary-save gate and full-image verification; saving
