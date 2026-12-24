@@ -112,4 +112,19 @@ describe('Instrument editor', () => {
       .toBe(memory.instruments[0]?.params.P2);
     expect(saved.instruments.find(item => item.bank === 'main' && item.number === 2)?.params.P2).toBe(64);
   });
+
+  it('commits an overwritten Instrument so later renders see a clean draft', () => {
+    const instrument = decodeDeviceMemory(imageVector()).instruments[0]!;
+    const registry = new DraftRegistry<typeof instrument>();
+    registry.register('main:1', 'Main 1', instrument);
+    const saved = updateInstrumentParameter(instrument, 'P2', instrument.params.P2 === 64 ? 63 : 64);
+    registry.update('main:1', saved);
+    expect(registry.isDirty('main:1')).toBe(true);
+
+    registry.commit('main:1', saved);
+
+    expect(registry.isDirty('main:1')).toBe(false);
+    expect(registry.get('main:1')?.original).toEqual(saved);
+    expect(registry.get('main:1')?.current).toEqual(saved);
+  });
 });

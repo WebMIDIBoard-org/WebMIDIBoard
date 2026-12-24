@@ -255,6 +255,8 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     const affected = affectedInstrumentSetups(memory, draft.bank, draft.number);
     if (affected.length && !window.confirm(`Overwrite this Instrument? Setups ${affected.join(', ')} will change.`)) return;
     if (await controller.saveInstrument(draft)) {
+      const key = instrumentDraftKey(draft.bank, draft.number);
+      registry.commit(key, draft);
       base = cloneInstrument(draft);
       status.textContent = affected.length ? `Saved. Affected Setups: ${affected.join(', ')}.` : 'Instrument saved.';
     } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
