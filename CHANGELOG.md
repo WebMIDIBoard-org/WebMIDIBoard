@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add a Setup editor with positional item slots, lowest-gap insertion,
+  duplicate/full/last-Instrument validation, Lead Instrument and shared-channel
+  indicators, split preview, tempo display and explicit parameter saves through
+  the ordinary-save write gate.
 - Add a keyboard-labelled shell with Editor, Backup & restore and Hardware
   verification routes, shared connection status and busy-route guarding.
   The backup route supports saved-image import, offline export and guarded
