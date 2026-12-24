@@ -1,12 +1,13 @@
 import { identity } from './descriptor';
 import type { Descriptor, Transform } from './descriptor';
+import type { DestinationFamily } from './destination';
 
 export const instrumentIdentity = (min: number, max: number): Transform => identity({ min, max });
 
 export function instrumentField(id: string, label: string, offset: number, transform: Transform,
-  reference: string, shift = 0, width = 8): Descriptor {
+  reference: string, shift = 0, width = 8, destinationFamily?: DestinationFamily): Descriptor {
   return { kind: 'instrument', id, label, offset, shift, width, transform,
-    evidence: { source: 'src', reference } };
+    evidence: { source: 'src', reference }, ...(destinationFamily ? { destinationFamily } : {}) };
 }
 
 export function minusOne(max: number): Transform {
@@ -68,14 +69,14 @@ export const INSTRUMENT_A_DESCRIPTORS: readonly Descriptor[] = [
   field('P9', 'Upper region active', 9, raw(0, 1), '§2.4.12', 7, 1),
   field('P10', 'Velocity option', 3, raw(0, 4), '§2.4.13', 4, 3),
   field('P11', 'Poly pressure', 4, raw(0, 1), '§2.4.12', 7, 1),
-  field('P12', 'Mono pressure destination', 5, raw(0, 125), '§2.3', 0, 7),
+  field('P12', 'Mono pressure destination', 5, raw(0, 125), '§2.3', 0, 7, 'continuous'),
   field('P13', 'Left wheel mode', 3, raw(0, 3), '§2.4.13', 0, 2),
   // P14/P16 use seven destination bits; their bytes' high bits carry mode state.
-  field('P14', 'Left wheel primary destination', 6, raw(0, 125), '§2.3', 0, 7),
+  field('P14', 'Left wheel primary destination', 6, raw(0, 125), '§2.3', 0, 7, 'continuous'),
   field('P15', 'Right wheel mode', 3, raw(0, 3), '§2.4.13', 2, 2),
-  field('P16', 'Right wheel primary destination', 7, raw(0, 125), '§2.3', 0, 7),
-  field('P17', 'Slider A destination', 10, raw(0, 125), '§2.3', 0, 7),
-  field('P18', 'Slider B destination', 11, raw(0, 125), '§2.3', 0, 7),
-  field('P19', 'Control pedal 1 destination', 12, raw(0, 125), '§2.3', 0, 7),
-  field('P20', 'Control pedal 2 destination', 13, raw(0, 125), '§2.3', 0, 7),
+  field('P16', 'Right wheel primary destination', 7, raw(0, 125), '§2.3', 0, 7, 'continuous'),
+  field('P17', 'Slider A destination', 10, raw(0, 125), '§2.3', 0, 7, 'continuous'),
+  field('P18', 'Slider B destination', 11, raw(0, 125), '§2.3', 0, 7, 'continuous'),
+  field('P19', 'Control pedal 1 destination', 12, raw(0, 125), '§2.3', 0, 7, 'continuous'),
+  field('P20', 'Control pedal 2 destination', 13, raw(0, 125), '§2.3', 0, 7, 'continuous'),
 ];

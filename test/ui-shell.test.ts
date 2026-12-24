@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SHELL_NAVIGATION,
   shellConnectionStatus,
+  shellNavigationGuard,
   shellRouteFromHash,
 } from '../src/ui/shell';
 
@@ -26,5 +27,23 @@ describe('UI shell navigation', () => {
     expect(shellConnectionStatus('ready', 0x10, false)).toContain('$10');
     expect(shellConnectionStatus('ready', 0x10, true)).toContain('locked');
     expect(shellConnectionStatus('idle', null, false)).toContain('Not connected');
+  });
+
+  it('blocks navigation for busy operations or unsaved drafts', () => {
+    expect(shellNavigationGuard('editor', 'editor', true, true)).toEqual({
+      allowed: true,
+      reason: null,
+    });
+    expect(shellNavigationGuard('editor', 'backup', true, false)).toMatchObject({
+      allowed: false,
+      replaceHash: '#/',
+      reason: 'busy',
+    });
+    expect(shellNavigationGuard('editor', 'diagnostics', false, true)).toMatchObject({
+      allowed: false,
+      replaceHash: '#/',
+      reason: 'unsaved',
+    });
+    expect(shellNavigationGuard('editor', 'backup', false, false).allowed).toBe(true);
   });
 });
