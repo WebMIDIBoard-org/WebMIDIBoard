@@ -706,6 +706,9 @@ connect, write edited regions on save (MERGE must be ON; allow ~0.2 s for the
 Setup-memory write ack). The bulk dump binary (8192-byte memory → 16384-nibble SysEx,
 embedded checksum) is the file import/export format: downloadable backup after a
 session, uploadable restore (including a stored factory dump for "factory reset").
+The live full-image restore path remains separately gated and pending owner approval;
+it requires a validated checksum-bearing image, explicit confirmation, and full
+read-back equality, while interruption leaves recovery state required.
 
 ### 6.5 App Storage Model (Device Is the Source of Truth)
 
