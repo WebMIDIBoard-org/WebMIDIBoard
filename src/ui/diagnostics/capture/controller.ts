@@ -27,6 +27,7 @@ import type {
   RecordedTransport,
 } from '../../../transport';
 import { recordTransport } from '../../../transport';
+import { restoreSavedImage } from '../../../sync/restore';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -348,6 +349,49 @@ export class CaptureController {
   }
 
   refresh(): void { this.emit(); }
+
+  /** Import a checksum-valid saved image for offline viewing/export. */
+  importImage(image: Uint8Array, name: string): void {
+    if (this.busy) return;
+    this.lastRaw = Uint8Array.from(image);
+    this.lastError = null;
+    this.lastReads = [];
+    this.comparison = null;
+    this.verificationStatus = `Imported ${name}.`;
+    this.emit();
+  }
+
+  /** Restore the current saved image with explicit confirmation. */
+  async restoreSavedImage(confirmed: boolean): Promise<string> {
+    if (this.busy) return 'A restore or other operation is already in progress.';
+    if (!confirmed) return 'Confirm the saved-image restore before continuing.';
+    if (!this.lastRaw) return 'Import or read a saved image first.';
+    const mp2 = this.transport.unitId;
+    if (mp2 === null || this.transport.state !== 'ready') {
+      return 'Connect to the matching unit before restoring.';
+    }
+    this.busy = true;
+    this.emit();
+    const deviceKey = writeDeviceKey(this.transport, this.lastRaw);
+    try {
+      await restoreSavedImage(this.recorder, this.lastRaw, mp2, {
+        confirmed,
+        gate: this.writeGate,
+        deviceKey,
+      });
+      this.verificationStatus = 'Saved image restored and verified byte-for-byte.';
+      this.busy = false;
+      await this.readAll();
+      return 'Saved image restored and verified byte-for-byte.';
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.verificationStatus = `Restore not completed: ${message}`;
+      return `Restore not completed: ${message}`;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
 
   close(): void {
     this.verificationBackup = null;

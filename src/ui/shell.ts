@@ -1,0 +1,39 @@
+import type { MidiTransportState } from '../transport';
+
+export type ShellRoute = 'editor' | 'backup' | 'diagnostics';
+
+export interface ShellNavigationItem {
+  readonly route: ShellRoute;
+  readonly href: string;
+  readonly label: string;
+}
+
+export const SHELL_NAVIGATION: readonly ShellNavigationItem[] = [
+  { route: 'editor', href: '#/', label: 'Editor' },
+  { route: 'backup', href: '#/backup', label: 'Backup & restore' },
+  { route: 'diagnostics', href: '#/diagnostics', label: 'Hardware verification' },
+];
+
+export function shellRouteFromHash(hash: string): ShellRoute {
+  if (hash === '#/backup') return 'backup';
+  if (hash === '#/diagnostics') return 'diagnostics';
+  return 'editor';
+}
+
+export function shellConnectionStatus(
+  state: MidiTransportState,
+  unitId: number | null,
+  busy: boolean,
+): string {
+  if (busy) return 'Working — controls are temporarily locked.';
+  if (state === 'ready') {
+    const unit = unitId === null ? 'unknown unit' : `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+    return `Connected to ${unit}.`;
+  }
+  if (state === 'awaiting-ports' || state === 'probing') return 'MIDI connection in progress.';
+  if (state === 'device-lost') return 'Device disconnected. Reconnect to continue.';
+  if (state === 'denied') return 'MIDI access denied.';
+  if (state === 'unsupported') return 'WebMIDI is not supported by this browser.';
+  if (state === 'insecure') return 'WebMIDI requires a secure HTTPS origin.';
+  return 'Not connected. Editing and backups may use a saved image.';
+}
