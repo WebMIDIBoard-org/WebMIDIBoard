@@ -9,7 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add an explicit, confirmation-required full saved-image restore helper.
   Restore images are rejected unless complete and NVRCSUM-valid, and live
   restore writes use a separate reviewed scope with full read-back verification
-  and interruption recovery state.
+  and interruption recovery state. Images that change the SysEx unit ID are
+  refused, and an interrupted restore can be rolled back or retried.
 - Export raw, SysEx and versioned JSON backups, and add validated import parsing
   with explicit checksum, malformed-input and v2.x errors.
 - Use 256-byte full-image reads during guarded verification to reduce exposure to short replies.
