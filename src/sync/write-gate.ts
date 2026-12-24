@@ -6,6 +6,7 @@ import { V3_KMSI_OFFSET } from './read-all';
 
 export type WriteScope =
   | 'ordinary-save'
+  | 'saved-image-restore'
   | 'diagnostic-scratch'
   | 'diagnostic-recovery'
   | 'master-recovery';
@@ -116,7 +117,7 @@ type PersistedGateRecord = {
 };
 
 const SCOPES: readonly WriteScope[] = [
-  'ordinary-save', 'diagnostic-scratch', 'diagnostic-recovery', 'master-recovery',
+  'ordinary-save', 'saved-image-restore', 'diagnostic-scratch', 'diagnostic-recovery', 'master-recovery',
 ];
 
 export class WriteGate {
