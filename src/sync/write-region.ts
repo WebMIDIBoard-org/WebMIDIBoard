@@ -67,8 +67,6 @@ export interface RegionWriteOptions {
   /** Stable browser/device identity used to isolate persisted write eligibility. */
   deviceKey?: string;
   allowedReplyIds?: readonly number[];
-  /** For a Master ID transition, write the MP2-containing chunk first and verify later chunks at the new ID. */
-  unitIdChangeTo?: number;
   onProgress?: (bytesWritten: number, totalBytes: number) => void;
   gate?: WriteGate;
   scope?: WriteScope;
@@ -219,9 +217,10 @@ function waitForAck(
         }
         return;
       }
-      if (allowedReplyIds
-        ? !allowedReplyIds.includes(ack.mp2)
-        : ack.mp2 !== mp2 && ack.mp2 !== 0 && mp2 !== 0) {
+      if (
+        (allowedReplyIds && !allowedReplyIds.includes(ack.mp2)) ||
+        (ack.mp2 !== mp2 && ack.mp2 !== 0 && mp2 !== 0)
+      ) {
         finish(new RegionWriteError('malformed', 'Unexpected unit ID in write acknowledgement.'));
         return;
       }
@@ -397,21 +396,16 @@ async function writeChunks(
 ): Promise<number> {
   const totalBytes = chunks.reduce((total, chunk) => total + chunk.bytes.length, 0);
   let written = 0;
-  let currentMp2 = mp2;
   for (const chunk of chunks) {
-    const changesId = options.unitIdChangeTo !== undefined &&
-      chunk.address <= REGION_START + 31 && chunk.address + chunk.bytes.length > REGION_START + 31;
-    const writeMp2 = changesId ? mp2 : currentMp2;
-    const requestMp2 = changesId ? options.unitIdChangeTo! : currentMp2;
     await waitForAck(
       transport,
-      buildWrite(chunk.address, chunk.bytes, writeMp2),
-      writeMp2,
+      buildWrite(chunk.address, chunk.bytes, mp2),
+      mp2,
       options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS,
       options.allowedReplyIds,
     );
     const actual = await readChunk(
-      transport, chunk.address, chunk.bytes.length, requestMp2, timeoutMs, options.allowedReplyIds,
+      transport, chunk.address, chunk.bytes.length, mp2, timeoutMs, options.allowedReplyIds,
     );
     if (!equal(actual, chunk.bytes)) {
       throw new RegionWriteError(
@@ -421,7 +415,6 @@ async function writeChunks(
       );
     }
     written += chunk.bytes.length;
-    if (changesId) currentMp2 = options.unitIdChangeTo!;
     options.onProgress?.(written, totalBytes);
   }
   return written;
@@ -525,14 +518,6 @@ export async function writeRegionImage(
       chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE,
     }),
   );
-  if (options.unitIdChangeTo !== undefined) {
-    validateMp2(options.unitIdChangeTo);
-    chunks.sort((a, b) => {
-      const aChangesId = a.address <= REGION_START + 31 && a.address + a.bytes.length > REGION_START + 31;
-      const bChangesId = b.address <= REGION_START + 31 && b.address + b.bytes.length > REGION_START + 31;
-      return Number(bChangesId) - Number(aChangesId);
-    });
-  }
   if (chunks.length === 0) {
     options.gate.finishWrite(deviceKey, scope);
     return { bytesWritten: 0, chunks: 0 };
@@ -543,7 +528,7 @@ export async function writeRegionImage(
     if (options.verifyImage) {
       const full = await readAll(transport, {
         chunkSize: VERIFICATION_READ_CHUNK_SIZE,
-        mp2: options.unitIdChangeTo ?? effectiveMp2,
+        mp2: effectiveMp2,
         timeoutMs,
         allowedReplyIds: options.allowedReplyIds,
       });

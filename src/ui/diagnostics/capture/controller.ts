@@ -489,11 +489,10 @@ export class CaptureController {
       const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
       this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
       if (changesId) this.masterRecoveryBackup = original;
-      await writeRegionImage(this.transport, original, next, unitId, {
-        gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: unitId, verifyImage: true,
-        ...(changesId ? {
-          allowedReplyIds: [unitId, master.params.MP2], unitIdChangeTo: master.params.MP2,
-        } : {}),
+      const requestMp2 = changesId ? 0 : unitId;
+      await writeRegionImage(this.transport, original, next, requestMp2, {
+        gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: requestMp2, verifyImage: true,
+        ...(changesId ? { allowedReplyIds: [unitId, master.params.MP2] } : {}),
       });
       this.lastRaw = next;
       if (changesId) {
