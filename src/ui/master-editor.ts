@@ -12,7 +12,9 @@ export interface MasterEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  refreshMaster(): Promise<void>;
   saveMaster(master: Master, confirmedIdChange?: boolean): Promise<boolean>;
+  masterIdPending(): boolean;
   masterRecoveryImage(): Uint8Array | null;
 }
 
@@ -48,11 +50,14 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     note.textContent = 'A selected Setup recalls its assigned bin contents; this channel setting controls which incoming Program Changes trigger Setup selection. Program 0–98 selects Setup 1–99.';
     save.disabled = !memory || snapshot.busy || snapshot.transportState !== 'ready' ||
       validateMaster({ params: { MP1: mp1, MP2: Number(id.value) } }).length > 0;
-    status.textContent = snapshot.error ?? snapshot.sessionStatus;
+    status.textContent = snapshot.error ??
+      (controller.masterIdPending()
+        ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
+        : snapshot.sessionStatus);
   }
   const edit = (): void => update(controller.snapshot);
   mapping.addEventListener('change', edit); id.addEventListener('input', edit);
-  refresh.addEventListener('click', () => { base = null; void controller.readAll(); });
+  refresh.addEventListener('click', () => { base = null; void controller.refreshMaster(); });
   save.addEventListener('click', async () => {
     if (!base) return;
     const master: Master = { params: { MP1: Number(mapping.value), MP2: Number(id.value) } };
@@ -61,7 +66,12 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     const saved = await controller.saveMaster(master, idChanged);
     update(controller.snapshot);
     if (saved) {
-      base = master; status.textContent = 'Master settings saved and verified.';
+      base = master;
+      if (controller.masterIdPending()) {
+        status.textContent = 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.';
+      } else if (!controller.snapshot.error) {
+        status.textContent = 'Master settings saved and verified.';
+      }
     } else {
       status.textContent = controller.snapshot.error ?? 'Master save failed or was blocked.';
       const backup = controller.masterRecoveryImage();

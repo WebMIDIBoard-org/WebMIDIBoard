@@ -73,8 +73,9 @@ and overwriting an Instrument lists the Setups it will affect before confirmatio
 The Master editor previews which incoming Program Change channel selects Setups
 and which Setup a Program Change selects, and saves the receive channel and SysEx
 unit ID through the guarded write path. Changing the unit ID requires confirmation
-and a re-probe; if the new ID cannot be verified, a pre-change recovery image is
-retained for download.
+and a re-probe (a deferred ID change takes effect after a power-cycle, turning
+MIDI IN merge on, and refreshing); if an ID-change write fails, a pre-change
+recovery image is retained for download.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
 

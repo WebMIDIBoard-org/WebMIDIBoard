@@ -156,6 +156,7 @@ export class CaptureController {
   private hexText: string | null = null;
   private lastRaw: Uint8Array | null = null;
   private masterRecoveryBackup: Uint8Array | null = null;
+  private masterIdPendingFlag = false;
   private lastReads: Uint8Array[] = [];
   private comparison: ReadComparison | null = null;
   private lastError: string | null = null;
@@ -481,6 +482,7 @@ export class CaptureController {
     }
     this.busy = true;
     this.lastError = null;
+    this.masterIdPendingFlag = false;
     this.emit();
     try {
       const next = encodeDeviceMemory({ ...memory, master }, original);
@@ -496,13 +498,19 @@ export class CaptureController {
       });
       this.lastRaw = next;
       if (changesId) {
-        this.reprobeAfterWrites();
-        this.busy = false;
-        await this.readAll();
-        if (this.transport.unitId !== master.params.MP2) {
-          throw new Error('New unit ID did not respond to the re-probe. Keep the saved pre-change image for recovery.');
+        const probed = await this.reprobeAndWait();
+        if (probed && this.transport.unitId === master.params.MP2) {
+          this.masterRecoveryBackup = null;
+          this.masterIdPendingFlag = false;
+        } else if (probed && this.transport.unitId === unitId) {
+          this.masterRecoveryBackup = null;
+          this.masterIdPendingFlag = true;
+        } else {
+          this.masterRecoveryBackup = null;
+          this.masterIdPendingFlag = false;
+          this.lastError =
+            'Master settings saved and verified, but the unit did not respond as expected on re-probe. Reconnect and press Refresh.';
         }
-        this.masterRecoveryBackup = null;
       }
       return true;
     } catch (error) {
@@ -510,6 +518,44 @@ export class CaptureController {
       return false;
     } finally {
       this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** Whether a saved Master ID change is waiting for a power-cycle to take effect. */
+  masterIdPending(): boolean {
+    return this.masterIdPendingFlag;
+  }
+
+  /** Re-probe the unit ID and read full Setup memory (for Master Refresh). */
+  async refreshMaster(): Promise<void> {
+    if (this.busy) return;
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit first.';
+      this.emit();
+      return;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.progress = null;
+    this.emit();
+    try {
+      const probed = await this.reprobeAndWait();
+      if (!probed || this.transport.state !== 'ready') {
+        throw new Error('Could not reach the unit during re-probe. Check MIDI ports and MIDI IN (merge).');
+      }
+      const bytes =
+        this.session.state === 'ready'
+          ? await this.session.refresh()
+          : await this.session.connect();
+      this.lastRaw = bytes;
+      this.masterIdPendingFlag = false;
+      this.lastError = null;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.busy = false;
+      this.progress = null;
       this.emit();
     }
   }
@@ -747,6 +793,32 @@ export class CaptureController {
   private clearRestorePreBackup(): void {
     this.preRestore = null;
     this.preRestoreName = null;
+  }
+
+  /** Re-select the output to probe the current working ID and wait for it to settle. */
+  private reprobeAndWait(): Promise<boolean> {
+    const output = this.transport.selectedOutputId;
+    if (this.transport.state !== 'ready' || output === null) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      let unsubscribe: (() => void) | null = null;
+      const finish = (ok: boolean): void => {
+        if (settled) return;
+        settled = true;
+        unsubscribe?.();
+        unsubscribe = null;
+        resolve(ok);
+      };
+      unsubscribe = this.transport.onState((state) => {
+        if (state === 'ready') finish(true);
+        else if (state === 'awaiting-ports' || state === 'device-lost' || state === 'closed') finish(false);
+      });
+      try {
+        this.transport.selectOutput(output);
+      } catch {
+        finish(false);
+      }
+    });
   }
 
   /** Re-select the output to probe the current working ID after a master write. */

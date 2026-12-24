@@ -7,7 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - Add a Master editor with receive Program Change guidance, explicit saves,
-  unit-ID change confirmation, re-probe handling, and retained recovery image.
+  unit-ID change confirmation, re-probe and pending power-cycle handling, and
+  retained recovery image on failed ID-change writes.
 
 - Add banked Instrument selection and descriptor-driven Core, Controller, and
   Buttons and pedals draft editing. Logical MIDI destinations display shared

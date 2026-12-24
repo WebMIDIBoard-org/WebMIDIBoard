@@ -41,18 +41,78 @@ describe('Master editor', () => {
     const changed = await controller.saveMaster({ params: { MP1: 99, MP2: 65 } }, true);
     expect(changed, controller.snapshot.error ?? 'no controller error').toBe(true);
     expect(controller.snapshot.unitId).toBe(65);
+    expect(controller.snapshot.error).toBeNull();
+    expect(controller.masterIdPending()).toBe(false);
     expect(controller.masterRecoveryImage()).toBeNull();
     controller.close();
   });
 
-  it('retains the pre-change image when a re-probe does not find the requested ID', async () => {
+  it('accepts a deferred ID change on stored-only boards as pending power-cycle', async () => {
     const board = new MockBoardTransport({ allowWrites: true, masterIdBehavior: 'stored-only' });
     (board as unknown as { region: Uint8Array }).region = validImage();
     const controller = new CaptureController(board, { isMock: true });
     await controller.connect(); await controller.readAll();
-    expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(false);
-    expect(controller.snapshot.error).toMatch(/timed out/);
-    expect(controller.masterRecoveryImage()).toEqual(validImage());
+    expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(true);
+    expect(decodeDeviceMemory(controller.snapshot.raw!).master.params.MP2).toBe(65);
+    expect(controller.snapshot.unitId).toBe(MOCK_UNIT_ID);
+    expect(controller.masterIdPending()).toBe(true);
+    expect(controller.snapshot.error).toBeNull();
+    expect(controller.masterRecoveryImage()).toBeNull();
     controller.close();
   });
+
+  it('waits for a delayed probe reply after an immediate ID change', async () => {
+    class DelayedProbeBoard extends MockBoardTransport {
+      override send(bytes: ArrayLike<number>): void {
+        if (this.state === 'probing') {
+          setTimeout(() => super.send(bytes), 20);
+          return;
+        }
+        super.send(bytes);
+      }
+    }
+    const board = new DelayedProbeBoard({ allowWrites: true, masterIdBehavior: 'immediate' });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect(); await controller.readAll();
+    expect(await controller.saveMaster({ params: { MP1: 99, MP2: 65 } }, true)).toBe(true);
+    expect(controller.snapshot.unitId).toBe(65);
+    expect(controller.snapshot.error).toBeNull();
+    expect(controller.masterIdPending()).toBe(false);
+    controller.close();
+  });
+
+  it.each(['immediate', 'stored-only'] as const)(
+    'changes from ID 0 to 65 and from 16 to 0 in %s mode',
+    async (masterIdBehavior) => {
+      const zeroImage = validImage();
+      zeroImage[31] = 0;
+      const zeroChecksum = computeNvrsumRange(zeroImage, 0, CHECKSUM_COVERED);
+      zeroImage[CHECKSUM_OFFSET] = zeroChecksum & 0xff;
+      zeroImage[CHECKSUM_OFFSET + 1] = zeroChecksum >> 8;
+
+      const boardFromZero = new MockBoardTransport({ allowWrites: true, masterIdBehavior });
+      (boardFromZero as unknown as { region: Uint8Array }).region = zeroImage;
+      (boardFromZero as unknown as { activeUnitId: number }).activeUnitId = 0;
+      const ctrlFromZero = new CaptureController(boardFromZero, { isMock: true });
+      await ctrlFromZero.connect(); await ctrlFromZero.readAll();
+      expect(await ctrlFromZero.saveMaster({ params: { MP1: 99, MP2: 65 } }, true)).toBe(true);
+      expect(decodeDeviceMemory(ctrlFromZero.snapshot.raw!).master.params.MP2).toBe(65);
+      expect(ctrlFromZero.snapshot.error).toBeNull();
+      expect(ctrlFromZero.snapshot.unitId).toBe(masterIdBehavior === 'immediate' ? 65 : 0);
+      expect(ctrlFromZero.masterIdPending()).toBe(masterIdBehavior === 'stored-only');
+      ctrlFromZero.close();
+
+      const boardToZero = new MockBoardTransport({ allowWrites: true, masterIdBehavior });
+      (boardToZero as unknown as { region: Uint8Array }).region = validImage();
+      const ctrlToZero = new CaptureController(boardToZero, { isMock: true });
+      await ctrlToZero.connect(); await ctrlToZero.readAll();
+      expect(await ctrlToZero.saveMaster({ params: { MP1: 99, MP2: 0 } }, true)).toBe(true);
+      expect(decodeDeviceMemory(ctrlToZero.snapshot.raw!).master.params.MP2).toBe(0);
+      expect(ctrlToZero.snapshot.error).toBeNull();
+      expect(ctrlToZero.snapshot.unitId).toBe(masterIdBehavior === 'immediate' ? 0 : MOCK_UNIT_ID);
+      expect(ctrlToZero.masterIdPending()).toBe(masterIdBehavior === 'stored-only');
+      ctrlToZero.close();
+    },
+  );
 });
