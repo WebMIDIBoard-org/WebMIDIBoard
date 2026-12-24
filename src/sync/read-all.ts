@@ -64,6 +64,8 @@ export interface ReadAllOptions {
   mp2?: number;
   /** Optional diagnostic restriction for replies during an ID transition. */
   allowedReplyIds?: readonly number[];
+  /** Return a v3 image even if NVRCSUM fails. For interrupted-write recovery only. */
+  allowChecksumMismatch?: boolean;
   /** Optional progress callback invoked after each chunk completes. */
   onProgress?: (bytesRead: number, totalBytes: number) => void;
 }
@@ -284,7 +286,7 @@ export async function readAll(
     throw new SyncV2xError();
   }
 
-  if (!nvrsumMatches(raw)) {
+  if (!options.allowChecksumMismatch && !nvrsumMatches(raw)) {
     throw new SyncChecksumError();
   }
 

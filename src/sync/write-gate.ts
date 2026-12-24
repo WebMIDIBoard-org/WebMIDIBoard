@@ -349,6 +349,37 @@ export class WriteGate {
     this.persist();
   }
 
+  /** Admits a write while recovery is required, only after an interrupted restore. */
+  beginRestoreRecovery(deviceKey: string, backup: ArrayLike<number>): void {
+    validateWriteBackup(backup);
+    const device = this.devices[this.validateDeviceKey(deviceKey)];
+    const review = device?.scopes['saved-image-restore'];
+    if (!review?.recoveryRequired) {
+      throw new WriteGateError('recovery-not-in-progress', 'No interrupted restore is recorded for this device.');
+    }
+    if (review.backupHash !== backupHash(backup)) {
+      throw new WriteGateError('scope-unreviewed', 'The backup is not the pre-restore image.');
+    }
+    if (Object.entries(device.scopes).some(([scope, other]) =>
+      other?.inProgress || (scope !== 'saved-image-restore' && other?.recoveryRequired))) {
+      throw new WriteGateError('recovery-required', 'Another write or recovery is outstanding.');
+    }
+    review.inProgress = true;
+    this.persist();
+  }
+
+  completeRestoreRecovery(deviceKey: string): void {
+    const device = this.devices[this.validateDeviceKey(deviceKey)];
+    const review = device?.scopes['saved-image-restore'];
+    if (!review?.inProgress || !review.recoveryRequired) {
+      throw new WriteGateError('recovery-not-in-progress', 'No restore recovery is in progress.');
+    }
+    review.inProgress = false;
+    review.recoveryRequired = false;
+    device.recoveryRequired = false;
+    this.persist();
+  }
+
   revoke(deviceKey: string, scope: WriteScope): void {
     const device = this.devices[this.validateDeviceKey(deviceKey)];
     if (!device) return;

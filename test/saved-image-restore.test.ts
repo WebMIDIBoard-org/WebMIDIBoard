@@ -6,6 +6,7 @@ import {
   REGION_SIZE,
 } from '../src/sysex';
 import {
+  recoverSavedImage,
   restoreSavedImage,
   SavedImageRestoreError,
   WriteGate,
@@ -187,5 +188,47 @@ describe('saved-image restore failure handling', () => {
     })).rejects.toMatchObject({ code: 'mismatch' });
     expect(reloadFlag).toBe(true);
     expect(flagged(gate)).toBe(true);
+  });
+});
+
+describe('saved-image recovery', () => {
+  function interrupted(saved: Uint8Array, original: Uint8Array) {
+    const partial = Uint8Array.from(original);
+    partial.set(saved.subarray(0, 512));
+    const gate = openRestoreGate(original);
+    gate.markUncertain(deviceKey, 'saved-image-restore');
+    return { partial, gate };
+  }
+
+  it.each(['rollback', 'retry'] as const)('recovers from a bad checksum by %s', async direction => {
+    const original = makeValidRegion();
+    const saved = makeValidRegion(23);
+    const { partial, gate } = interrupted(saved, original);
+    const fake = new FakeTransport({ memory: partial });
+    await recoverSavedImage(fake, original, saved, 0x32, { confirmed: true, gate, deviceKey, direction });
+    expect(fake.memory).toEqual(direction === 'rollback' ? original : saved);
+    expect(flagged(gate)).toBe(false);
+  });
+
+  it('writes nothing when memory matches neither image', async () => {
+    const original = makeValidRegion();
+    const saved = makeValidRegion(23);
+    const { partial, gate } = interrupted(saved, original);
+    partial[600] = 0xee;
+    const fake = new FakeTransport({ memory: partial });
+    await expect(recoverSavedImage(fake, original, saved, 0x32, {
+      confirmed: true, gate, deviceKey, direction: 'rollback',
+    })).rejects.toThrow('neither image');
+    expect(writes(fake)).toBe(0);
+    expect(flagged(gate)).toBe(true);
+  });
+
+  it('refuses when no interrupted restore is recorded', async () => {
+    const original = makeValidRegion();
+    const fake = new FakeTransport({ memory: original });
+    await expect(recoverSavedImage(fake, original, makeValidRegion(23), 0x32, {
+      confirmed: true, gate: openRestoreGate(original), deviceKey, direction: 'rollback',
+    })).rejects.toMatchObject({ code: 'recovery-not-in-progress' });
+    expect(fake.sent).toHaveLength(0);
   });
 });

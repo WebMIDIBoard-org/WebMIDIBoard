@@ -1,10 +1,10 @@
 // Explicit restore of a complete, checksum-valid saved Setup-memory image.
 
-import { REGION_SIZE } from '../sysex';
+import { CHECKSUM_OFFSET, REGION_SIZE } from '../sysex';
 import type { MidiTransport } from '../transport';
 import { readAll, VERIFICATION_READ_CHUNK_SIZE } from './read-all';
 import { validateWriteBackup, type WriteGate } from './write-gate';
-import { writeRegionImage, type RegionWriteResult } from './write-region';
+import { writeRecoveryDiff, writeRegionImage, type RegionWriteResult } from './write-region';
 
 const MP2_OFFSET = 0x1f;
 
@@ -33,6 +33,11 @@ export interface SavedImageRestoreOptions {
   ackTimeoutMs?: number;
   allowedReplyIds?: readonly number[];
   onProgress?: (bytesWritten: number, totalBytes: number) => void;
+}
+
+export interface SavedImageRecoveryOptions
+  extends Omit<SavedImageRestoreOptions, 'mp2' | 'onProgress'> {
+  direction: 'rollback' | 'retry';
 }
 
 export async function restoreSavedImage(
@@ -103,4 +108,63 @@ export async function restoreSavedImage(
     verifyImage: true,
     onProgress: options.onProgress,
   });
+}
+
+/**
+ * Finish an interrupted restore by writing either the pre-restore backup or the
+ * restore target. Writes nothing unless every byte outside NVRCSUM matches one
+ * of those two images.
+ */
+export async function recoverSavedImage(
+  transport: MidiTransport,
+  backup: ArrayLike<number>,
+  target: ArrayLike<number>,
+  mp2: number,
+  options: SavedImageRecoveryOptions,
+): Promise<void> {
+  if (!options.confirmed) {
+    throw new SavedImageRestoreError('unconfirmed', 'Recovery requires explicit confirmation.');
+  }
+  let before: Uint8Array;
+  let after: Uint8Array;
+  try {
+    validateWriteBackup(backup);
+    validateWriteBackup(target);
+    before = Uint8Array.from(backup);
+    after = Uint8Array.from(target);
+  } catch {
+    throw new SavedImageRestoreError('invalid-image', 'Both images must be valid v3 images.');
+  }
+  if (before[MP2_OFFSET] !== after[MP2_OFFSET]) {
+    throw new SavedImageRestoreError('unit-id-change', 'The images have different SysEx unit IDs.');
+  }
+  const common = {
+    mp2,
+    timeoutMs: options.timeoutMs ?? 2000,
+    ackTimeoutMs: options.ackTimeoutMs,
+    chunkSize: options.chunkSize,
+    allowedReplyIds: options.allowedReplyIds,
+  };
+  const read = { ...common, chunkSize: VERIFICATION_READ_CHUNK_SIZE };
+  const wanted = options.direction === 'rollback' ? before : after;
+
+  options.gate.beginRestoreRecovery(options.deviceKey, before);
+  try {
+    const current = await readAll(transport, { ...read, allowChecksumMismatch: true });
+    const unexplained = current.some((byte, i) =>
+      i !== CHECKSUM_OFFSET && i !== CHECKSUM_OFFSET + 1 &&
+      byte !== before[i] && byte !== after[i]);
+    if (unexplained) {
+      throw new Error('Device memory matches neither image. No writes were sent.');
+    }
+    await writeRecoveryDiff(transport, current, wanted, mp2, common);
+    const final = await readAll(transport, read);
+    if (final.some((byte, i) => byte !== wanted[i])) {
+      throw new Error('The image after recovery differs from the requested image.');
+    }
+  } catch (error) {
+    options.gate.markUncertain(options.deviceKey, 'saved-image-restore');
+    throw error;
+  }
+  options.gate.completeRestoreRecovery(options.deviceKey);
 }
