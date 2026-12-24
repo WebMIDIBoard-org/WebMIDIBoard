@@ -50,6 +50,7 @@ export function shellNavigationGuard(
   busy: boolean,
   hasUnsavedDrafts: boolean,
 ): ShellNavigationGuardDecision {
+  if (activeRoute === requestedRoute) return { allowed: true, reason: null };
   if (!busy && !hasUnsavedDrafts) return { allowed: true, reason: null };
   const reason = busy ? 'busy' : 'unsaved';
   return {

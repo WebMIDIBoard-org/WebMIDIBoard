@@ -30,6 +30,10 @@ describe('UI shell navigation', () => {
   });
 
   it('blocks navigation for busy operations or unsaved drafts', () => {
+    expect(shellNavigationGuard('editor', 'editor', true, true)).toEqual({
+      allowed: true,
+      reason: null,
+    });
     expect(shellNavigationGuard('editor', 'backup', true, false)).toMatchObject({
       allowed: false,
       replaceHash: '#/',
