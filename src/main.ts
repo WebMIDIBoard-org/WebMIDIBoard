@@ -5,6 +5,7 @@ import { WebMidiTransport } from './transport';
 import { createCapturePage, CaptureController, MockBoardTransport } from './ui/diagnostics/capture';
 import { SHELL_NAVIGATION, shellConnectionStatus, shellRouteFromHash } from './ui/shell';
 import { decodeBackupFile, encodeBackupJson, type BackupFileFormat } from './backup-formats';
+import { createSetupEditorPage } from './ui/setup-editor';
 
 const app = document.getElementById('app');
 if (app) {
@@ -27,7 +28,7 @@ if (app) {
   const connectionStatus = document.createElement('p');
   connectionStatus.setAttribute('role', 'status');
   connectionStatus.id = 'connection-status';
-  const home = createCapturePage(transport, { isMock: useMock, controller });
+  const home = createSetupEditorPage(controller);
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
   const footer = document.createElement('footer');
