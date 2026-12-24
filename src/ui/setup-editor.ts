@@ -181,7 +181,14 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       const label = document.createElement('label');
       label.textContent = descriptor.label;
       let input: HTMLInputElement | HTMLSelectElement;
-      if (control.kind === 'select' || control.kind === 'number-or-select') {
+      if (descriptor.id === 'P26') {
+        input = document.createElement('input');
+        input.type = 'number';
+        input.min = '1';
+        input.max = '999';
+        input.value = String(draft.params.P26);
+        label.textContent = `${descriptor.label} (1–14 source, 40–999 bpm)`;
+      } else if (control.kind === 'select' || control.kind === 'number-or-select') {
         input = document.createElement('select');
         for (const option of control.options) {
           const node = document.createElement('option');
@@ -231,8 +238,13 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
         return;
       }
       draft = result.setup;
-      if (!await controller.saveSetup(draft)) status.textContent = 'Save failed or write gate blocked the change.';
-      else status.textContent = 'Item change saved.';
+      if (!await controller.saveSetup(draft)) {
+        status.textContent = 'Save failed or write gate blocked the change.';
+      } else {
+        base = cloneSetup(draft);
+        save.disabled = true;
+        status.textContent = 'Item change saved.';
+      }
     });
     const deleteNumber = document.createElement('input');
     deleteNumber.type = 'number';
@@ -250,8 +262,13 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
         return;
       }
       draft = result.setup;
-      if (!await controller.saveSetup(draft)) status.textContent = 'Save failed or write gate blocked the change.';
-      else status.textContent = 'Item change saved.';
+      if (!await controller.saveSetup(draft)) {
+        status.textContent = 'Save failed or write gate blocked the change.';
+      } else {
+        base = cloneSetup(draft);
+        save.disabled = true;
+        status.textContent = 'Item change saved.';
+      }
     });
     slots.append(addKind, addBank, addNumber, add, deleteNumber, deleteButton);
   };
