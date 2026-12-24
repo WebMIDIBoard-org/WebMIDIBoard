@@ -6,6 +6,7 @@
 // object URL + anchor click). No DOM, no device.
 
 import { encodeBulkDump } from '../../../sysex';
+import { encodeBackupJson } from '../../../backup-formats';
 import { fileNameFor } from './view-model';
 
 /** One downloadable capture file. */
@@ -19,10 +20,10 @@ export interface CaptureFile {
 }
 
 /**
- * The three capture downloads for a completed read. `label` names all three
- * files (after sanitization — see `captureFileBase`); `mp2` is the unit's
- * SysEx ID for the `.syx` header (`$00` wildcard when unknown); `log` is the
- * session's JSON Lines log.
+ * The capture downloads for a completed read. `label` names all files (after
+ * sanitization — see `captureFileBase`); `mp2` is the unit's SysEx ID for the
+ * `.syx` header (`$00` wildcard when unknown); `log` is the session's JSON
+ * Lines log.
  */
 export function buildCaptureFiles(
   raw: Uint8Array,
@@ -40,6 +41,11 @@ export function buildCaptureFiles(
       name: fileNameFor(label, 'syx'),
       mime: 'audio/midi',
       data: encodeBulkDump(raw, mp2),
+    },
+    {
+      name: fileNameFor(label, 'json'),
+      mime: 'application/json',
+      data: encodeBackupJson(raw),
     },
     {
       name: fileNameFor(label, 'log'),

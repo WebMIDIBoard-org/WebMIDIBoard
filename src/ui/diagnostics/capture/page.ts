@@ -69,8 +69,9 @@ export function createCapturePage(
   });
   const binButton = element('button', { text: 'Download .bin' });
   const syxButton = element('button', { text: 'Download .syx' });
+  const jsonButton = element('button', { text: 'Download .json' });
   const logButton = element('button', { text: 'Download .log' });
-  const downloadButtons = [binButton, syxButton, logButton];
+  const downloadButtons = [binButton, syxButton, jsonButton, logButton];
   const progressLine = element('p', { className: 'capture-status' });
   const comparisonLine = element('p', { className: 'capture-status' });
   const sessionStatus = element('p', { className: 'capture-status' });
@@ -371,6 +372,7 @@ export function createCapturePage(
   });
   binButton.addEventListener('click', () => downloadFile('bin'));
   syxButton.addEventListener('click', () => downloadFile('syx'));
+  jsonButton.addEventListener('click', () => downloadFile('json'));
   logButton.addEventListener('click', () => downloadFile('log'));
   closeButton.addEventListener('click', () => {
     controller.close();

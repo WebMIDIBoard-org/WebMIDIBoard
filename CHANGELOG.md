@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Export raw, SysEx and versioned JSON backups, and add validated import parsing
+  with explicit checksum, malformed-input and v2.x errors.
 - Use 256-byte full-image reads during guarded verification to reduce exposure to short replies.
 
 - Add separately selectable codec and production-write diagnostics, independent

@@ -39,6 +39,8 @@ Open the app from the HTTPS site address in the [Quick start](#quick-start), not
 
 For read checks, backup instructions, and automated hardware verification, see the
 [hardware capture guide](docs/hardware-validation.md).
+The capture page can save a raw `.bin`, SysEx `.syx`, or versioned `.json`
+memory backup; `.bin` remains the format used by guarded diagnostic recovery.
 
 ## Privacy
 

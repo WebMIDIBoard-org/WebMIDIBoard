@@ -26,10 +26,11 @@ connection problem.
 1. Enter a short name in **File label**, such as `baseline`.
 2. Click **Read all**. Wait for it to finish. A successful read contains
    8192 bytes and passes the page's checksum check.
-3. Click **Download .bin**. Find the file in Downloads and save it in a backup folder. This is your full backup.
-4. If you need the same data in SysEx format, click **Download .syx**. If you
-   need the MIDI exchange to investigate a problem, click **Download .log**.
-   Save both for analysis if needed. You do not need all three for a normal check.
+3. Click **Download .bin**. Find the file in Downloads and save it in a backup folder. This raw image is the full backup used by guarded diagnostic recovery.
+4. **Download .syx** saves the image as a SysEx bulk dump; **Download .json**
+   saves a versioned JSON copy. Keep either for archival or compatible tools.
+   **Download .log** saves the MIDI exchange for troubleshooting. You do not
+   need these additional files for a normal check.
 5. Click **Disconnect** when finished. If you need a setting capture, stay
    connected and follow the next section first.
 

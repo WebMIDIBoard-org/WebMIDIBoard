@@ -56,11 +56,13 @@ describe('buildCaptureFiles', () => {
     expect(files.map((file) => file.name)).toEqual([
       'my-board-v3.bin',
       'my-board-v3.syx',
+      'my-board-v3.json',
       'my-board-v3.log',
     ]);
     expect(files.map((file) => file.mime)).toEqual([
       'application/octet-stream',
       'audio/midi',
+      'application/json',
       'text/plain',
     ]);
   });
@@ -69,7 +71,7 @@ describe('buildCaptureFiles', () => {
     const region = createMockBoardRegion();
     expect(region.length).toBe(8192);
     const files = buildCaptureFiles(region, MOCK_UNIT_ID, LOG, 'my board (v3)!');
-    const [bin, syx, logFile] = files;
+    const [bin, syx, json, logFile] = files;
 
     // The .bin is the raw read, byte for byte.
     expect(bin.data).toEqual(region);
@@ -81,6 +83,12 @@ describe('buildCaptureFiles', () => {
     expect(dump.checksumOk).toBe(true);
     expect(dump.data).toEqual(region);
 
+    expect(JSON.parse(json.data as string)).toEqual({
+      format: 'webmidiboard-backup',
+      version: 1,
+      image: Array.from(region),
+    });
+
     // The .log parses back to the same entries.
     const entries = parseSessionLog(logFile.data as string);
     expect(entries).toEqual([
@@ -91,7 +99,7 @@ describe('buildCaptureFiles', () => {
 
   it('the .log replays: a strict ReplayTransport re-delivers every in', async () => {
     const files = buildCaptureFiles(new Uint8Array(8192), MOCK_UNIT_ID, LOG, 'unit');
-    const text = files[2]?.data as string;
+    const text = files[3]?.data as string;
     const replay = new ReplayTransport(text, { strict: true, timing: 'instant' });
     const received: Uint8Array[] = [];
     replay.onMessage((message) => received.push(message));
