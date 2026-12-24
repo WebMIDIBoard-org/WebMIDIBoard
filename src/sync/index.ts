@@ -32,6 +32,16 @@ export {
   writeRegionImage,
 } from './write-region';
 export type {
+  SavedImageRestoreErrorCode,
+  SavedImageRecoveryOptions,
+  SavedImageRestoreOptions,
+} from './restore';
+export {
+  recoverSavedImage,
+  SavedImageRestoreError,
+  restoreSavedImage,
+} from './restore';
+export type {
   WriteGateErrorCode,
   WriteGateStorage,
   WriteGateState,

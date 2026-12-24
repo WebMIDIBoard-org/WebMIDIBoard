@@ -81,6 +81,8 @@ export interface RegionWriteDirectOptions extends RegionWriteOptions {
 export interface RegionWriteImageOptions extends RegionWriteOptions {
   gate: WriteGate;
   deviceKey: string;
+  /** Re-read the whole image and compare it before the gate is released. */
+  verifyImage?: boolean;
 }
 
 export interface RegionWriteResult {
@@ -384,6 +386,56 @@ export async function writeRegion(
   return { bytesWritten: written, chunks: plan.length };
 }
 
+/** Writes and reads back each chunk. Does no gating: the caller must hold the gate. */
+async function writeChunks(
+  transport: MidiTransport,
+  chunks: ReturnType<typeof planWrites>,
+  mp2: number,
+  timeoutMs: number,
+  options: RegionWriteOptions,
+): Promise<number> {
+  const totalBytes = chunks.reduce((total, chunk) => total + chunk.bytes.length, 0);
+  let written = 0;
+  for (const chunk of chunks) {
+    await waitForAck(
+      transport,
+      buildWrite(chunk.address, chunk.bytes, mp2),
+      mp2,
+      options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS,
+      options.allowedReplyIds,
+    );
+    const actual = await readChunk(
+      transport, chunk.address, chunk.bytes.length, mp2, timeoutMs, options.allowedReplyIds,
+    );
+    if (!equal(actual, chunk.bytes)) {
+      throw new RegionWriteError(
+        'mismatch',
+        `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
+          'The pending edit was retained; check the unit physical Memory Protect switch.',
+      );
+    }
+    written += chunk.bytes.length;
+    options.onProgress?.(written, totalBytes);
+  }
+  return written;
+}
+
+/** Ungated write of the bytes that differ. Only for restore recovery. */
+export async function writeRecoveryDiff(
+  transport: MidiTransport,
+  current: Uint8Array,
+  target: Uint8Array,
+  mp2: number,
+  options: RegionWriteOptions = {},
+): Promise<void> {
+  const chunks = diffRegions(current, target).flatMap(region =>
+    planWrites(region.address, region.bytes, {
+      chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE,
+    }),
+  );
+  await writeChunks(transport, chunks, mp2, options.timeoutMs ?? 2000, options);
+}
+
 export function writeRegionImage(
   transport: MidiTransport,
   original: ArrayLike<number>,
@@ -396,7 +448,7 @@ export async function writeRegionImage(
   original: ArrayLike<number>,
   next: ArrayLike<number>,
   mp2: number,
-  options: RegionWriteOptions = {},
+  options: RegionWriteOptions & { verifyImage?: boolean } = {},
 ): Promise<RegionWriteResult> {
   if (!options.gate) {
     throw new WriteGateError(
@@ -470,34 +522,19 @@ export async function writeRegionImage(
     options.gate.finishWrite(deviceKey, scope);
     return { bytesWritten: 0, chunks: 0 };
   }
-  const totalBytes = chunks.reduce((total, chunk) => total + chunk.bytes.length, 0);
-  let written = 0;
+  let written: number;
   try {
-    for (const chunk of chunks) {
-      await waitForAck(
-        transport,
-        buildWrite(chunk.address, chunk.bytes, effectiveMp2),
-        effectiveMp2,
-        options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS,
-        options.allowedReplyIds,
-      );
-      const actual = await readChunk(
-        transport,
-        chunk.address,
-        chunk.bytes.length,
-        effectiveMp2,
+    written = await writeChunks(transport, chunks, effectiveMp2, timeoutMs, options);
+    if (options.verifyImage) {
+      const full = await readAll(transport, {
+        chunkSize: VERIFICATION_READ_CHUNK_SIZE,
+        mp2: effectiveMp2,
         timeoutMs,
-        options.allowedReplyIds,
-      );
-      if (!equal(actual, chunk.bytes)) {
-        throw new RegionWriteError(
-          'mismatch',
-          `Read-back mismatch at $${chunk.address.toString(16).padStart(4, '0')}. ` +
-            'The pending edit was retained; check the unit physical Memory Protect switch.',
-        );
+        allowedReplyIds: options.allowedReplyIds,
+      });
+      if (!equal(full, pending)) {
+        throw new RegionWriteError('mismatch', 'The full image differs from the pending image.');
       }
-      written += chunk.bytes.length;
-      options.onProgress?.(written, totalBytes);
     }
   } catch (error) {
     options.gate.markUncertain(deviceKey, scope);
