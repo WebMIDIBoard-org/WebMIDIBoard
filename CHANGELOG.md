@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   channel-1 status helpers, channel-modifier recall-stream preview (`0` = none,
   `1–16` applied to channel-1 status bytes `80H`–`E0H` while leaving `F0H`
   unchanged), arp-list slot protection (`P2 = 99`), and explicit gated saves.
+- Add a Master editor with receive Program Change guidance, explicit saves,
+  unit-ID change confirmation, re-probe and pending power-cycle handling, and
+  retained recovery image on failed ID-change writes.
+
 - Add banked Instrument selection and descriptor-driven Core, Controller, and
   Buttons and pedals draft editing. Logical MIDI destinations display shared
   labels. Saves use the ordinary-save gate and full-image verification; saving

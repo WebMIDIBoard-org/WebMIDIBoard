@@ -8,6 +8,7 @@ import { decodeBackupFile, encodeBackupJson, type BackupFileFormat } from './bac
 import { createSetupEditorPage } from './ui/setup-editor';
 import { createInstrumentEditorPage } from './ui/instrument-editor';
 import { createMidiListEditorPage } from './ui/midi-list-editor';
+import { createMasterEditorPage } from './ui/master-editor';
 
 const app = document.getElementById('app');
 if (app) {
@@ -34,6 +35,7 @@ if (app) {
   const instrumentEditor = createInstrumentEditorPage(controller);
   const midiListEditor = createMidiListEditorPage(controller);
   home.append(instrumentEditor, midiListEditor);
+  home.append(createMasterEditorPage(controller));
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
   const footer = document.createElement('footer');

@@ -30,7 +30,7 @@ import { recordTransport } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
 import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
-import type { Instrument, MidiList, Setup } from '../../../model/models';
+import type { Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -155,6 +155,8 @@ export class CaptureController {
   private hexRaw: Uint8Array | null = null;
   private hexText: string | null = null;
   private lastRaw: Uint8Array | null = null;
+  private masterRecoveryBackup: Uint8Array | null = null;
+  private masterIdPendingFlag = false;
   private lastReads: Uint8Array[] = [];
   private comparison: ReadComparison | null = null;
   private lastError: string | null = null;
@@ -397,9 +399,11 @@ export class CaptureController {
       }, original);
       const unitId = this.transport.unitId;
       if (unitId === null) throw new RangeError('A stable unit ID is required for Setup saves.');
+      const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
       await writeRegionImage(this.transport, original, next, unitId, {
         gate: this.writeGate,
-        deviceKey: `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`,
+        deviceKey,
         scope: 'ordinary-save',
         mp2: unitId,
         verifyImage: true,
@@ -506,6 +510,109 @@ export class CaptureController {
       this.busy = false;
       this.emit();
     }
+  }
+
+  /** Save global Master parameters with a full-image check; ID changes are re-probed. */
+  async saveMaster(master: Master, confirmedIdChange = false): Promise<boolean> {
+    if (this.busy) return false;
+    if (this.lastRaw === null || this.transport.state !== 'ready') {
+      this.lastError = 'Connect and read the device before saving Master parameters.';
+      this.emit();
+      return false;
+    }
+    const original = Uint8Array.from(this.lastRaw);
+    const memory = decodeDeviceMemory(original);
+    const changesId = master.params.MP2 !== memory.master.params.MP2;
+    if (changesId && !confirmedIdChange) {
+      this.lastError = 'Confirm the SysEx unit ID change before saving.';
+      this.emit();
+      return false;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.masterIdPendingFlag = false;
+    this.emit();
+    let deviceKey: string | null = null;
+    try {
+      const next = encodeDeviceMemory({ ...memory, master }, original);
+      const unitId = this.transport.unitId;
+      if (unitId === null) throw new RangeError('A stable unit ID is required for Master saves.');
+      deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
+      const requestMp2 = changesId ? 0 : unitId;
+      await writeRegionImage(this.transport, original, next, requestMp2, {
+        gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: requestMp2, verifyImage: true,
+        ...(changesId ? { allowedReplyIds: [unitId, master.params.MP2] } : {}),
+      });
+      this.lastRaw = next;
+      if (changesId) {
+        const probed = await this.reprobeAndWait();
+        if (probed && this.transport.unitId === master.params.MP2) {
+          this.masterIdPendingFlag = false;
+        } else if (probed && this.transport.unitId === unitId) {
+          this.masterIdPendingFlag = true;
+        } else {
+          this.masterIdPendingFlag = false;
+          this.lastError =
+            'Master settings saved and verified, but the unit did not respond as expected on re-probe. Reconnect and press Refresh.';
+        }
+      }
+      return true;
+    } catch (error) {
+      if (changesId && deviceKey !== null && this.writeGate.state.devices[deviceKey]?.recoveryRequired) {
+        const newKey = `$${master.params.MP2.toString(16).toUpperCase().padStart(2, '0')}`;
+        this.writeGate.markUncertain(newKey, 'ordinary-save');
+        if (this.masterRecoveryBackup === null) this.masterRecoveryBackup = original;
+      }
+      this.lastError = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** Whether a saved Master ID change is waiting for a power-cycle to take effect. */
+  masterIdPending(): boolean {
+    return this.masterIdPendingFlag;
+  }
+
+  /** Re-probe the unit ID and read full Setup memory (for Master Refresh). */
+  async refreshMaster(): Promise<void> {
+    if (this.busy) return;
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit first.';
+      this.emit();
+      return;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.progress = null;
+    this.emit();
+    try {
+      const probed = await this.reprobeAndWait();
+      if (!probed || this.transport.state !== 'ready') {
+        throw new Error('Could not reach the unit during re-probe. Check MIDI ports and MIDI IN (merge).');
+      }
+      const bytes =
+        this.session.state === 'ready'
+          ? await this.session.refresh()
+          : await this.session.connect();
+      this.lastRaw = bytes;
+      this.masterIdPendingFlag = false;
+      this.lastError = null;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
+  /** Copy of the pre-change image retained after an uncertain ID transition. */
+  masterRecoveryImage(): Uint8Array | null {
+    return this.masterRecoveryBackup ? Uint8Array.from(this.masterRecoveryBackup) : null;
   }
 
   refresh(): void { this.emit(); }
@@ -736,6 +843,32 @@ export class CaptureController {
   private clearRestorePreBackup(): void {
     this.preRestore = null;
     this.preRestoreName = null;
+  }
+
+  /** Re-select the output to probe the current working ID and wait for it to settle. */
+  private reprobeAndWait(): Promise<boolean> {
+    const output = this.transport.selectedOutputId;
+    if (this.transport.state !== 'ready' || output === null) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      let unsubscribe: (() => void) | null = null;
+      const finish = (ok: boolean): void => {
+        if (settled) return;
+        settled = true;
+        unsubscribe?.();
+        unsubscribe = null;
+        resolve(ok);
+      };
+      unsubscribe = this.transport.onState((state) => {
+        if (state === 'ready') finish(true);
+        else if (state === 'awaiting-ports' || state === 'device-lost' || state === 'closed') finish(false);
+      });
+      try {
+        this.transport.selectOutput(output);
+      } catch {
+        finish(false);
+      }
+    });
   }
 
   /** Re-select the output to probe the current working ID after a master write. */

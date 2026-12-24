@@ -12,12 +12,36 @@ import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
 import { hexToBytes, parseSessionLog, ReplayTransport } from '../src/transport';
 import type { MidiPortInfo } from '../src/transport';
 import { PROBES } from '../src/verification/catalog';
+import { decodeDeviceMemory } from '../src/codec/memory';
 import {
   CHECKSUM_COVERED,
   CHECKSUM_OFFSET,
   MSG_WRITE,
   computeNvrsumRange,
 } from '../src/sysex';
+import { NVRAM_SIZE } from '../src/sysex/checksum';
+
+function validSetupImage(): Uint8Array {
+  const image = new Uint8Array(NVRAM_SIZE);
+  image.set(Array.from({ length: 30 }, (_, index) => index), 0);
+  image.set([99, MOCK_UNIT_ID], 30);
+  for (let index = 0; index < 99; index++)
+    image[32 + index * 18 + 17] = 1;
+  image[32] = 1;
+  image[44] = 0x80;
+  for (const offset of [2414, 5262]) {
+    for (let index = 0; index < 89; index++)
+      image[offset + index * 32 + 4] = 1;
+  }
+  image.set([0x4b, 0x4d, 0x53, 0x49], 8110);
+  image[8116] = 0xa5;
+  image[CHECKSUM_OFFSET] = 0x03;
+  image[CHECKSUM_OFFSET + 1] = 0x47;
+  const checksum = computeNvrsumRange(image, 0, CHECKSUM_COVERED);
+  image[CHECKSUM_OFFSET] = checksum & 0xff;
+  image[CHECKSUM_OFFSET + 1] = (checksum >> 8) & 0xff;
+  return image;
+}
 
 function connectController(
   boardOptions?: { respondToReads: boolean },
@@ -270,6 +294,27 @@ describe('CaptureController (read all)', () => {
     expect(snapshot.sessionState).toBe('ready');
     expect(snapshot.raw).toEqual(createMockBoardRegion());
     expect(snapshot.error).toBeNull();
+  });
+
+  it('saves an edited Setup through the ordinary-save write gate', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const board = new MockBoardTransport({ allowWrites: true });
+      (board as unknown as { region: Uint8Array }).region = validSetupImage();
+      const controller = new CaptureController(board, { isMock: true });
+      await controller.connect();
+      await controller.readAll();
+      if (!controller.snapshot.raw) throw new Error('Expected a full image');
+      const memory = decodeDeviceMemory(controller.snapshot.raw);
+      const setup = memory.setups[0];
+      if (!setup) throw new Error('Expected Setup 1');
+      const edited = { ...setup, params: { ...setup.params, P26: 120 } };
+
+      expect(await controller.saveSetup(edited)).toBe(true);
+      expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0]?.params.P26).toBe(120);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('is busy while a read is in flight, and recovers after the timeout', async () => {
