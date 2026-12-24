@@ -62,6 +62,24 @@ describe('draft registry', () => {
     original.params.P1 = 49;
     expect(draftValuesEqual(original, { params: { P1: 48 }, bytes: new Uint8Array([1, 2]) })).toBe(false);
   });
+
+  it('compares Map and Set contents independent of order and uses labels in guard messages', () => {
+    const map = new Map<unknown, unknown>([['a', 1], ['b', { value: 2 }]]);
+    expect(draftValuesEqual(map, new Map<unknown, unknown>([['b', { value: 2 }], ['a', 1]]))).toBe(true);
+    expect(draftValuesEqual(map, new Map<unknown, unknown>([['a', 3], ['b', { value: 2 }]]))).toBe(false);
+
+    const set = new Set([{ value: 1 }, { value: 2 }]);
+    expect(draftValuesEqual(set, cloneDraftValue(set))).toBe(true);
+    expect(draftValuesEqual(set, new Set([{ value: 1 }, { value: 3 }]))).toBe(false);
+
+    const registry = new DraftRegistry<{ P1: number }>();
+    registry.register('setup:1', 'Setup 1', { P1: 48 });
+    registry.update('setup:1', { P1: 60 });
+    const decision = decideDraftNavigation(registry);
+    expect(decision.dirtyDraftIds).toEqual(['setup:1']);
+    expect(decision.message).toContain('Setup 1');
+    expect(decision.message).not.toContain('setup:1');
+  });
 });
 
 describe('schema-driven forms', () => {

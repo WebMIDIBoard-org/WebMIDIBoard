@@ -30,6 +30,34 @@ export function draftValuesEqual(a: unknown, b: unknown): boolean {
     const right = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
     return left.length === right.length && left.every((value, index) => value === right[index]);
   }
+  const leftIsMap = a instanceof Map;
+  const rightIsMap = b instanceof Map;
+  const leftIsSet = a instanceof Set;
+  const rightIsSet = b instanceof Set;
+  if (leftIsMap || rightIsMap || leftIsSet || rightIsSet) {
+    if (leftIsMap && rightIsMap) {
+      if (a.size !== b.size) return false;
+      const unmatched: [unknown, unknown][] = Array.from(b.entries());
+      for (const [key, value] of a.entries()) {
+        const index = unmatched.findIndex(([otherKey, otherValue]) =>
+          draftValuesEqual(key, otherKey) && draftValuesEqual(value, otherValue));
+        if (index < 0) return false;
+        unmatched.splice(index, 1);
+      }
+      return true;
+    }
+    if (leftIsSet && rightIsSet) {
+      if (a.size !== b.size) return false;
+      const unmatched: unknown[] = Array.from(b.values());
+      for (const value of a.values()) {
+        const index = unmatched.findIndex(other => draftValuesEqual(value, other));
+        if (index < 0) return false;
+        unmatched.splice(index, 1);
+      }
+      return true;
+    }
+    return false;
+  }
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
@@ -113,9 +141,10 @@ export function decideDraftNavigation<T>(
   registry: DraftRegistry<T>,
   destination?: string,
 ): NavigationGuardDecision {
-  const dirtyDraftIds = registry.dirtyDrafts().map(draft => draft.id);
+  const dirtyDrafts = registry.dirtyDrafts();
+  const dirtyDraftIds = dirtyDrafts.map(draft => draft.id);
   if (dirtyDraftIds.length === 0) return { allowed: true, dirtyDraftIds: [], message: null };
-  const names = dirtyDraftIds.join(', ');
+  const names = dirtyDrafts.map(draft => draft.label).join(', ');
   const target = destination ? ` to ${destination}` : '';
   return {
     allowed: false,
