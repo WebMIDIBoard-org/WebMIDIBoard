@@ -16,6 +16,7 @@ import { findDescriptor, readValue, writeValue } from '../src/schema/descriptor'
 import { destinationLabel } from '../src/schema/destination';
 import { SETUP_DESCRIPTORS } from '../src/schema/setup';
 import { INSTRUMENT_DESCRIPTORS } from '../src/schema/instrument-b';
+import { MASTER_DESCRIPTORS } from '../src/schema/master-list';
 
 describe('draft registry', () => {
   it('tracks commit, discard and navigation guard decisions', () => {
@@ -42,6 +43,25 @@ describe('draft registry', () => {
 });
 
 describe('schema-driven forms', () => {
+  it('keeps numeric ranges available alongside labelled options', () => {
+    const tempo = descriptorToControl(findDescriptor(SETUP_DESCRIPTORS, 'P26'));
+    expect(tempo.kind).toBe('number-or-select');
+    expect(tempo.options).toHaveLength(14);
+    expect(tempo.numericRanges).toEqual([{ min: 40, max: 999 }]);
+    expect(validateControlValue(findDescriptor(SETUP_DESCRIPTORS, 'P26'), 120).valid).toBe(true);
+
+    const channel = descriptorToControl(MASTER_DESCRIPTORS[0]);
+    expect(channel.kind).toBe('number');
+    expect(channel.numericRanges).toEqual([{ min: 0, max: 16 }, { min: 99, max: 99 }]);
+    expect(channel).not.toHaveProperty('min');
+    expect(channel).not.toHaveProperty('max');
+
+    const split = descriptorToControl(findDescriptor(SETUP_DESCRIPTORS, 'P1'));
+    expect(split).toMatchObject({ kind: 'number', min: 21, max: 108 });
+    const latch = descriptorToControl(findDescriptor(SETUP_DESCRIPTORS, 'P21'));
+    expect(latch.kind).toBe('select');
+  });
+
   it('uses stored bytes for every destination option', () => {
     for (const descriptor of INSTRUMENT_DESCRIPTORS.filter(field =>
       field.destinationFamily !== undefined)) {

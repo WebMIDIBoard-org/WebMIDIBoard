@@ -6,9 +6,10 @@ import type { Destination, DestinationFamily } from '../schema/destination';
 export interface FormControlDescriptor {
   readonly id: string;
   readonly label: string;
-  readonly kind: 'number' | 'select';
+  readonly kind: 'number' | 'select' | 'number-or-select';
   readonly min?: number;
   readonly max?: number;
+  readonly numericRanges: readonly { readonly min: number; readonly max: number }[];
   readonly options: readonly { readonly value: number; readonly label: string }[];
   readonly readOnly: boolean;
   readonly destinationFamily?: DestinationFamily;
@@ -30,7 +31,12 @@ export function destinationFamilyForDescriptor(descriptor: Descriptor): Destinat
 }
 
 export function descriptorToControl(descriptor: Descriptor): FormControlDescriptor {
-  const range = descriptor.transform.range;
+  const { min, max, extras, intervals } = descriptor.transform.range;
+  const ranges = [
+    { min, max },
+    ...(extras ?? []).map(value => ({ min: value, max: value })),
+    ...(intervals ?? []),
+  ];
   const labels = descriptor.labels;
   const destinationFamily = destinationFamilyForDescriptor(descriptor);
   const options = labels
@@ -38,11 +44,20 @@ export function descriptorToControl(descriptor: Descriptor): FormControlDescript
     : destinationFamily
       ? destinationOptions(destinationFamily)
       : undefined;
+  const numericRanges = destinationFamily ? [] : ranges.filter(range => {
+    const labelled = new Set(Object.keys(labels ?? {}).map(Number)
+      .filter(value => value >= range.min && value <= range.max));
+    return labelled.size < range.max - range.min + 1;
+  });
+  const kind = !options ? 'number' : numericRanges.length ? 'number-or-select' : 'select';
   return {
     id: descriptor.id,
     label: descriptor.label,
-    kind: options ? 'select' : 'number',
-    ...(options ? {} : { min: range.min, max: range.max }),
+    kind,
+    ...(kind === 'number' && numericRanges.length === 1
+      ? { min: numericRanges[0].min, max: numericRanges[0].max }
+      : {}),
+    numericRanges,
     options: options ?? [],
     readOnly: descriptor.readOnly === true,
     ...(destinationFamily ? { destinationFamily } : {}),
