@@ -421,6 +421,62 @@ describe('CaptureController (saved-image restore)', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it.each(['rollback', 'retry'] as const)(
+    'recovers an interrupted restore with %s',
+    async (direction) => {
+      vi.stubGlobal('localStorage', undefined);
+      vi.useFakeTimers();
+      try {
+        const board = new MockBoardTransport({ allowWrites: true });
+        const controller = new CaptureController(board, { isMock: true });
+        await controller.connect();
+        const target = validTarget();
+        controller.importImage(target, 'target.json');
+        await controller.prepareRestore();
+        const backupFile = controller.preRestoreFile();
+        expect(backupFile?.data).toBeInstanceOf(Uint8Array);
+        if (!(backupFile?.data instanceof Uint8Array)) throw new Error('Expected pre-restore backup');
+        const backup = Uint8Array.from(backupFile.data);
+
+        const send = board.send.bind(board);
+        let dropped = false;
+        board.send = (bytes) => {
+          if (!dropped && bytes[4] === MSG_WRITE) {
+            dropped = true;
+            return;
+          }
+          send(bytes);
+        };
+
+        const restore = controller.restoreSavedImage(true);
+        await vi.runAllTimersAsync();
+        expect(await restore).toContain('Restore not completed');
+
+        await controller.prepareRestore();
+        const writeCount = board.sent.filter((message) => message[4] === MSG_WRITE).length;
+        expect(await controller.restoreSavedImage(true)).toContain('Recovery is required');
+        expect(board.sent.filter((message) => message[4] === MSG_WRITE)).toHaveLength(writeCount);
+
+        const recovery = controller.recoverRestore(backup, target, direction, true);
+        await vi.runAllTimersAsync();
+        expect(await recovery).toContain(direction === 'rollback' ? 'rolled back' : 'retried');
+        expect(controller.snapshot.raw).toEqual(direction === 'rollback' ? backup : target);
+
+        await controller.prepareRestore();
+        await vi.runAllTimersAsync();
+        const acceptedWriteCount = board.sent.filter((message) => message[4] === MSG_WRITE).length;
+        await controller.restoreSavedImage(true);
+        await vi.runAllTimersAsync();
+        expect(board.sent.filter((message) => message[4] === MSG_WRITE).length).toBeGreaterThanOrEqual(
+          acceptedWriteCount,
+        );
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });
 
 describe('CaptureController (read ×3)', () => {

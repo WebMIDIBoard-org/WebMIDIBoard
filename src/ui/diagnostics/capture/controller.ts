@@ -27,7 +27,7 @@ import type {
   RecordedTransport,
 } from '../../../transport';
 import { recordTransport } from '../../../transport';
-import { restoreSavedImage } from '../../../sync/restore';
+import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -455,6 +455,47 @@ export class CaptureController {
       return outcome;
     } finally {
       this.clearRestorePreBackup();
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
+  async recoverRestore(
+    backup: Uint8Array,
+    target: Uint8Array,
+    direction: 'rollback' | 'retry',
+    confirmed: boolean,
+  ): Promise<string> {
+    if (this.busy) return 'A restore or recovery operation is already in progress.';
+    if (!confirmed) return 'Confirm the interrupted restore recovery before continuing.';
+    const id = this.transport.unitId;
+    if (id === null || this.transport.state !== 'ready') {
+      return 'Connect to the matching unit before recovery.';
+    }
+    this.busy = true;
+    this.emit();
+    const deviceKey = writeDeviceKey(this.transport, backup);
+    try {
+      await recoverSavedImage(this.recorder, backup, target, id, {
+        confirmed,
+        gate: this.writeGate,
+        deviceKey,
+        direction,
+      });
+      this.busy = false;
+      await this.readAll();
+      const message = direction === 'rollback'
+        ? 'Interrupted restore rolled back and the pre-restore backup is verified.'
+        : 'Interrupted restore retried and the target image is verified.';
+      this.backupStatus = message;
+      return message;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const outcome = `Restore recovery not completed: ${message}`;
+      this.backupStatus = outcome;
+      return outcome;
+    } finally {
       this.busy = false;
       this.progress = null;
       this.emit();
