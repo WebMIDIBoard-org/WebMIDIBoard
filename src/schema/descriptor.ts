@@ -1,3 +1,5 @@
+import type { DestinationFamily } from './destination';
+
 // Pure parameter descriptions. Offsets are relative to the start of a record.
 export type RecordKind = 'setup' | 'instrument' | 'master' | 'list' | 'arp';
 export type Evidence = { readonly source: 'src' | 'doc' | 'hw'; readonly reference: string };
@@ -23,6 +25,7 @@ export interface Descriptor {
   readonly width: number;
   readonly transform: Transform;
   readonly evidence: Evidence;
+  readonly destinationFamily?: DestinationFamily;
   readonly readOnly?: boolean;
   readonly labels?: Readonly<Record<number, string>>;
   /** A sign bit at offset/shift and a magnitude in a separate field. */

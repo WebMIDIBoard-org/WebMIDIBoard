@@ -41,6 +41,16 @@ describe('draft registry', () => {
 });
 
 describe('schema-driven forms', () => {
+  it('declares a destination family on every instrument destination descriptor', () => {
+    for (const descriptor of INSTRUMENT_DESCRIPTORS.filter(field =>
+      field.label.toLowerCase().includes('destination'))) {
+      expect(descriptor.destinationFamily).toBeDefined();
+      expect(descriptor.transform.range.max).toBe(
+        descriptor.destinationFamily === 'continuous' ? 125 : 128,
+      );
+    }
+  });
+
   it('maps labelled descriptors to number or select controls', () => {
     const split = descriptorToControl(findDescriptor(SETUP_DESCRIPTORS, 'P1'));
     expect(split).toMatchObject({ id: 'P1', label: 'Left split point', kind: 'number', min: 21, max: 108 });

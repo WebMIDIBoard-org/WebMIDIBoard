@@ -26,9 +26,7 @@ export interface InlineErrorDisplay {
 }
 
 export function destinationFamilyForDescriptor(descriptor: Descriptor): DestinationFamily | undefined {
-  if (!descriptor.label.toLowerCase().includes('destination')) return undefined;
-  const discrete = /button|pedal/i.test(descriptor.label);
-  return discrete ? 'discrete' : 'continuous';
+  return descriptor.destinationFamily;
 }
 
 export function descriptorToControl(descriptor: Descriptor): FormControlDescriptor {
