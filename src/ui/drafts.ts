@@ -45,6 +45,11 @@ export class DraftRegistry<T> {
 
   register(id: string, label: string, value: T): DraftTransition {
     if (!id.trim()) throw new RangeError('Draft id is required');
+    const existing = this.drafts.get(id);
+    if (existing && !draftValuesEqual(existing.original, existing.current)) {
+      this.drafts.set(id, { ...existing, label });
+      return { type: 'registered', id };
+    }
     const original = cloneDraftValue(value);
     this.drafts.set(id, { id, label, original, current: cloneDraftValue(value) });
     return { type: 'registered', id };

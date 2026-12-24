@@ -34,6 +34,28 @@ describe('draft registry', () => {
     expect(decideDraftNavigation(registry).allowed).toBe(true);
   });
 
+  it('preserves dirty drafts when re-registered and replaces clean drafts', () => {
+    const registry = new DraftRegistry<{ P1: number }>();
+    registry.register('setup:1', 'Original setup label', { P1: 48 });
+    registry.update('setup:1', { P1: 60 });
+    registry.register('setup:1', 'Updated setup label', { P1: 72 });
+    expect(registry.get('setup:1')).toEqual({
+      id: 'setup:1',
+      label: 'Updated setup label',
+      original: { P1: 48 },
+      current: { P1: 60 },
+    });
+
+    registry.discard('setup:1');
+    registry.register('setup:1', 'Reloaded setup', { P1: 72 });
+    expect(registry.get('setup:1')).toEqual({
+      id: 'setup:1',
+      label: 'Reloaded setup',
+      original: { P1: 72 },
+      current: { P1: 72 },
+    });
+  });
+
   it('clones and compares nested draft values', () => {
     const original = cloneDraftValue({ params: { P1: 48 }, bytes: new Uint8Array([1, 2]) });
     expect(draftValuesEqual(original, { params: { P1: 48 }, bytes: new Uint8Array([1, 2]) })).toBe(true);
