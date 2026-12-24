@@ -709,6 +709,9 @@ session, uploadable restore (including a stored factory dump for "factory reset"
 The live full-image restore path remains separately gated and pending owner approval;
 it requires a validated checksum-bearing image, explicit confirmation, and full
 read-back equality, while interruption leaves recovery state required.
+It refuses an image with a different unit ID. Recovery from an interrupted restore
+needs the pre-restore backup and the target image, and writes nothing if device
+memory (outside NVRCSUM) matches neither.
 
 ### 6.5 App Storage Model (Device Is the Source of Truth)
 
