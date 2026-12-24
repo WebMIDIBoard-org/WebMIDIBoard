@@ -118,12 +118,17 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     const deviceInstrument = memory?.instruments.find(instrument =>
       instrument.bank === bank && instrument.number === number) ?? null;
     let registered = registry.get(key);
-    if (!registered) {
-      if (deviceInstrument) registry.register(key, `${bank === 'main' ? 'Main' : 'Aux'} ${number}`, deviceInstrument);
+    if (!registered && deviceInstrument) {
+      registry.register(key, `${bank === 'main' ? 'Main' : 'Aux'} ${number}`, deviceInstrument);
+      registered = registry.get(key);
+    } else if (registered && deviceInstrument && !registry.isDirty(key)) {
+      // A clean draft follows refreshed device data. A dirty draft keeps the
+      // baseline it was created from, so Discard restores the matching image.
+      registry.register(key, `${bank === 'main' ? 'Main' : 'Aux'} ${number}`, deviceInstrument);
       registered = registry.get(key);
     }
     if (registered) draft = cloneInstrument(registered.current);
-    base = deviceInstrument ? cloneInstrument(deviceInstrument) : null;
+    base = registered ? cloneInstrument(registered.original) : null;
 
     refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
     discard.disabled = !draft || !instrumentDraftIsDirty(base, draft);
