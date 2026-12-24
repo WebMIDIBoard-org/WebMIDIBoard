@@ -67,16 +67,20 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
   }
   function update(snapshot: MasterEditorController['snapshot']): void {
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
-    if (memory && !base) {
+    if (memory && (!base ||
+        memory.master.params.MP1 !== base.params.MP1 ||
+        memory.master.params.MP2 !== base.params.MP2)) {
       base = memory.master; mapping.value = String(base.params.MP1); id.value = String(base.params.MP2);
     }
     const mp1 = Number(mapping.value);
+    const idTrimmed = id.value.trim();
+    const mp2 = idTrimmed === '' ? Number.NaN : Number(idTrimmed);
     preview.textContent = mp1 === 0 ? 'Incoming Program Changes are ignored for Setup selection.' :
       mp1 === 99 ? 'Incoming Program Changes on any MIDI channel can select Setups.' :
         `Incoming Program Changes on channel ${mp1} can select Setups.`;
     note.textContent = 'A selected Setup recalls its assigned bin contents; this channel setting controls which incoming Program Changes trigger Setup selection. Program 0–98 selects Setup 1–99.';
     save.disabled = !memory || snapshot.busy || snapshot.transportState !== 'ready' ||
-      validateMaster({ params: { MP1: mp1, MP2: Number(id.value) } }).length > 0;
+      validateMaster({ params: { MP1: mp1, MP2: mp2 } }).length > 0;
     status.textContent = snapshot.error ??
       (controller.masterIdPending()
         ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
@@ -85,7 +89,11 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
   }
   const edit = (): void => update(controller.snapshot);
   mapping.addEventListener('change', edit); id.addEventListener('input', edit);
-  refresh.addEventListener('click', () => { base = null; void controller.refreshMaster(); });
+  refresh.addEventListener('click', async () => {
+    await controller.refreshMaster();
+    base = null;
+    update(controller.snapshot);
+  });
   save.addEventListener('click', async () => {
     if (!base) return;
     const master: Master = { params: { MP1: Number(mapping.value), MP2: Number(id.value) } };
