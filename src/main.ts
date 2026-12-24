@@ -6,6 +6,7 @@ import { createCapturePage, CaptureController, MockBoardTransport } from './ui/d
 import { SHELL_NAVIGATION, shellConnectionStatus, shellRouteFromHash } from './ui/shell';
 import { decodeBackupFile, encodeBackupJson, type BackupFileFormat } from './backup-formats';
 import { createSetupEditorPage } from './ui/setup-editor';
+import { createInstrumentEditorPage } from './ui/instrument-editor';
 
 const app = document.getElementById('app');
 if (app) {
@@ -29,6 +30,8 @@ if (app) {
   connectionStatus.setAttribute('role', 'status');
   connectionStatus.id = 'connection-status';
   const home = createSetupEditorPage(controller);
+  const instrumentEditor = createInstrumentEditorPage(controller);
+  home.append(instrumentEditor);
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
   const footer = document.createElement('footer');
