@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeDeviceMemory } from '../src/codec/memory';
 import type { ArpNoteList, StoredList } from '../src/model/models';
 import {
@@ -14,6 +15,7 @@ import {
   arpVelocityForNote,
   arpVelocityPairHex,
   buildArpListPickerOptions,
+  createArpListEditorPage,
   isArpList,
   isEditableArpNote,
   isPlayableArpNote,
@@ -70,6 +72,13 @@ function mainArp90(image: Uint8Array): ArpNoteList {
 }
 
 describe('Arp list editor', () => {
+  // The write gate persists per device in localStorage, which this jsdom file
+  // shares between tests; an uncertain write from an earlier test would
+  // otherwise gate the next test's save. Start each test from a fresh gate.
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it('provides bounded banked picker options for lists 90 through 99', () => {
     expect(arpListPickerBounds('main')).toEqual({ bank: 'main', min: 90, max: 99 });
     expect(arpListPickerBounds('aux')).toEqual({ bank: 'aux', min: 90, max: 99 });
@@ -229,4 +238,53 @@ describe('Arp list editor', () => {
     expect(failingController.snapshot.error).toBeTruthy();
     failingController.close();
   });
+
+  it('locks the form during an in-flight save and keeps the saved draft on screen', async () => {
+    const controller = new CaptureController(boardWithImage(true), { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+
+    const page = createArpListEditorPage(controller);
+    controller.refresh();
+
+    const note1 = page.querySelector('input[aria-label="Arp note 1"]') as HTMLInputElement;
+    note1.value = '16H';
+    note1.dispatchEvent(new Event('change'));
+
+    const save = Array.from(page.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Save arp list')!;
+    save.click();
+
+    // Straight after the click the write is in flight: note inputs, both
+    // selects, Discard and Save are all disabled.
+    const bank = page.querySelector('select[aria-label="Arpeggiator list bank"]') as HTMLSelectElement;
+    const number = page.querySelector('select[aria-label="Arpeggiator list number"]') as HTMLSelectElement;
+    const discard = Array.from(page.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Discard draft')!;
+    expect(save.disabled).toBe(true);
+    expect(discard.disabled).toBe(true);
+    expect(bank.disabled).toBe(true);
+    expect(number.disabled).toBe(true);
+    for (const input of page.querySelectorAll('input')) {
+      expect((input as HTMLInputElement).disabled).toBe(true);
+    }
+
+    const status = page.querySelector('p[role="status"]') as HTMLParagraphElement;
+    await vi.waitFor(() => {
+      expect(status.textContent).toBe('Arp list saved.');
+    });
+
+    // Device and UI agree on the byte that was written, and every control is
+    // enabled again except Save and Discard.
+    expect(mainArp90(controller.snapshot.raw!).params.P3).toBe(0x16);
+    expect((page.querySelector('input[aria-label="Arp note 1"]') as HTMLInputElement).value).toBe('16H');
+    expect(save.disabled).toBe(true);
+    expect(discard.disabled).toBe(true);
+    expect(bank.disabled).toBe(false);
+    expect(number.disabled).toBe(false);
+    for (const input of page.querySelectorAll('input')) {
+      expect((input as HTMLInputElement).disabled).toBe(false);
+    }
+    controller.close();
+  }, 20000);
 });

@@ -272,8 +272,13 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
       base = null;
     }
 
+    // While an operation is in flight the whole form is locked, so an edit
+    // made mid-write cannot desynchronize what the unit holds from what the
+    // page then displays (the save handler commits the snapshot it sent).
+    bankSelect.disabled = snapshot.busy;
+    numberSelect.disabled = snapshot.busy;
     refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
-    discard.disabled = !draft || !arpListDraftIsDirty(base, draft);
+    discard.disabled = snapshot.busy || !draft || !arpListDraftIsDirty(base, draft);
     save.disabled = snapshot.busy || !draft || !arpListDraftIsDirty(base, draft) ||
       arpListParameterErrors(draft).length > 0;
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
@@ -431,6 +436,12 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
     updatePreview();
     controls.append(countLabel, document.createTextNode(' '), markerLabel, noteRow, recentLabel);
     body.append(controls, velocityRow, previewBox);
+
+    if (snapshot.busy) {
+      for (const element of body.querySelectorAll('input')) {
+        (element as HTMLInputElement).disabled = true;
+      }
+    }
   };
 
   bankSelect.addEventListener('change', () => {
@@ -468,15 +479,19 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
 
   save.addEventListener('click', async () => {
     if (!draft || !controller.snapshot.raw) return;
-    const errors = arpListParameterErrors(draft);
+    // Snapshot the draft before awaiting: the control is disabled for the
+    // whole write, but if this handler ever resumes after a change it must
+    // still commit exactly what the unit received.
+    const saving = cloneArpList(draft);
+    const errors = arpListParameterErrors(saving);
     if (errors.length > 0) {
       status.textContent = errors.join('; ');
       return;
     }
-    if (await controller.saveArpList(draft)) {
-      const key = arpListDraftKey(draft.bank, draft.number);
-      registry.commit(key, draft);
-      base = cloneArpList(draft);
+    if (await controller.saveArpList(saving)) {
+      const key = arpListDraftKey(saving.bank, saving.number);
+      registry.commit(key, saving);
+      base = cloneArpList(saving);
       discard.disabled = true;
       save.disabled = true;
       status.textContent = 'Arp list saved.';
