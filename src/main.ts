@@ -10,6 +10,7 @@ import { createInstrumentEditorPage } from './ui/instrument-editor';
 import { createMidiListEditorPage } from './ui/midi-list-editor';
 import { createArpListEditorPage } from './ui/arp-list-editor';
 import { createMasterEditorPage } from './ui/master-editor';
+import { createProgramChangePanel } from './ui/program-change';
 
 const app = document.getElementById('app');
 if (app) {
@@ -40,6 +41,7 @@ if (app) {
   home.append(createMasterEditorPage(controller));
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
+  const programChange = createProgramChangePanel(transport);
   const footer = document.createElement('footer');
   footer.id = 'version-footer';
   footer.replaceChildren(versionFooterText());
@@ -69,7 +71,7 @@ if (app) {
   window.addEventListener('beforeunload', (event) => {
     if (controller.snapshot.busy) { event.preventDefault(); event.returnValue = ''; }
   });
-  app.replaceChildren(nav, connectionStatus, home, backup, diagnostics, footer);
+  app.replaceChildren(nav, connectionStatus, programChange, home, backup, diagnostics, footer);
   controller.refresh();
   navigate();
   app.setAttribute('data-app-ready', 'true');
