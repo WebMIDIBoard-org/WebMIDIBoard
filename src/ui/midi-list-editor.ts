@@ -228,8 +228,13 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
       base = null;
     }
 
+    // While an operation is in flight the whole form is locked, so an edit
+    // made mid-write cannot desynchronize what the unit holds from what the
+    // page then displays (the save handler commits the snapshot it sent).
+    bankSelect.disabled = snapshot.busy;
+    numberSelect.disabled = snapshot.busy;
     refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
-    discard.disabled = !draft || !midiListDraftIsDirty(base, draft);
+    discard.disabled = snapshot.busy || !draft || !midiListDraftIsDirty(base, draft);
     save.disabled = snapshot.busy || !draft || !midiListDraftIsDirty(base, draft) ||
       midiListParameterErrors(draft).length > 0;
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
@@ -393,6 +398,13 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
     updatePreview();
     controls.append(countLabel, document.createTextNode(' '), modLabel);
     body.append(controls, helperBar, grid, previewBox);
+
+    if (snapshot.busy) {
+      // The status helper buttons edit the draft, so they lock with the rest.
+      for (const element of body.querySelectorAll('input, button')) {
+        (element as HTMLInputElement | HTMLButtonElement).disabled = true;
+      }
+    }
   };
 
   bankSelect.addEventListener('change', () => {
@@ -430,15 +442,19 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
 
   save.addEventListener('click', async () => {
     if (!draft || !controller.snapshot.raw) return;
-    const errors = midiListParameterErrors(draft);
+    // Snapshot the draft before awaiting: the control is disabled for the
+    // whole write, but if this handler ever resumes after a change it must
+    // still commit exactly what the unit received.
+    const saving = cloneMidiList(draft);
+    const errors = midiListParameterErrors(saving);
     if (errors.length > 0) {
       status.textContent = errors.join('; ');
       return;
     }
-    if (await controller.saveMidiList(draft)) {
-      const key = midiListDraftKey(draft.bank, draft.number);
-      registry.commit(key, draft);
-      base = cloneMidiList(draft);
+    if (await controller.saveMidiList(saving)) {
+      const key = midiListDraftKey(saving.bank, saving.number);
+      registry.commit(key, saving);
+      base = cloneMidiList(saving);
       discard.disabled = true;
       save.disabled = true;
       status.textContent = 'MIDI list saved.';
