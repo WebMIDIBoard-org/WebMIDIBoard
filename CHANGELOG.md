@@ -18,6 +18,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   unit-ID change confirmation, re-probe and pending power-cycle handling, and
   retained recovery image on failed ID-change writes.
 
+- Lock the Arpeggiator Note List and MIDI List editors for the whole save
+  operation: both list pickers, every input, the channel-1 status helpers
+  and the Save and Discard buttons disable while busy, so an edit or a
+  discard made mid-write cannot desynchronize what the unit holds from what
+  the page then displays.
+- Validate the arpeggiator list in the controller save path with the same
+  rules the editor uses; a note count (P1) that disagrees with the stored
+  notes is rejected before any write is attempted.
+
 - Add banked Instrument selection and descriptor-driven Core, Controller, and
   Buttons and pedals draft editing. Logical MIDI destinations display shared
   labels. Saves use the ordinary-save gate and full-image verification; saving
