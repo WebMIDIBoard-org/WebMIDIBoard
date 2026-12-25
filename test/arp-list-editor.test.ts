@@ -220,6 +220,14 @@ describe('Arp list editor', () => {
     expect(updated.params.P19).toBe(0x7f);
     expect(controller.snapshot.raw![MAIN_90 + 27]).toBe(0x12);
 
+    // A P1 that disagrees with the stored note count is rejected before
+    // anything is written, through the same validation the UI uses.
+    const beforeMismatch = controller.snapshot.raw!;
+    const mismatched = { ...updated, params: { ...updated.params, P1: 1 } };
+    expect(await controller.saveArpList(mismatched)).toBe(false);
+    expect(controller.snapshot.raw).toEqual(beforeMismatch);
+    expect(controller.snapshot.error).toBeTruthy();
+
     // Saving an arp list over a plain MIDI slot fails and leaves the snapshot unchanged.
     const beforeArpAttempt = controller.snapshot.raw!;
     const targetingMidiSlot = { ...updated, bank: 'aux', number: 90 } as ArpNoteList;

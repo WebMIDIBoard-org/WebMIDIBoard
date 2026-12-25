@@ -30,6 +30,7 @@ import { recordTransport } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
 import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
+import { prepareArpListSave } from '../../arp-list-editor';
 import type { ArpNoteList, Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
@@ -530,18 +531,7 @@ export class CaptureController {
     this.emit();
     try {
       const original = Uint8Array.from(this.lastRaw);
-      const memory = decodeDeviceMemory(original);
-      const target = memory.lists.find(candidate =>
-        candidate.bank === list.bank && candidate.number === list.number);
-      if (!target) throw new RangeError('The target arpeggiator list number is unavailable.');
-      if (target.kind !== 'arp') {
-        throw new RangeError('Selected slot is a plain MIDI list (P2 ≠ 99) and cannot be saved as an Arpeggiator Note List.');
-      }
-      const next = encodeDeviceMemory({
-        ...memory,
-        lists: memory.lists.map(candidate =>
-          candidate.bank === list.bank && candidate.number === list.number ? list : candidate),
-      }, original);
+      const next = prepareArpListSave(original, list);
       const unitId = this.transport.unitId;
       if (unitId === null) throw new RangeError('A stable unit ID is required for arpeggiator list saves.');
       const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
