@@ -8,6 +8,7 @@ import { decodeBackupFile, encodeBackupJson, type BackupFileFormat } from './bac
 import { createSetupEditorPage } from './ui/setup-editor';
 import { createInstrumentEditorPage } from './ui/instrument-editor';
 import { createMidiListEditorPage } from './ui/midi-list-editor';
+import { createArpListEditorPage } from './ui/arp-list-editor';
 import { createMasterEditorPage } from './ui/master-editor';
 
 const app = document.getElementById('app');
@@ -34,7 +35,8 @@ if (app) {
   const home = createSetupEditorPage(controller);
   const instrumentEditor = createInstrumentEditorPage(controller);
   const midiListEditor = createMidiListEditorPage(controller);
-  home.append(instrumentEditor, midiListEditor);
+  const arpListEditor = createArpListEditorPage(controller);
+  home.append(instrumentEditor, midiListEditor, arpListEditor);
   home.append(createMasterEditorPage(controller));
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);

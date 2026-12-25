@@ -30,7 +30,7 @@ import { recordTransport } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
 import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
-import type { Instrument, Master, MidiList, Setup } from '../../../model/models';
+import type { ArpNoteList, Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -496,6 +496,54 @@ export class CaptureController {
       }, original);
       const unitId = this.transport.unitId;
       if (unitId === null) throw new RangeError('A stable unit ID is required for MIDI list saves.');
+      const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
+      await writeRegionImage(this.transport, original, next, unitId, {
+        gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: unitId, verifyImage: true,
+      });
+      this.lastRaw = next;
+      return true;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** Save one arpeggiator note list through the ordinary-save gated and verified path. */
+  async saveArpList(list: ArpNoteList): Promise<boolean> {
+    if (this.busy) return false;
+    if (this.lastRaw === null) {
+      this.lastError = 'Read the device before saving.';
+      this.emit();
+      return false;
+    }
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit before saving.';
+      this.emit();
+      return false;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.emit();
+    try {
+      const original = Uint8Array.from(this.lastRaw);
+      const memory = decodeDeviceMemory(original);
+      const target = memory.lists.find(candidate =>
+        candidate.bank === list.bank && candidate.number === list.number);
+      if (!target) throw new RangeError('The target arpeggiator list number is unavailable.');
+      if (target.kind !== 'arp') {
+        throw new RangeError('Selected slot is a plain MIDI list (P2 ≠ 99) and cannot be saved as an Arpeggiator Note List.');
+      }
+      const next = encodeDeviceMemory({
+        ...memory,
+        lists: memory.lists.map(candidate =>
+          candidate.bank === list.bank && candidate.number === list.number ? list : candidate),
+      }, original);
+      const unitId = this.transport.unitId;
+      if (unitId === null) throw new RangeError('A stable unit ID is required for arpeggiator list saves.');
       const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
       this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
       await writeRegionImage(this.transport, original, next, unitId, {
