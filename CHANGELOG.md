@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add a banked Arpeggiator Note List editor (Main/Aux 90–99) with the documented
+  engine limits (`00H` unused or `21–6CH` playable) on the 16 note entries,
+  per-note 4-bit velocities with even-high/odd-low nibble pairing, most-recent
+  velocity, fixed `99` format marker, engine recall preview, and explicit gated saves.
 - Add a banked MIDI List editor (Main/Aux 90–99) with a 28-byte hex grid,
   channel-1 status helpers, channel-modifier recall-stream preview (`0` = none,
   `1–16` applied to channel-1 status bytes `80H`–`E0H` while leaving `F0H`
@@ -13,6 +17,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add a Master editor with receive Program Change guidance, explicit saves,
   unit-ID change confirmation, re-probe and pending power-cycle handling, and
   retained recovery image on failed ID-change writes.
+
+- Lock the Arpeggiator Note List and MIDI List editors for the whole save
+  operation: both list pickers, every input, the channel-1 status helpers
+  and the Save and Discard buttons disable while busy, so an edit or a
+  discard made mid-write cannot desynchronize what the unit holds from what
+  the page then displays.
+- Validate the arpeggiator list in the controller save path with the same
+  rules the editor uses; a note count (P1) that disagrees with the stored
+  notes is rejected before any write is attempted.
 
 - Add banked Instrument selection and descriptor-driven Core, Controller, and
   Buttons and pedals draft editing. Logical MIDI destinations display shared
