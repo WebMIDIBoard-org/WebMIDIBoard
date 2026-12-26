@@ -812,7 +812,7 @@ what the MIDIBoard outputs with it.
 | MASTER PARAMETER EDIT (3.5, 4.3) | **Master parameter panel** — receive-PC mapping (with preview of what triggers which Setup), SysEx unit ID |
 | MIDI LIST EDIT (3.5, 4.4) | **List editor UI** — hex byte grid with channel-1-form status helpers + modifier; preview of the recall stream the device will send |
 | Arp note-list capture (3.6, 4.5) | **Arp list editor** — enter/generate ≤16 notes + velocity nibbles, or record from a connected MIDI input device, into the 27-parameter record; flag-99 guard (the on-device capture flow runs from the MIDIBoard's own keyboard, which a remote app cannot drive) |
-| Bin banks (3.7) | Optional — per-bin Setup shortcuts if the UI wants one-press recall grids |
+| Bin banks (3.7) | **Bin bank recall grid** — three banks of ten one-press buttons; a press sends the bin's stored Setup number as a Program Change on the unit's receive-Program-Change channel (MP1), or the user-selected channel when MP1 = 99; reads the current image, writes no memory, session-only |
 | Immediate Access (3.8, 5.6) | Optional **Program Change tool** — sends per-channel PCs over WebMIDI with session-only semantics, mirroring the hardware |
 | Validation rules (7) | **Validation engine** — one place encoding all ranges/conditions; runs in every editor UI and before any device write |
 | SysEx formats (6.4) | **SysEx I/O** — the app's core transport: WebMIDI Read/Write/Acknowledge live sync (MERGE on), bulk dump encode/decode + checksum, nybble packing; file backup/restore |

@@ -10,7 +10,7 @@ import {
 } from '../src/ui/diagnostics/capture';
 import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
 import { hexToBytes, parseSessionLog, ReplayTransport, TransportStateError } from '../src/transport';
-import type { MidiPortInfo } from '../src/transport';
+import type { MidiPortInfo, MidiTransportState } from '../src/transport';
 import { PROBES } from '../src/verification/catalog';
 import { decodeDeviceMemory } from '../src/codec/memory';
 import {
@@ -376,6 +376,104 @@ describe('CaptureController (read all)', () => {
     expect(received).toHaveLength(expected.length);
     for (let i = 0; i < received.length; i += 1) {
       expect(received[i]).toEqual(expected[i]);
+    }
+  });
+});
+
+describe('CaptureController (image freshness)', () => {
+  /**
+   * A mock board with a pluggable connection: a test can fire `device-lost`
+   * (unit unplugged) and re-plug it, which the mock board cannot express on
+   * its own (its ports are static and it has no loss path).
+   */
+  class DisconnectBoard extends MockBoardTransport {
+    private disconnected = false;
+    private readonly shadowListeners = new Set<(state: MidiTransportState) => void>();
+    override get state(): MidiTransportState {
+      return this.disconnected ? 'device-lost' : super.state;
+    }
+    override onState(callback: (state: MidiTransportState) => void): () => void {
+      this.shadowListeners.add(callback);
+      const off = super.onState(callback);
+      return () => {
+        this.shadowListeners.delete(callback);
+        off();
+      };
+    }
+    /** The unit is unplugged: the selected ports stop replying. */
+    drop(): void {
+      this.disconnected = true;
+      for (const listener of [...this.shadowListeners]) listener('device-lost');
+    }
+    /** The unit is re-plugged: the ports re-open and the board re-probes. */
+    async reconnect(): Promise<void> {
+      this.disconnected = false;
+      this.selectOutput('mock-output');
+      await Promise.resolve();
+    }
+  }
+
+  function waitForState(board: MockBoardTransport, state: MidiTransportState): Promise<void> {
+    if (board.state === state) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const off = board.onState((current) => {
+        if (current === state) {
+          off();
+          resolve();
+        }
+      });
+    });
+  }
+
+  it('marks the image stale after an output-port change, and current after a fresh read', async () => {
+    const { board, controller } = connectController();
+    try {
+      await controller.connect();
+      await controller.readAll();
+      expect(controller.snapshot.rawCurrent).toBe(true);
+
+      // Re-picking the output port re-probes the board (the mock has a single
+      // port; the controller path is the same one a real port change walks).
+      controller.selectOutput('mock-output');
+      await waitForState(board, 'ready');
+      const stale = controller.snapshot;
+      expect(stale.transportState).toBe('ready');
+      expect(stale.rawCurrent).toBe(false);
+      // The stale image is retained — downloads and editors keep showing it.
+      expect(stale.raw).toBeInstanceOf(Uint8Array);
+      expect(stale.canDownload).toBe(true);
+
+      await controller.readAll();
+      expect(controller.snapshot.rawCurrent).toBe(true);
+    } finally {
+      controller.close();
+    }
+  });
+
+  it('keeps a pre-loss image stale across device loss and reconnect until a fresh read', async () => {
+    const board = new DisconnectBoard();
+    const controller = new CaptureController(board, { isMock: true });
+    try {
+      await controller.connect();
+      await controller.readAll();
+      expect(controller.snapshot.rawCurrent).toBe(true);
+      expect(controller.snapshot.unitId).toBe(MOCK_UNIT_ID);
+
+      board.drop();
+      expect(controller.snapshot.transportState).toBe('device-lost');
+      expect(controller.snapshot.rawCurrent).toBe(false);
+      expect(controller.snapshot.raw).toBeInstanceOf(Uint8Array);
+
+      await board.reconnect();
+      expect(controller.snapshot.transportState).toBe('ready');
+      expect(controller.snapshot.unitId).toBe(MOCK_UNIT_ID);
+      // Ready again on the same unit — but the image predates the loss.
+      expect(controller.snapshot.rawCurrent).toBe(false);
+
+      await controller.readAll();
+      expect(controller.snapshot.rawCurrent).toBe(true);
+    } finally {
+      controller.close();
     }
   });
 });

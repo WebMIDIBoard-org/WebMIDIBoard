@@ -14,6 +14,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   tool is enabled only while the unit is connected and the app is not busy
   with a read, write, or restore, confirms each send in a status line, and
   records sends in the session log. The app saves nothing.
+- Add a session-only bin-bank recall grid to the shell: three banks of ten
+  one-press buttons mapped from the unit's current memory snapshot (bins are
+  the first 30 bytes of the $2000 region, holding 0-origin Setup numbers).
+  Pressing a bin sends that Setup number as a Program Change on the channel
+  the unit's receive-Program-Change setting (MP1) maps, or on the
+  user-selected channel when MP1 = 99 (all channels), so the unit selects
+  that Setup. A press is reported only as sent — the unit sends no reply to
+  a Program Change, so the note asks the user to check the unit's display.
+  Bins whose stored byte names no Setup are disabled, and the grid explains
+  itself when MP1 is disabled or undocumented, when no snapshot has been
+  read from the current connection yet (a snapshot from a previous
+  connection — after a port change, a device loss, or a re-probe — is
+  treated as absent, so the grid asks for another Read all), or when the app
+  is disconnected or busy. The grid writes no memory and saves nothing.
 - Add a banked Arpeggiator Note List editor (Main/Aux 90–99) with the documented
   engine limits (`00H` unused or `21–6CH` playable) on the 16 note entries,
   per-note 4-bit velocities with even-high/odd-low nibble pairing, most-recent

@@ -109,6 +109,14 @@ export interface CaptureSnapshot {
   readonly progress: CaptureProgress | null;
   /** The most recent full read — `null` until a read has succeeded. */
   readonly raw: Uint8Array | null;
+  /**
+   * `true` when `raw` was read from the unit the selected ports currently
+   * connect to — `false` after a port change, a device loss, or a re-probe
+   * (e.g. after a unit-ID change). Stays `true` only until the next
+   * successful full read. Recall views (the bin-bank grid) must treat a
+   * stale `raw` as absent; downloads and editors keep showing it.
+   */
+  readonly rawCurrent: boolean;
   /** The hex view of `raw` (formatted rows); `null` with no read yet. */
   readonly hexView: string | null;
   /** The last Read ×3 comparison, or `null` until one has completed. */
@@ -155,7 +163,15 @@ export class CaptureController {
   private diagnosticFiles: CaptureFile[] = [];
   private hexRaw: Uint8Array | null = null;
   private hexText: string | null = null;
-  private lastRaw: Uint8Array | null = null;
+  private image: Uint8Array | null = null;
+  private imageStale = false;
+  private get lastRaw(): Uint8Array | null {
+    return this.image;
+  }
+  private set lastRaw(value: Uint8Array | null) {
+    this.image = value;
+    this.imageStale = false;
+  }
   private masterRecoveryBackup: Uint8Array | null = null;
   private masterIdPendingFlag = false;
   private lastReads: Uint8Array[] = [];
@@ -184,6 +200,7 @@ export class CaptureController {
     this.unsubs.push(
       this.transport.onState((state) => {
         if (state !== 'ready') {
+          this.imageStale = true;
           this.verificationBackup = null;
           this.preRestore = null;
           this.preRestoreName = null;
@@ -236,6 +253,7 @@ export class CaptureController {
       error: this.lastError,
       progress: this.progress,
       raw: this.lastRaw,
+      rawCurrent: !this.imageStale,
       hexView: this.hexText,
       comparison: this.comparison,
       comparisonText: this.comparison ? comparisonReport(this.lastReads) : '',
@@ -259,6 +277,7 @@ export class CaptureController {
   }
 
   selectInput(id: string): void {
+    this.imageStale = true;
     this.verificationBackup = null;
     this.clearRestorePreBackup();
     this.transport.selectInput(id);
@@ -266,6 +285,7 @@ export class CaptureController {
   }
 
   selectOutput(id: string): void {
+    this.imageStale = true;
     this.verificationBackup = null;
     this.clearRestorePreBackup();
     this.transport.selectOutput(id);

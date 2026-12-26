@@ -11,6 +11,7 @@ import { createMidiListEditorPage } from './ui/midi-list-editor';
 import { createArpListEditorPage } from './ui/arp-list-editor';
 import { createMasterEditorPage } from './ui/master-editor';
 import { createProgramChangePanel } from './ui/program-change';
+import { createBinBankPanel } from './ui/bin-banks';
 
 const app = document.getElementById('app');
 if (app) {
@@ -51,6 +52,20 @@ if (app) {
     send: (message) => controller.sendProgramChange(message),
     onChange: (callback) => controller.onChange(callback),
   });
+  const binBanks = createBinBankPanel({
+    get state() {
+      return controller.snapshot.transportState;
+    },
+    get busy() {
+      return controller.snapshot.busy;
+    },
+    get raw() {
+      const snapshot = controller.snapshot;
+      return snapshot.rawCurrent ? snapshot.raw : null;
+    },
+    send: (message) => controller.sendProgramChange(message),
+    onChange: (callback) => controller.onChange(callback),
+  });
   const footer = document.createElement('footer');
   footer.id = 'version-footer';
   footer.replaceChildren(versionFooterText());
@@ -80,7 +95,7 @@ if (app) {
   window.addEventListener('beforeunload', (event) => {
     if (controller.snapshot.busy) { event.preventDefault(); event.returnValue = ''; }
   });
-  app.replaceChildren(nav, connectionStatus, programChange, home, backup, diagnostics, footer);
+  app.replaceChildren(nav, connectionStatus, programChange, binBanks, home, backup, diagnostics, footer);
   controller.refresh();
   navigate();
   app.setAttribute('data-app-ready', 'true');
