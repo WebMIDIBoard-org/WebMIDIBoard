@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add a session-only Program Change sender to the shell: pick a channel
+  (1–16) and a program number (1–128) and send the exact two-byte message
+  (`C0H + channel − 1`, `program − 1`) into the unit's MIDI IN. With MIDI
+  MERGE on it is passed to MIDI OUT; a channel that matches the unit's
+  receive Program Change setting (MP1) can change the unit's Setup. The
+  tool is enabled only while the unit is connected and the app is not busy
+  with a read, write, or restore, confirms each send in a status line, and
+  records sends in the session log. The app saves nothing.
 - Add a banked Arpeggiator Note List editor (Main/Aux 90–99) with the documented
   engine limits (`00H` unused or `21–6CH` playable) on the 16 note entries,
   per-note 4-bit velocities with even-high/odd-low nibble pairing, most-recent
