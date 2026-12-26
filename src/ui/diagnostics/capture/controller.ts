@@ -26,7 +26,7 @@ import type {
   MidiTransportState,
   RecordedTransport,
 } from '../../../transport';
-import { recordTransport } from '../../../transport';
+import { recordTransport, TransportStateError } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
 import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
@@ -344,6 +344,21 @@ export class CaptureController {
       this.progress = null;
       this.emit();
     }
+  }
+
+  /**
+   * Queue a general-MIDI Program Change to the unit. The send rides the
+   * session recorder, so it appears in the recorded `.log` — the traffic
+   * that may explain a hardware result.
+   * @throws {TransportStateError} while another operation is in flight or
+   *   the transport is not `ready`.
+   */
+  sendProgramChange(message: Uint8Array): void {
+    if (this.busy) throw new TransportStateError(this.transport.state, 'send');
+    if (this.transport.state !== 'ready') {
+      throw new TransportStateError(this.transport.state, 'send');
+    }
+    this.recorder.send(message);
   }
 
   /** Read two matching images before enabling the write test. */

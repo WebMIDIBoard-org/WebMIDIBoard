@@ -9,7 +9,7 @@ import {
   MockBoardTransport,
 } from '../src/ui/diagnostics/capture';
 import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
-import { hexToBytes, parseSessionLog, ReplayTransport } from '../src/transport';
+import { hexToBytes, parseSessionLog, ReplayTransport, TransportStateError } from '../src/transport';
 import type { MidiPortInfo } from '../src/transport';
 import { PROBES } from '../src/verification/catalog';
 import { decodeDeviceMemory } from '../src/codec/memory';
@@ -564,5 +564,41 @@ describe('CaptureController (read ×3)', () => {
     expect(snapshot.error).toMatch(/timed out/i);
     expect(snapshot.comparison).toBeNull();
     expect(snapshot.raw).toBeNull();
+  });
+});
+
+describe('CaptureController (program change send)', () => {
+  const programChange = () => new Uint8Array([0xc2, 0x29]);
+
+  it('refuses a send while the unit is not ready', () => {
+    const { board, controller } = connectController();
+    expect(() => controller.sendProgramChange(programChange())).toThrow(TransportStateError);
+    expect(board.sent).toHaveLength(0);
+    controller.close();
+  });
+
+  it('refuses a send while an operation is in flight, then allows it after', async () => {
+    const { controller } = connectController();
+    await controller.connect();
+    const read = controller.readAll(); // busy is set before the first await
+    expect(() => controller.sendProgramChange(programChange())).toThrow(TransportStateError);
+    await read;
+    expect(controller.snapshot.busy).toBe(false);
+    controller.sendProgramChange(programChange()); // idle and ready: allowed
+    controller.close();
+  });
+
+  it('records a sent Program Change in the session log', async () => {
+    const { board, controller } = connectController();
+    await controller.connect();
+    controller.sendProgramChange(new Uint8Array([0xc2, 0x29]));
+
+    expect(Array.from(board.sent.at(-1)!)).toEqual([0xc2, 0x29]);
+    const entries = parseSessionLog(controller.log());
+    // The board answers nothing for a PC, so the send appears exactly once, outbound.
+    expect(entries.filter((entry) => entry.hex === 'C2 29')).toEqual([
+      expect.objectContaining({ dir: 'out', hex: 'C2 29' }),
+    ]);
+    controller.close();
   });
 });

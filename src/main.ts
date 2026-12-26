@@ -41,7 +41,16 @@ if (app) {
   home.append(createMasterEditorPage(controller));
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
-  const programChange = createProgramChangePanel(transport);
+  const programChange = createProgramChangePanel({
+    get state() {
+      return controller.snapshot.transportState;
+    },
+    get busy() {
+      return controller.snapshot.busy;
+    },
+    send: (message) => controller.sendProgramChange(message),
+    onChange: (callback) => controller.onChange(callback),
+  });
   const footer = document.createElement('footer');
   footer.id = 'version-footer';
   footer.replaceChildren(versionFooterText());
