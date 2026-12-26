@@ -233,7 +233,8 @@ export function createBinBankPanel(
     'afterbegin',
     '<h2>Bin Banks</h2>' +
       '<p>One-press Setup recall: each bin stores a Setup number. Pressing a bin sends that number ' +
-      'as a Program Change into the unit’s MIDI IN, so the unit selects that Setup. Nothing is written to memory or saved.</p>',
+      'as a Program Change into the unit’s MIDI IN, so the unit selects that Setup. Nothing is written to memory or saved. ' +
+      'If MP1 was saved or restored from this app, power-cycle the unit, then turn MIDI IN (merge) on, before using bins.</p>',
   );
 
   const channelSelect = document.createElement('select');
@@ -347,7 +348,7 @@ export function createBinBankPanel(
       return;
     }
     delete status.dataset.error;
-    status.dataset.note = `Sent ${programChangeDescription(channel, cell.setup)} — Setup ${cell.setup} selected.`;
+    status.dataset.note = `Sent ${programChangeDescription(channel, cell.setup)} to recall Setup ${cell.setup}. The unit sends no reply; check its display.`;
     render();
   };
 

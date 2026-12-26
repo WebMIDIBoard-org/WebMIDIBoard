@@ -205,7 +205,7 @@ describe('binBankStatusText', () => {
     const text = binBankStatusText(
       { state: 'ready', busy: false, raw: image([11], 99) },
       8,
-      'Sent channel 8, program 12 (C7 0B) — Setup 12 selected.',
+      'Sent channel 8, program 12 (C7 0B) to recall Setup 12. The unit sends no reply; check its display.',
     );
     expect(text).toContain('MP1 is 99 (all channels)');
     expect(text).toContain('Sent channel 8, program 12 (C7 0B)');
@@ -340,7 +340,7 @@ describe('Bin Bank panel', () => {
     expect(Array.from(source.sent[0])).toEqual([0xc2, 0x0b]);
     expect(statusOf(panel).textContent).toBe(
       'MP1 maps channel 3 — bin presses send on channel 3. ' +
-        'Sent channel 3, program 12 (C2 0B) — Setup 12 selected.',
+        'Sent channel 3, program 12 (C2 0B) to recall Setup 12. The unit sends no reply; check its display.',
     );
   });
 
@@ -361,7 +361,7 @@ describe('Bin Bank panel', () => {
     expect(Array.from(source.sent[0])).toEqual([0xc7, 0x0b]);
     expect(statusOf(panel).textContent).toBe(
       'MP1 is 99 (all channels) — bin presses send on the selected channel 8. ' +
-        'Sent channel 8, program 12 (C7 0B) — Setup 12 selected.',
+        'Sent channel 8, program 12 (C7 0B) to recall Setup 12. The unit sends no reply; check its display.',
     );
   });
 
