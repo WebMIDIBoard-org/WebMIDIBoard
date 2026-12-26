@@ -60,7 +60,8 @@ if (app) {
       return controller.snapshot.busy;
     },
     get raw() {
-      return controller.snapshot.raw;
+      const snapshot = controller.snapshot;
+      return snapshot.rawCurrent ? snapshot.raw : null;
     },
     send: (message) => controller.sendProgramChange(message),
     onChange: (callback) => controller.onChange(callback),
