@@ -1069,6 +1069,11 @@ export class CaptureController {
 
   /** Explicit recovery after reconnect. The backup remains local to this page. */
   async recoverMasterSettings(backup: Uint8Array, confirmed: boolean, backupFile?: string): Promise<void> {
+    if (this.pendingImage) {
+      this.verificationStatus = 'Write or discard staged changes before master recovery.';
+      this.emit();
+      return;
+    }
     this.clearRestorePreBackup();
     const id = this.transport.unitId;
     if (this.busy || !confirmed || id === null || this.transport.state !== 'ready') return;
