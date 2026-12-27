@@ -76,6 +76,17 @@ unit ID through the guarded write path. Changing the unit ID requires confirmati
 and a re-probe (a deferred ID change takes effect after a power-cycle, turning
 MIDI IN merge on, and refreshing); if an ID-change write fails, a pre-change
 recovery image is retained for download.
+The Import / export screen downloads full-memory `.bin`, `.syx` and `.json`
+backups; Master, Setup, Instrument, MIDI List and Arpeggiator Note List records
+as `.syx`; and Arpeggiator Note Lists as Standard MIDI `.mid` files. Setups can
+be exported with their assigned Instruments. Record imports offer original or
+recommended destinations (Setups with no assigned items and Instruments not
+referenced by any Setup), with per-record destination controls. Oversized MIDI
+Lists and Arpeggiator lists can be truncated, edited in a dialog, or rejected.
+Imported records are merged into the latest full-memory read and handed to
+Backup & restore, which still requires a fresh pre-restore backup and explicit
+confirmation before any hardware write.
+
 The bin editor shows the three banks of ten bins with Setup pickers (1–99).
 Per-bin Select on unit sends that Setup as a Program Change on the unit's
 receive-Program-Change channel (MP1), or channel 1 when MP1 = 99, without

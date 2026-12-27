@@ -11,6 +11,7 @@ import { createMidiListEditorPage } from './ui/midi-list-editor';
 import { createArpListEditorPage } from './ui/arp-list-editor';
 import { createMasterEditorPage } from './ui/master-editor';
 import { createBinEditorPage } from './ui/bin-banks';
+import { createImportExportPage } from './ui/import-export';
 
 const app = document.getElementById('app');
 if (app) {
@@ -42,6 +43,7 @@ if (app) {
   home.append(createBinEditorPage(controller));
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
+  const importExport = createImportExportPage(controller, () => { window.location.hash = '#/backup'; });
   const footer = document.createElement('footer');
   footer.id = 'version-footer';
   footer.replaceChildren(versionFooterText());
@@ -56,6 +58,7 @@ if (app) {
     app!.dataset.route = requested;
     home.hidden = requested !== 'editor';
     backup.hidden = requested !== 'backup';
+    importExport.hidden = requested !== 'import-export';
     diagnostics.hidden = requested !== 'diagnostics';
     for (const [route, link] of navLinks) {
       link.setAttribute('aria-current', route === requested ? 'page' : 'false');
@@ -71,7 +74,7 @@ if (app) {
   window.addEventListener('beforeunload', (event) => {
     if (controller.snapshot.busy) { event.preventDefault(); event.returnValue = ''; }
   });
-  app.replaceChildren(nav, connectionStatus, home, backup, diagnostics, footer);
+  app.replaceChildren(nav, connectionStatus, home, importExport, backup, diagnostics, footer);
   controller.refresh();
   navigate();
   app.setAttribute('data-app-ready', 'true');

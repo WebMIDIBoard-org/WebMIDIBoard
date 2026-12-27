@@ -32,6 +32,57 @@ const AUX_LISTS_OFFSET = MAIN_LISTS_OFFSET + LISTS_PER_BANK * LIST_RECORD_LENGTH
 const MAIN_INSTRUMENTS_OFFSET = AUX_LISTS_OFFSET + LISTS_PER_BANK * LIST_RECORD_LENGTH;
 const AUX_INSTRUMENTS_OFFSET = MAIN_INSTRUMENTS_OFFSET + INSTRUMENTS_PER_BANK * INSTRUMENT_RECORD_LENGTH;
 
+export type MemoryRecordKind = 'master' | 'setup' | 'list' | 'instrument';
+
+export interface MemoryRecordRange {
+  readonly offset: number;
+  readonly length: number;
+  readonly kind: MemoryRecordKind;
+  readonly bank?: 'main' | 'aux';
+  readonly number: number;
+}
+
+/** Return the byte range for one stored record in the 8192-byte image. */
+export function memoryRecordRange(
+  kind: MemoryRecordKind,
+  number = 1,
+  bank: 'main' | 'aux' = 'main',
+): MemoryRecordRange {
+  if (!Number.isInteger(number)) throw new RangeError('Record number must be an integer');
+  if (kind === 'master') {
+    if (number !== 1) throw new RangeError('Master record number must be 1');
+    return { kind, number, offset: MASTER_OFFSET, length: MASTER_RECORD_LENGTH };
+  }
+  if (kind === 'setup') {
+    if (number < 1 || number > SETUP_COUNT) throw new RangeError('Setup number must be 1–99');
+    return { kind, number, offset: SETUPS_OFFSET + (number - 1) * SETUP_RECORD_LENGTH, length: SETUP_RECORD_LENGTH };
+  }
+  if (kind === 'list') {
+    if (bank !== 'main' && bank !== 'aux') throw new RangeError('Invalid list bank');
+    if (number < 90 || number > 99) throw new RangeError('List number must be 90–99');
+    return {
+      kind,
+      bank,
+      number,
+      offset: bankOffset(bank, MAIN_LISTS_OFFSET, AUX_LISTS_OFFSET) + (number - 90) * LIST_RECORD_LENGTH,
+      length: LIST_RECORD_LENGTH,
+    };
+  }
+  if (kind === 'instrument') {
+    if (bank !== 'main' && bank !== 'aux') throw new RangeError('Invalid Instrument bank');
+    if (number < 1 || number > INSTRUMENTS_PER_BANK) throw new RangeError('Instrument number must be 1–89');
+    return {
+      kind,
+      bank,
+      number,
+      offset: bankOffset(bank, MAIN_INSTRUMENTS_OFFSET, AUX_INSTRUMENTS_OFFSET) +
+        (number - 1) * INSTRUMENT_RECORD_LENGTH,
+      length: INSTRUMENT_RECORD_LENGTH,
+    };
+  }
+  throw new RangeError(`Unknown record kind: ${String(kind)}`);
+}
+
 function requireImageLength(image: Uint8Array): void {
   if (image.length !== NVRAM_SIZE)
     throw new RangeError(`Device memory must be exactly ${NVRAM_SIZE} bytes`);
