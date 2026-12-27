@@ -23,28 +23,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `CODEOWNERS` routes code review to the `maintainers` team and `.github/` to
   the `release` team. Issue forms label new issues `needs-triage`, and blank
   issues are disabled.
-- Add a session-only Program Change sender to the shell: pick a channel
-  (1–16) and a program number (1–128) and send the exact two-byte message
-  (`C0H + channel − 1`, `program − 1`) into the unit's MIDI IN. With MIDI
-  MERGE on it is passed to MIDI OUT; a channel that matches the unit's
-  receive Program Change setting (MP1) can change the unit's Setup. The
-  tool is enabled only while the unit is connected and the app is not busy
-  with a read, write, or restore, confirms each send in a status line, and
-  records sends in the session log. The app saves nothing.
-- Add a session-only bin-bank recall grid to the shell: three banks of ten
-  one-press buttons mapped from the unit's current memory snapshot (bins are
-  the first 30 bytes of the $2000 region, holding 0-origin Setup numbers).
-  Pressing a bin sends that Setup number as a Program Change on the channel
-  the unit's receive-Program-Change setting (MP1) maps, or on the
-  user-selected channel when MP1 = 99 (all channels), so the unit selects
-  that Setup. A press is reported only as sent — the unit sends no reply to
-  a Program Change, so the note asks the user to check the unit's display.
-  Bins whose stored byte names no Setup are disabled, and the grid explains
-  itself when MP1 is disabled or undocumented, when no snapshot has been
-  read from the current connection yet (a snapshot from a previous
-  connection — after a port change, a device loss, or a re-probe — is
-  treated as absent, so the grid asks for another Read all), or when the app
-  is disconnected or busy. The grid writes no memory and saves nothing.
+- Add a bin editor to the editor page: three banks of ten Setup pickers
+  (1–99) mapped from the unit's current memory snapshot (bins are the first
+  30 bytes of the $2000 region, holding 0-origin Setup numbers; the unit adds
+  1 for display and selection). Per-bin Select on unit sends the bin's Setup
+  as a two-byte Program Change (`C0H + channel − 1`, `setup − 1`) into the
+  unit's MIDI IN on the channel its receive-Program-Change setting (MP1)
+  maps, or channel 1 when MP1 = 99 (all channels), so the unit selects that
+  Setup; a send is reported only as sent — the unit sends no reply to a
+  Program Change, so the note asks the user to check the unit's display — and
+  is recorded in the session log. Save bins writes all 30 bins in one
+  ordinary-save gated write with full-image read-back verification; the save
+  refuses before a read has produced a snapshot. Refresh discards unsaved
+  edits and re-derives the pickers from the most recent full read (a
+  snapshot from a previous connection — after a port change, a device loss,
+  or a re-probe — is treated as absent, so the editor asks for another Read
+  all). Select on unit is locked when MP1 is disabled (0), the unit is not
+  ready, or the app is busy; editing and saving stay available whenever a
+  snapshot has been read and the unit is connected. The app saves nothing in
+  the browser.
 - Add a banked Arpeggiator Note List editor (Main/Aux 90–99) with the documented
   engine limits (`00H` unused or `21–6CH` playable) on the 16 note entries,
   per-note 4-bit velocities with even-high/odd-low nibble pairing, most-recent
