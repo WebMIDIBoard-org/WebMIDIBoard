@@ -403,17 +403,77 @@ describe('bin editor page', () => {
     expect(statusOf(section).textContent).toContain('channel 1');
   });
 
-  it('locks everything while the app is busy', () => {
+  it('locks everything, including Refresh, while the app is busy', () => {
     const controller = new FakeBinController('ready', validImage());
     const section = createBinEditorPage(controller);
     controller.setBusy(true);
     expect(pickersOf(section).every((picker) => picker.disabled)).toBe(true);
     expect(buttonsWithText(section, 'Select').every((button) => button.disabled)).toBe(true);
     expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(true);
+    expect(buttonsWithText(section, 'Refresh')[0]!.disabled).toBe(true);
     expect(statusOf(section).textContent).toContain('busy');
     controller.setBusy(false);
     expect(pickersOf(section).every((picker) => !picker.disabled)).toBe(true);
     expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(false);
+    expect(buttonsWithText(section, 'Refresh')[0]!.disabled).toBe(false);
+  });
+
+  it('discards unsaved edits when the snapshot stops being current', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    const pickers = pickersOf(section);
+    pickers[0]!.value = '50';
+    pickers[0]!.dispatchEvent(new Event('change'));
+    controller.setRawCurrent(false);
+    controller.setRaw(Uint8Array.from(validImage())); // a current read with the original bins
+    expect(pickers[0]!.value).toBe('1');
+    expect(statusOf(section).textContent).not.toContain('Unsaved bin edits');
+  });
+
+  it('updates the status immediately when a picker changes, dropping stale confirmations', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    const picker = pickersOf(section)[0]!;
+    picker.value = '12';
+    picker.dispatchEvent(new Event('change'));
+    buttonsWithText(section, 'Select')[0]!.click();
+    expect(statusOf(section).textContent).toContain('Sent channel 1, program 12');
+    picker.value = '13';
+    picker.dispatchEvent(new Event('change'));
+    const text = statusOf(section).textContent;
+    expect(text).toContain('Unsaved bin edits');
+    expect(text).not.toContain('Sent');
+  });
+
+  it('does not show a controller error from another operation in the status', () => {
+    const controller = new FakeBinController('ready', validImage());
+    controller.setError('An unrelated read failed.');
+    const section = createBinEditorPage(controller);
+    const text = statusOf(section).textContent;
+    expect(text).not.toContain('failed');
+    expect(text).toContain('channel 1');
+  });
+
+  it('shows a select confirmation instead of an older controller error', () => {
+    const controller = new FakeBinController('ready', validImage());
+    controller.setError('An unrelated read failed.');
+    const section = createBinEditorPage(controller);
+    pickersOf(section)[0]!.value = '12';
+    buttonsWithText(section, 'Select')[0]!.click();
+    const text = statusOf(section).textContent;
+    expect(text).toContain('Sent channel 1, program 12');
+    expect(text).not.toContain('unrelated read failed');
+  });
+
+  it('reports an undecodable read instead of suggesting a read all', () => {
+    const controller = new FakeBinController('ready', imageWithBin(5, 100)); // stored byte 99
+    const section = createBinEditorPage(controller);
+    expect(pickersOf(section).every((picker) => picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(true);
+    const text = statusOf(section).textContent;
+    expect(text).toContain('could not be decoded');
+    expect(text).toContain('Hardware verification');
+    expect(text).not.toContain('No memory snapshot yet');
   });
 
   it('keeps editing and saving available with MP1 = 0, disabling only the selects', async () => {
@@ -478,11 +538,15 @@ describe('bin editor page', () => {
     const pickers = pickersOf(section);
     pickers[0]!.value = '50';
     buttonsWithText(section, 'Save bins')[0]!.click();
-    await vi.waitFor(() => expect(statusOf(section).textContent).toContain('Last operation failed'));
+    await vi.waitFor(() => expect(statusOf(section).textContent).toContain('Save failed'));
     expect(statusOf(section).textContent).toContain('The unit rejected the write.');
+    expect(statusOf(section).textContent).toContain('Refresh to discard');
     expect(pickers[0]!.value).toBe('50'); // edits are kept
     expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(false);
     expect(buttonsWithText(section, 'Select')[0]!.disabled).toBe(false);
+    buttonsWithText(section, 'Refresh')[0]!.click();
+    expect(statusOf(section).textContent).not.toContain('Save failed');
+    expect(pickers[0]!.value).toBe('1'); // edits are discarded
   });
 
   it('keeps unsaved edits when the controller re-emits unchanged bins', () => {
@@ -532,7 +596,7 @@ describe('bin editor page', () => {
     buttonsWithText(section, 'Select')[0]!.click();
     pickers[0]!.value = '51';
     buttonsWithText(section, 'Save bins')[0]!.click();
-    await vi.waitFor(() => expect(statusOf(section).textContent).toContain('Last operation failed'));
+    await vi.waitFor(() => expect(statusOf(section).textContent).toContain('Save failed'));
     expect(localStorage.length).toBe(0);
   });
 });

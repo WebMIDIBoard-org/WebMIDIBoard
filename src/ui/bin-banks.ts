@@ -22,8 +22,10 @@
 // connected; MP1 only gates Select on unit (MP1 = 0 disables remote Setup
 // change entirely). If MP1 was saved or restored from this app, the user
 // must power-cycle the unit and turn MIDI IN (merge) on before selecting.
-// Unsaved picker edits survive failed saves and controller updates; Refresh
-// is the only way to discard them.
+// Unsaved picker edits survive failed saves and controller updates; they are
+// also discarded when the snapshot stops being current (a port change, device
+// loss, or re-probe), because they may then target a different unit. Refresh
+// is the other way to discard them.
 
 import { decodeDeviceMemory } from '../codec/memory';
 import type { BinBank } from '../model/models';
@@ -114,6 +116,9 @@ const disconnectedText =
   'Connect to the unit to edit and save bins, or to select Setups.';
 const noSnapshotText =
   'No memory snapshot yet — read the unit (Hardware verification → Read all) to map its bins.';
+const undecodableText =
+  "The last read could not be decoded, so bins cannot be edited. Check the unit's memory on the " +
+    'Hardware verification page.';
 
 /** The one-line status text for the editor; the pure core of the panel. */
 export function binEditorStatusText(input: BinEditorStatusInput): string {
@@ -204,6 +209,14 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
       const picker = document.createElement('select');
       picker.value = '1';
       picker.setAttribute('aria-label', `Bank ${bank}, bin ${bin} Setup`);
+      picker.addEventListener('change', () => {
+        // An edit is the user's intent: drop any stale select confirmation
+        // or failure note and recompute the status now, so the "Unsaved bin
+        // edits" line appears without an unrelated render.
+        lastSent = null;
+        errorNote = null;
+        render();
+      });
       picker.replaceChildren(
         ...Array.from(
           { length: SETUP_NUMBER_MAX - SETUP_NUMBER_MIN + 1 },
@@ -285,6 +298,14 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
     const snapshot = controller.snapshot;
     const ready = isSendableTransportState(snapshot.transportState);
     const view = binViewFromRaw(snapshot.rawCurrent ? snapshot.raw : null);
+    if (!snapshot.rawCurrent) {
+      // The snapshot no longer belongs to the unit the ports connect to, so
+      // the pickers and any select confirmation may target a different unit:
+      // drop both so the next current read overwrites every picker. A failed
+      // save keeps the snapshot current, so it does not hit this branch.
+      base = null;
+      lastSent = null;
+    }
     if (view.bins !== null && (base === null || !binsEqual(view.bins, base))) {
       base = view.bins;
       errorNote = null;
@@ -295,18 +316,25 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
     const selectable = editable && channel !== null;
     for (const picker of pickers) picker.disabled = !editable;
     saveButton.disabled = !editable;
+    refreshButton.disabled = snapshot.busy;
     selectButtons.forEach((button) => {
       button.disabled = !selectable;
     });
-    status.textContent = errorNote ?? binEditorStatusText({
-      busy: snapshot.busy,
-      ready,
-      hasBins: view.bins !== null,
-      mp1: view.mp1,
-      error: snapshot.error,
-      unsaved: unsaved(),
-      lastSent,
-    });
+    const undecodable =
+      snapshot.rawCurrent && snapshot.raw !== null && view.bins === null && ready && !snapshot.busy;
+    status.textContent =
+      errorNote ??
+      (undecodable
+        ? undecodableText
+        : binEditorStatusText({
+            busy: snapshot.busy,
+            ready,
+            hasBins: view.bins !== null,
+            mp1: view.mp1,
+            error: null,
+            unsaved: unsaved(),
+            lastSent,
+          }));
   };
 
   function selectCell(index: number): void {
@@ -354,7 +382,10 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
       lastSent = null;
       status.textContent = 'Bins saved and verified.';
     } else {
-      render(); // shows snapshot.error; the pickers keep their edits
+      errorNote =
+        `Save failed — ${controller.snapshot.error ?? 'the write was blocked.'} ` +
+        'Unsaved bin edits are kept; try again, or press Refresh to discard them.';
+      render(); // the pickers keep their edits
     }
   }
 
@@ -371,8 +402,10 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
 
   const unsubscribe = controller.onChange(() => {
     // Controller updates may carry a new image; keep the user's picker edits
-    // unless the device's own bin values changed underneath them.
-    errorNote = null;
+    // unless the device's own bin values changed underneath them. Do not
+    // clear errorNote here: a save or select failure must stay visible until
+    // the user saves again, refreshes, selects successfully, edits a picker,
+    // or new bins are adopted.
     render();
   });
   void unsubscribe;
