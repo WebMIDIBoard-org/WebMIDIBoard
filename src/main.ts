@@ -12,6 +12,7 @@ import { createArpListEditorPage } from './ui/arp-list-editor';
 import { createMasterEditorPage } from './ui/master-editor';
 import { createProgramChangePanel } from './ui/program-change';
 import { createBinBankPanel } from './ui/bin-banks';
+import { createImportExportPage } from './ui/import-export';
 
 const app = document.getElementById('app');
 if (app) {
@@ -42,6 +43,7 @@ if (app) {
   home.append(createMasterEditorPage(controller));
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
+  const importExport = createImportExportPage(controller, () => { window.location.hash = '#/backup'; });
   const programChange = createProgramChangePanel({
     get state() {
       return controller.snapshot.transportState;
@@ -80,6 +82,7 @@ if (app) {
     app!.dataset.route = requested;
     home.hidden = requested !== 'editor';
     backup.hidden = requested !== 'backup';
+    importExport.hidden = requested !== 'import-export';
     diagnostics.hidden = requested !== 'diagnostics';
     for (const [route, link] of navLinks) {
       link.setAttribute('aria-current', route === requested ? 'page' : 'false');
@@ -95,7 +98,7 @@ if (app) {
   window.addEventListener('beforeunload', (event) => {
     if (controller.snapshot.busy) { event.preventDefault(); event.returnValue = ''; }
   });
-  app.replaceChildren(nav, connectionStatus, programChange, binBanks, home, backup, diagnostics, footer);
+  app.replaceChildren(nav, connectionStatus, programChange, binBanks, home, importExport, backup, diagnostics, footer);
   controller.refresh();
   navigate();
   app.setAttribute('data-app-ready', 'true');

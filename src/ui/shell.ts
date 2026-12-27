@@ -1,6 +1,6 @@
 import type { MidiTransportState } from '../transport';
 
-export type ShellRoute = 'editor' | 'backup' | 'diagnostics';
+export type ShellRoute = 'editor' | 'backup' | 'import-export' | 'diagnostics';
 
 export interface ShellNavigationItem {
   readonly route: ShellRoute;
@@ -10,12 +10,14 @@ export interface ShellNavigationItem {
 
 export const SHELL_NAVIGATION: readonly ShellNavigationItem[] = [
   { route: 'editor', href: '#/', label: 'Editor' },
+  { route: 'import-export', href: '#/import-export', label: 'Import / export' },
   { route: 'backup', href: '#/backup', label: 'Backup & restore' },
   { route: 'diagnostics', href: '#/diagnostics', label: 'Hardware verification' },
 ];
 
 export function shellRouteFromHash(hash: string): ShellRoute {
   if (hash === '#/backup') return 'backup';
+  if (hash === '#/import-export') return 'import-export';
   if (hash === '#/diagnostics') return 'diagnostics';
   return 'editor';
 }

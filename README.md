@@ -76,6 +76,16 @@ unit ID through the guarded write path. Changing the unit ID requires confirmati
 and a re-probe (a deferred ID change takes effect after a power-cycle, turning
 MIDI IN merge on, and refreshing); if an ID-change write fails, a pre-change
 recovery image is retained for download.
+The Import / export screen downloads full-memory `.bin`, `.syx` and `.json`
+backups; Master, Setup, Instrument, MIDI List and Arpeggiator Note List records
+as `.syx`; and Arpeggiator Note Lists as Standard MIDI `.mid` files. Setups can
+be exported with their assigned Instruments. Record imports offer original or
+recommended destinations (Setups with no assigned items and Instruments not
+referenced by any Setup), with per-record destination controls. Oversized MIDI
+Lists and Arpeggiator lists can be truncated, edited in a dialog, or rejected.
+Imported records are merged into the latest full-memory read and handed to
+Backup & restore, which still requires a fresh pre-restore backup and explicit
+confirmation before any hardware write.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
 

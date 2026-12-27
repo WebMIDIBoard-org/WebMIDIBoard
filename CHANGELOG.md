@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Add an Import / export screen for full-memory `.bin`/`.syx`/`.json` backups,
+  Master, Setup, Instrument, MIDI List and Arpeggiator Note List SysEx records,
+  plus Standard MIDI Arpeggiator exports/imports. Setup exports may include
+  their assigned Instruments; imports can keep source numbers or map records to
+  recommended unused destinations. Oversized lists can be truncated, edited or
+  rejected, and mapped imports still require the existing fresh-backup and
+  explicit-confirmation restore flow.
 - Scope every browser storage key by the deployment base path
   (`siteStorageKey()` in `src/site-storage-key.ts`): production
   (`/WebMIDIBoard/`) keeps its existing key names unchanged, while other

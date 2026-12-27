@@ -51,6 +51,8 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | --- | --- |
 | `src/main.ts` | Entry: shared MIDI connection, backup and restore route, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
 | `src/ui/shell.ts` | Hash-route and connection-status helpers for the shared application shell. |
+| `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |
+| `src/ui/import-export.ts` | Import/export controls; record imports are staged into the guarded Backup & restore flow. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/backup-formats.ts` | Validated import/export for raw binary, SysEx and versioned JSON full-memory backups. |
 | `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
