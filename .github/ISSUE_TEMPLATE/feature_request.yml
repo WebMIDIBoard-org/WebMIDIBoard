@@ -1,6 +1,6 @@
 name: Feature request
 description: Suggest a new feature or improvement for WebMIDIBoard
-labels: [enhancement]
+labels: [enhancement, needs-triage]
 body:
   - type: textarea
     id: description

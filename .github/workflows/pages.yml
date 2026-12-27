@@ -22,6 +22,10 @@ concurrency:
 jobs:
   build:
     name: Build and package the site
+    # Production deploys from this repository's main branch only. The test
+    # site (WebMIDIBoard-org/WebMIDIBoard-dev) builds the dev branch with its
+    # own Deploy dev preview workflow; a skipped build also skips deploy.
+    if: github.repository == 'WebMIDIBoard-org/WebMIDIBoard' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

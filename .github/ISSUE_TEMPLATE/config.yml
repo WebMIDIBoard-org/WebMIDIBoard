@@ -1,5 +1,5 @@
 # Configuration for new issues on this repository.
-blank_issues_enabled: true
+blank_issues_enabled: false
 
 # Add contact links here once community channels exist, e.g.:
 # contact_links:
