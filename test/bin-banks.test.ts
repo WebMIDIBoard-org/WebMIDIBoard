@@ -1,488 +1,602 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { MockTransport, TransportStateError } from '../src/transport';
-import type { MidiTransport, MidiTransportState } from '../src/transport';
+import { describe, expect, it, vi } from 'vitest';
+import { decodeDeviceMemory, encodeDeviceMemory } from '../src/codec/memory';
+import type { BinBank } from '../src/model/models';
+import type { MidiTransportState } from '../src/transport';
+import { TransportStateError } from '../src/transport';
 import {
   BIN_BANKS,
-  BIN_BANK_BYTES,
   BINS_PER_BANK,
-  MP1_OFFSET,
   SETUP_NUMBER_MAX,
   SETUP_NUMBER_MIN,
-  binBankCells,
-  binBankStatusText,
-  createBinBankPanel,
-  mp1FromImage,
-  recallChannel,
-  setupNumberFromStored,
-  type BinBankRecallSource,
+  binEditorStatusText,
+  binViewFromRaw,
+  createBinEditorPage,
+  selectChannel,
 } from '../src/ui/bin-banks';
+import { CaptureController, MOCK_UNIT_ID, MockBoardTransport } from '../src/ui/diagnostics/capture';
+import type { CaptureSnapshot } from '../src/ui/diagnostics/capture/controller';
+import { CHECKSUM_COVERED, CHECKSUM_OFFSET, computeNvrsumRange, NVRAM_SIZE } from '../src/sysex';
 
-/** An 8192-byte image with given bin bytes (offsets 0–29) and MP1 (offset 30). */
-function image(bins: number[], mp1: number): Uint8Array {
-  const raw = new Uint8Array(8192);
-  bins.forEach((byte, index) => {
-    raw[index] = byte;
-  });
-  raw[MP1_OFFSET] = mp1;
-  return raw;
+/** A decodable 8192-byte image: bins stored 0..29 (Setup 1..30), MP1 = 99. */
+function validImage(): Uint8Array {
+  const image = new Uint8Array(NVRAM_SIZE);
+  image.set(Array.from({ length: 30 }, (_, index) => index), 0);
+  image.set([99, MOCK_UNIT_ID], 30);
+  for (let index = 0; index < 99; index++) image[32 + index * 18 + 17] = 1;
+  image[32] = 1;
+  image[44] = 0x80;
+  for (const offset of [2414, 5262]) {
+    for (let index = 0; index < 89; index++) image[offset + index * 32 + 4] = 1;
+  }
+  image.set([0x4b, 0x4d, 0x53, 0x49], 8110);
+  image[8116] = 0xa5;
+  return withChecksum(image);
 }
 
-describe('bin-bank layout constants', () => {
-  it('matches the unit: three banks of ten bins, MP1 after the bin block', () => {
-    expect(BIN_BANKS).toBe(3);
-    expect(BINS_PER_BANK).toBe(10);
-    expect(BIN_BANK_BYTES).toBe(30);
-    expect(MP1_OFFSET).toBe(30);
-    expect(SETUP_NUMBER_MIN).toBe(1);
-    expect(SETUP_NUMBER_MAX).toBe(99);
+function withChecksum(image: Uint8Array): Uint8Array {
+  const checksum = computeNvrsumRange(image, 0, CHECKSUM_COVERED);
+  image[CHECKSUM_OFFSET] = checksum & 0xff;
+  image[CHECKSUM_OFFSET + 1] = checksum >> 8;
+  return image;
+}
+
+function imageWithMp1(mp1: number): Uint8Array {
+  const image = Uint8Array.from(validImage());
+  image[30] = mp1;
+  return withChecksum(image);
+}
+
+function imageWithBin(offset: number, setup: number): Uint8Array {
+  const image = Uint8Array.from(validImage());
+  image[offset] = setup - 1;
+  return withChecksum(image);
+}
+
+function boardWithImage(allowWrites: boolean): MockBoardTransport {
+  const board = new MockBoardTransport({ allowWrites });
+  (board as unknown as { region: Uint8Array }).region = validImage();
+  return board;
+}
+
+describe('selectChannel', () => {
+  it('maps MP1 1–16 to the same channel and 99 (all channels) to channel 1', () => {
+    for (const channel of [1, 8, 16]) expect(selectChannel(channel)).toBe(channel);
+    expect(selectChannel(99)).toBe(1);
+  });
+
+  it('disables selects for MP1 0 and undocumented values', () => {
+    expect(selectChannel(0)).toBeNull();
+    for (const mp1 of [17, 50, 127]) expect(selectChannel(mp1)).toBeNull();
+  });
+
+  it('rejects non-integer MP1 values', () => {
+    expect(() => selectChannel(1.5)).toThrow(RangeError);
+    expect(() => selectChannel(Number.NaN)).toThrow(RangeError);
   });
 });
 
-describe('setupNumberFromStored', () => {
-  it('adds 1 to the 0-origin byte (the firmware display/recall) within Setups 1–99', () => {
-    expect(setupNumberFromStored(0)).toBe(1);
-    expect(setupNumberFromStored(1)).toBe(2);
-    expect(setupNumberFromStored(98)).toBe(99);
+describe('binEditorStatusText', () => {
+  const baseInput = {
+    busy: false,
+    ready: true,
+    hasBins: true,
+    mp1: 99,
+    error: null,
+    unsaved: false,
+    lastSent: null,
+  };
+
+  it('locks first with the busy reason', () => {
+    const text = binEditorStatusText({ ...baseInput, busy: true, ready: false });
+    expect(text).toContain('busy');
+    expect(text).not.toContain('Connect');
   });
 
-  it('returns null when the byte would name Setup 100 or higher', () => {
-    expect(setupNumberFromStored(99)).toBeNull();
-    expect(setupNumberFromStored(128)).toBeNull();
-    expect(setupNumberFromStored(255)).toBeNull();
+  it('asks for a connection when the unit is not ready', () => {
+    expect(binEditorStatusText({ ...baseInput, ready: false })).toContain('Connect to the unit');
   });
 
-  it('rejects values that are not stored bytes', () => {
-    expect(() => setupNumberFromStored(-1)).toThrow(RangeError);
-    expect(() => setupNumberFromStored(256)).toThrow(RangeError);
-    expect(() => setupNumberFromStored(1.5)).toThrow(RangeError);
-    expect(() => setupNumberFromStored(Number.NaN)).toThrow(RangeError);
+  it('asks for a read without a decodable snapshot', () => {
+    const text = binEditorStatusText({ ...baseInput, hasBins: false, mp1: null });
+    expect(text).toContain('No memory snapshot yet');
+  });
+
+  it('locks selects with an MP1 = 0 reason while edits and saves stay available', () => {
+    const text = binEditorStatusText({ ...baseInput, mp1: 0 });
+    expect(text).toContain('MP1 is disabled (0)');
+    expect(text).toContain('Select on unit is locked');
+    expect(text).toContain('can still be edited and saved');
+  });
+
+  it('names the send channel for documented MP1 values', () => {
+    expect(binEditorStatusText(baseInput)).toContain('channel 1');
+    expect(binEditorStatusText({ ...baseInput, mp1: 5 })).toContain('channel 5');
+  });
+
+  it('flags an undocumented MP1 as a reason for disabled selects', () => {
+    const text = binEditorStatusText({ ...baseInput, mp1: 50 });
+    expect(text).toContain('undocumented');
+    expect(text).toContain('Select on unit is disabled');
+  });
+
+  it('appends the unsaved note and the last select confirmation', () => {
+    const text = binEditorStatusText({
+      ...baseInput,
+      unsaved: true,
+      lastSent: 'Sent channel 1, program 12 (C0 0B) to select Setup 12.',
+    });
+    expect(text).toContain('Unsaved bin edits');
+    expect(text).toContain('Sent channel 1, program 12 (C0 0B)');
+  });
+
+  it('surfaces the last operation failure and how to recover the edits', () => {
+    const text = binEditorStatusText({ ...baseInput, error: 'The unit rejected the write.' });
+    expect(text).toContain('Last operation failed');
+    expect(text).toContain('The unit rejected the write.');
+    expect(text).toContain('Refresh to discard');
   });
 });
 
-describe('binBankCells', () => {
-  it('yields 30 cells in bank-major order with 1-origin bank and bin numbers', () => {
-    const cells = binBankCells(null);
-    expect(cells).toHaveLength(BIN_BANKS * BINS_PER_BANK);
-    expect(cells[0]).toMatchObject({ bank: 1, bin: 1 });
-    expect(cells[9]).toMatchObject({ bank: 1, bin: 10 });
-    expect(cells[10]).toMatchObject({ bank: 2, bin: 1 });
-    expect(cells[19]).toMatchObject({ bank: 2, bin: 10 });
-    expect(cells[20]).toMatchObject({ bank: 3, bin: 1 });
-    expect(cells[29]).toMatchObject({ bank: 3, bin: 10 });
-    for (const cell of cells) {
-      expect(cell.stored).toBeNull();
-      expect(cell.setup).toBeNull();
+describe('binViewFromRaw', () => {
+  it('returns a null view without a raw image', () => {
+    expect(binViewFromRaw(null)).toEqual({ bins: null, mp1: null });
+  });
+
+  it('decodes the 30 bins 1-origin and the MP1 from a valid image', () => {
+    const view = binViewFromRaw(validImage());
+    expect(view.mp1).toBe(99);
+    const bins = view.bins;
+    expect(bins).toHaveLength(3);
+    expect(bins?.map((bank) => bank.number)).toEqual([1, 2, 3]);
+    expect(bins?.flatMap((bank) => [...bank.setups])).toEqual(
+      Array.from({ length: BIN_BANKS * BINS_PER_BANK }, (_, index) => index + 1),
+    );
+  });
+
+  it('returns a null view when the image cannot be decoded', () => {
+    const corrupt = Uint8Array.from(validImage());
+    corrupt[5] = 154; // stored 154 would name Setup 155, outside 1–99
+    expect(binViewFromRaw(corrupt)).toEqual({ bins: null, mp1: null });
+  });
+});
+
+describe('bin byte offsets', () => {
+  it('maps all 30 bins to (bank−1)×10 + bin−1 with the stored byte Setup − 1', () => {
+    const image = validImage();
+    const memory = decodeDeviceMemory(image);
+    expect(memory.binBanks).toHaveLength(3);
+    for (const bank of memory.binBanks) {
+      expect(bank.setups).toHaveLength(10);
+      for (let bin = 0; bin < 10; bin += 1) {
+        const offset = (bank.number - 1) * 10 + bin;
+        expect(bank.setups[bin]).toBe(image[offset]! + 1);
+      }
     }
   });
 
-  it('maps stored bytes to Setup numbers, including the 1–99 boundary', () => {
-    const cells = binBankCells(image([0, 1, 98, 99, 128, ...Array(24).fill(0)], 0));
-    expect(cells[0].stored).toBe(0);
-    expect(cells[0].setup).toBe(1);
-    expect(cells[1].setup).toBe(2);
-    expect(cells[2].setup).toBe(99);
-    expect(cells[3].stored).toBe(99);
-    expect(cells[3].setup).toBeNull();
-    expect(cells[4].stored).toBe(128);
-    expect(cells[4].setup).toBeNull();
-  });
-
-  it('places each bank’s bins at the documented stride of 10', () => {
-    const cells = binBankCells(image(Array(30).fill(0).map((_, index) => index + 1), 0));
-    // Distinct values prove the offsets: bank n bin 1 sits at (n−1)×10.
-    expect(cells[0].stored).toBe(1); // bank 1 bin 1, offset 0
-    expect(cells[10].stored).toBe(11); // bank 2 bin 1, offset 10
-    expect(cells[20].stored).toBe(21); // bank 3 bin 1, offset 20
-    expect(cells[29].stored).toBe(30); // bank 3 bin 10, offset 29
-  });
-});
-
-describe('mp1FromImage', () => {
-  it('reads the byte after the 30 bin bytes', () => {
-    const raw = image([0], 99);
-    expect(mp1FromImage(raw)).toBe(99);
-    expect(mp1FromImage(image([0], 16))).toBe(16);
-    expect(mp1FromImage(image([0], 0))).toBe(0);
-  });
-
-  it('returns null without an image or for a truncated image', () => {
-    expect(mp1FromImage(null)).toBeNull();
-    expect(mp1FromImage(new Uint8Array(30))).toBeNull();
-    const raw = image([0], 7);
-    expect(mp1FromImage(raw.subarray(0, 30))).toBeNull();
-  });
-});
-
-describe('recallChannel', () => {
-  it('disables recall when MP1 is 0', () => {
-    expect(recallChannel(0, 1)).toBeNull();
-    expect(recallChannel(0, 16)).toBeNull();
-  });
-
-  it('maps MP1 1–16 to exactly that channel', () => {
-    expect(recallChannel(1, 7)).toBe(1);
-    expect(recallChannel(5, 1)).toBe(5);
-    expect(recallChannel(16, 16)).toBe(16);
-  });
-
-  it('falls back to the selected channel when MP1 is 99 (all channels)', () => {
-    expect(recallChannel(99, 1)).toBe(1);
-    expect(recallChannel(99, 8)).toBe(8);
-    expect(recallChannel(99, 16)).toBe(16);
-  });
-
-  it('rejects undocumented MP1 values and out-of-range or non-integer selections', () => {
-    expect(() => recallChannel(50, 1)).toThrow(RangeError);
-    expect(() => recallChannel(1.5, 1)).toThrow(RangeError);
-    expect(() => recallChannel(Number.NaN, 1)).toThrow(RangeError);
-    expect(() => recallChannel(99, 0)).toThrow(RangeError);
-    expect(() => recallChannel(99, 17)).toThrow(RangeError);
-    expect(() => recallChannel(99, 1.5)).toThrow(RangeError);
-    expect(() => recallChannel(99, Number.NaN)).toThrow(RangeError);
-  });
-});
-
-describe('binBankStatusText', () => {
-  it('reports the app busy before anything else', () => {
-    const text = binBankStatusText({ state: 'ready', busy: true, raw: image([11], 3) }, 1, 'x');
-    expect(text).toBe(
-      'The app is busy — bin recall is locked until the current operation finishes.',
+  it('re-encodes every bin at its own offset in a round trip', () => {
+    const image = validImage();
+    const memory = decodeDeviceMemory(image);
+    const setups = Array.from({ length: 30 }, (_, index) => 99 - index);
+    const next = encodeDeviceMemory(
+      {
+        ...memory,
+        binBanks: [1, 2, 3].map((number) => ({
+          number,
+          setups: setups.slice((number - 1) * 10, number * 10),
+        })),
+      },
+      image,
     );
-  });
-
-  it('reports disconnected for every non-ready transport state', () => {
-    for (const state of [
-      'idle',
-      'requesting',
-      'denied',
-      'insecure',
-      'unsupported',
-      'awaiting-ports',
-      'probing',
-      'device-lost',
-      'closed',
-    ] satisfies MidiTransportState[]) {
-      expect(binBankStatusText({ state, busy: false, raw: image([11], 3) }, 1, 'x'), state).toBe(
-        'Connect a unit to recall Setups from bins.',
-      );
+    for (let offset = 0; offset < 30; offset += 1) {
+      expect(next[offset]).toBe(setups[offset]! - 1);
     }
   });
+});
 
-  it('explains an unknown mapping when no read has happened yet', () => {
-    expect(binBankStatusText({ state: 'ready', busy: false, raw: null }, 1, null)).toBe(
-      'No memory snapshot yet — read the unit (Hardware verification → Read all) to map its bins.',
+describe('saveBinBanks', () => {
+  it('changes only the edited bin bytes and the checksum', async () => {
+    const board = boardWithImage(true);
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+    const before = Uint8Array.from((board as unknown as { region: Uint8Array }).region);
+    const memory = decodeDeviceMemory(controller.snapshot.raw!);
+    const bins = memory.binBanks.map((bank) => ({ number: bank.number, setups: [...bank.setups] }));
+    bins[0]!.setups[1] = 42; // bank 1, bin 2 → offset 1
+    bins[1]!.setups[4] = 7; // bank 2, bin 5 → offset 14
+    bins[2]!.setups[9] = 99; // bank 3, bin 10 → offset 29
+    expect(await controller.saveBinBanks(bins)).toBe(true);
+    const after = (board as unknown as { region: Uint8Array }).region;
+    const changed = Array.from({ length: NVRAM_SIZE }, (_, offset) => offset).filter(
+      (offset) => before[offset] !== after[offset],
     );
-  });
-
-  it('explains a disabled MP1', () => {
-    const text = binBankStatusText({ state: 'ready', busy: false, raw: image([11], 0) }, 1, null);
-    expect(text).toBe(
-      'MP1 is disabled (0) — the unit will not change Setup on a received Program Change. ' +
-        'Set MP1 in the Master editor to enable bin recall.',
+    expect(changed.filter((offset) => offset < 30)).toEqual([1, 14, 29]);
+    expect(changed.filter((offset) => offset >= 30)).toEqual(
+      [CHECKSUM_OFFSET, CHECKSUM_OFFSET + 1].filter((offset) => before[offset] !== after[offset]),
     );
+    expect(after[1]).toBe(42 - 1);
+    expect(after[14]).toBe(7 - 1);
+    expect(after[29]).toBe(99 - 1);
+    const saved = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(saved.binBanks[0]!.setups[1]).toBe(42);
+    expect(saved.binBanks[1]!.setups[4]).toBe(7);
+    expect(saved.binBanks[2]!.setups[9]).toBe(99);
+    expect(saved.binBanks[0]!.setups[0]).toBe(1); // untouched bin keeps Setup 1
+    controller.close();
   });
 
-  it('explains an undocumented MP1 byte instead of crashing', () => {
-    expect(binBankStatusText({ state: 'ready', busy: false, raw: image([11], 50) }, 1, null)).toBe(
-      'MP1 is 50, an undocumented value — bin recall is disabled.',
-    );
+  it('refuses to save before a read', async () => {
+    const board = boardWithImage(true);
+    const controller = new CaptureController(board, { isMock: true });
+    const bins = decodeDeviceMemory(validImage()).binBanks.map((bank) => ({
+      number: bank.number,
+      setups: [...bank.setups],
+    }));
+    expect(await controller.saveBinBanks(bins)).toBe(false);
+    expect(controller.snapshot.error).toBe('Read the device before saving.');
+    controller.close();
   });
 
-  it('names the fixed channel from MP1 1–16', () => {
-    expect(
-      binBankStatusText({ state: 'ready', busy: false, raw: image([11], 3) }, 7, null),
-    ).toBe('MP1 maps channel 3 — bin presses send on channel 3.');
-  });
-
-  it('names the user-selected channel from MP1 99', () => {
-    expect(
-      binBankStatusText({ state: 'ready', busy: false, raw: image([11], 99) }, 8, null),
-    ).toBe('MP1 is 99 (all channels) — bin presses send on the selected channel 8.');
-  });
-
-  it('appends the last send to a healthy mapping line', () => {
-    const text = binBankStatusText(
-      { state: 'ready', busy: false, raw: image([11], 99) },
-      8,
-      'Sent channel 8, program 12 (C7 0B) to recall Setup 12. The unit sends no reply; check its display.',
-    );
-    expect(text).toContain('MP1 is 99 (all channels)');
-    expect(text).toContain('Sent channel 8, program 12 (C7 0B)');
+  it('keeps the last good snapshot when the write is refused', async () => {
+    const board = boardWithImage(false);
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+    const baseline = Uint8Array.from(controller.snapshot.raw!);
+    const bins = decodeDeviceMemory(baseline).binBanks.map((bank) => ({
+      number: bank.number,
+      setups: [...bank.setups],
+    }));
+    bins[0]!.setups[0] = 99;
+    expect(await controller.saveBinBanks(bins)).toBe(false);
+    expect(controller.snapshot.error).toBeTruthy();
+    expect(controller.snapshot.raw).toEqual(baseline);
+    controller.close();
   });
 });
 
-/** A `BinBankRecallSource` whose state, busy flag, raw image, and send result a test can steer. */
-class TestSource implements BinBankRecallSource {
-  state: MidiTransportState = 'idle';
-  busy = false;
-  raw: Uint8Array | null = null;
-  sent: Uint8Array[] = [];
-  failSend = false;
-  private listeners = new Set<() => void>();
+/**
+ * A `BinEditorController` double: the bin editor only reads five snapshot
+ * fields, so the fake holds those and lets tests steer them directly.
+ */
+class FakeBinController {
+  private state: {
+    transportState: MidiTransportState;
+    busy: boolean;
+    raw: Uint8Array | null;
+    rawCurrent: boolean;
+    error: string | null;
+  };
+  private listeners = new Set<(snapshot: CaptureSnapshot) => void>();
+  readonly sent: Uint8Array[] = [];
+  readonly saves: BinBank[][] = [];
+  saveSucceeds = true;
 
-  send(message: Uint8Array): void {
-    if (this.busy) throw new TransportStateError(this.state, 'send');
-    if (this.state !== 'ready') throw new TransportStateError(this.state, 'send');
-    if (this.failSend) throw new TransportStateError(this.state, 'send');
-    this.sent.push(message);
+  constructor(transportState: MidiTransportState, raw: Uint8Array | null = null) {
+    this.state = { transportState, busy: false, raw, rawCurrent: raw !== null, error: null };
   }
-  onChange(callback: () => void): () => void {
+
+  get snapshot(): CaptureSnapshot {
+    return this.state as unknown as CaptureSnapshot;
+  }
+
+  private notify(): void {
+    for (const callback of this.listeners) callback(this.snapshot);
+  }
+
+  setTransportState(state: MidiTransportState): void {
+    this.state.transportState = state;
+    this.notify();
+  }
+
+  setBusy(busy: boolean): void {
+    this.state.busy = busy;
+    this.notify();
+  }
+
+  setError(error: string | null): void {
+    this.state.error = error;
+    this.notify();
+  }
+
+  setRaw(raw: Uint8Array | null): void {
+    this.state.raw = raw;
+    this.state.rawCurrent = raw !== null;
+    this.notify();
+  }
+
+  setRawCurrent(rawCurrent: boolean): void {
+    this.state.rawCurrent = rawCurrent;
+    this.notify();
+  }
+
+  emit(): void {
+    this.notify();
+  }
+
+  onChange(callback: (snapshot: CaptureSnapshot) => void): () => void {
     this.listeners.add(callback);
     return () => this.listeners.delete(callback);
   }
-  setState(next: MidiTransportState): void {
-    this.state = next;
-    this.notify();
+
+  sendProgramChange(message: Uint8Array): void {
+    if (this.state.busy) throw new TransportStateError(this.state.transportState, 'send');
+    if (this.state.transportState !== 'ready') {
+      throw new TransportStateError(this.state.transportState, 'send');
+    }
+    this.sent.push(message);
   }
-  setBusy(busy: boolean): void {
-    this.busy = busy;
+
+  async saveBinBanks(binBanks: readonly BinBank[]): Promise<boolean> {
+    this.saves.push(binBanks.map((bank) => ({ number: bank.number, setups: [...bank.setups] })));
+    if (!this.saveSucceeds) {
+      this.state.error = 'The unit rejected the write.';
+      this.notify();
+      return false;
+    }
+    if (this.state.raw !== null) {
+      const next = encodeDeviceMemory(
+        { ...decodeDeviceMemory(this.state.raw), binBanks: this.saves[this.saves.length - 1]! },
+        this.state.raw,
+      );
+      this.state.raw = next;
+      this.state.rawCurrent = true;
+    }
+    this.state.error = null;
     this.notify();
-  }
-  setRaw(raw: Uint8Array | null): void {
-    this.raw = raw;
-    this.notify();
-  }
-  /** Re-fire the change listeners (a re-render without a state change). */
-  notify(): void {
-    for (const listener of this.listeners) listener();
+    return true;
   }
 }
 
-describe('Bin Bank panel', () => {
-  function statusOf(panel: HTMLElement): HTMLParagraphElement {
-    return panel.querySelector<HTMLElement>('[role="status"]') as HTMLParagraphElement;
-  }
-  function channelSelect(panel: HTMLElement): HTMLSelectElement {
-    return panel.querySelector('select') as HTMLSelectElement;
-  }
-  function binButton(panel: HTMLElement, bank: number, bin: number): HTMLButtonElement {
-    return panel.querySelectorAll('button')[
-      (bank - 1) * BINS_PER_BANK + bin - 1
-    ] as HTMLButtonElement;
-  }
-  function allButtons(panel: HTMLElement): HTMLButtonElement[] {
-    return [...panel.querySelectorAll('button')] as HTMLButtonElement[];
-  }
+function pickersOf(section: HTMLElement): HTMLSelectElement[] {
+  return Array.from(section.querySelectorAll<HTMLSelectElement>('select'));
+}
 
-  it('renders 30 bin buttons, one per cell, labelled 1–10 per bank', () => {
-    const panel = createBinBankPanel(new TestSource());
-    const buttons = allButtons(panel);
-    expect(buttons).toHaveLength(30);
-    expect(buttons.slice(0, 10).map((node) => node.textContent)).toEqual(
-      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
-    );
-    expect(buttons.slice(10, 20).map((node) => node.textContent)).toEqual(
-      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
-    );
-    expect(buttons.slice(20, 30).map((node) => node.textContent)).toEqual(
-      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
-    );
-  });
+function buttonsWithText(section: HTMLElement, text: string): HTMLButtonElement[] {
+  return Array.from(section.querySelectorAll<HTMLButtonElement>('button')).filter(
+    (button) => button.textContent === text,
+  );
+}
 
-  it('is disabled with a disconnected-status line until the transport is ready', () => {
-    const source = new TestSource();
-    const panel = createBinBankPanel(source);
-    expect(allButtons(panel).every((node) => node.disabled)).toBe(true);
-    expect(channelSelect(panel).disabled).toBe(true);
-    expect(statusOf(panel).textContent).toBe('Connect a unit to recall Setups from bins.');
+function statusOf(section: HTMLElement): Element {
+  const status = section.querySelector('#bin-bank-status');
+  if (status === null) throw new Error('missing status line');
+  return status;
+}
 
-    source.setState('ready');
-    expect(statusOf(panel).textContent).toBe(
-      'No memory snapshot yet — read the unit (Hardware verification → Read all) to map its bins.',
-    );
-  });
-
-  it('stays disabled and says the mapping is unknown until a read provides it', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    const panel = createBinBankPanel(source);
-    expect(allButtons(panel).every((node) => node.disabled)).toBe(true);
-
-    source.setRaw(image([11], 3));
-    expect(binButton(panel, 1, 1).disabled).toBe(false);
-    expect(statusOf(panel).textContent).toBe(
-      'MP1 maps channel 3 — bin presses send on channel 3.',
-    );
-  });
-
-  it('disables every bin and explains itself when MP1 is 0', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11, 22], 0));
-    const panel = createBinBankPanel(source);
-    expect(allButtons(panel).every((node) => node.disabled)).toBe(true);
-    expect(statusOf(panel).textContent).toBe(
-      'MP1 is disabled (0) — the unit will not change Setup on a received Program Change. ' +
-        'Set MP1 in the Master editor to enable bin recall.',
-    );
-  });
-
-  it('disables bins whose stored byte names no Setup, even while connected', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11, 99, 200], 3));
-    const panel = createBinBankPanel(source);
-    expect(binButton(panel, 1, 1).disabled).toBe(false);
-    expect(binButton(panel, 1, 2).disabled).toBe(true);
-    expect(binButton(panel, 1, 3).disabled).toBe(true);
-    expect(binButton(panel, 1, 2).title).toBe('Bank 1, bin 2: no Setup stored');
-  });
-
-  it('sends the bin’s Setup number as a Program Change on the MP1 channel', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 3));
-    const panel = createBinBankPanel(source);
-    binButton(panel, 1, 1).click();
-
-    expect(source.sent).toHaveLength(1);
-    expect(Array.from(source.sent[0])).toEqual([0xc2, 0x0b]);
-    expect(statusOf(panel).textContent).toBe(
-      'MP1 maps channel 3 — bin presses send on channel 3. ' +
-        'Sent channel 3, program 12 (C2 0B) to recall Setup 12. The unit sends no reply; check its display.',
-    );
-  });
-
-  it('uses the user-selected channel when MP1 is 99 (all channels)', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 99));
-    const panel = createBinBankPanel(source);
-    const select = channelSelect(panel);
-    expect(select.disabled).toBe(false);
-    expect(select.value).toBe('1');
-
-    select.value = '8';
-    select.dispatchEvent(new Event('change'));
-    binButton(panel, 1, 1).click();
-
-    expect(source.sent).toHaveLength(1);
-    expect(Array.from(source.sent[0])).toEqual([0xc7, 0x0b]);
-    expect(statusOf(panel).textContent).toBe(
-      'MP1 is 99 (all channels) — bin presses send on the selected channel 8. ' +
-        'Sent channel 8, program 12 (C7 0B) to recall Setup 12. The unit sends no reply; check its display.',
-    );
-  });
-
-  it('keeps the channel pick disabled when MP1 fixes the channel', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 3));
-    const panel = createBinBankPanel(source);
-    expect(channelSelect(panel).disabled).toBe(true);
-  });
-
-  it('honors the initial channel option when the unit is omni', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 99));
-    const panel = createBinBankPanel(source, { channel: 6 });
-    expect(channelSelect(panel).value).toBe('6');
-    binButton(panel, 1, 1).click();
-    expect(Array.from(source.sent[0])).toEqual([0xc5, 0x0b]);
-  });
-
-  it('locks all controls with a busy message while the app is busy, then re-enables', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 3));
-    const panel = createBinBankPanel(source);
-    expect(binButton(panel, 1, 1).disabled).toBe(false);
-
-    source.setBusy(true);
-    expect(allButtons(panel).every((node) => node.disabled)).toBe(true);
-    expect(channelSelect(panel).disabled).toBe(true);
-    expect(statusOf(panel).textContent).toBe(
-      'The app is busy — bin recall is locked until the current operation finishes.',
-    );
-
-    source.setBusy(false);
-    expect(binButton(panel, 1, 1).disabled).toBe(false);
-  });
-
-  it('re-disables on device loss and re-enables when ready again', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 3));
-    const panel = createBinBankPanel(source);
-    expect(binButton(panel, 1, 1).disabled).toBe(false);
-
-    source.setState('device-lost');
-    expect(allButtons(panel).every((node) => node.disabled)).toBe(true);
-    expect(statusOf(panel).textContent).toBe('Connect a unit to recall Setups from bins.');
-
-    source.setState('ready');
-    expect(binButton(panel, 1, 1).disabled).toBe(false);
-  });
-
-  it('drops a stale confirmation on disconnect so it does not reappear', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 3));
-    const panel = createBinBankPanel(source);
-    binButton(panel, 1, 1).click();
-    expect(statusOf(panel).textContent).toContain('Sent channel 3');
-
-    source.setState('device-lost');
-    expect(statusOf(panel).textContent).toBe('Connect a unit to recall Setups from bins.');
-
-    source.setState('ready');
-    expect(statusOf(panel).textContent).toBe(
-      'MP1 maps channel 3 — bin presses send on channel 3.',
-    );
-  });
-
-  it('reports a refused send instead of throwing', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11], 3));
-    source.failSend = true;
-    const panel = createBinBankPanel(source);
-    binButton(panel, 1, 1).click();
-    expect(source.sent).toHaveLength(0);
-    expect(statusOf(panel).textContent).toBe(
-      'The unit is not available to receive the recall — reconnect, or wait for the current operation to finish.',
-    );
-  });
-
-  it('ignores a press on a bin with no valid Setup', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([99], 3));
-    const panel = createBinBankPanel(source);
-    const button = binButton(panel, 1, 1);
-    expect(button.disabled).toBe(true);
-    button.click();
-    expect(source.sent).toHaveLength(0);
-  });
-
-  it('persists nothing across sends (session-only)', () => {
-    const source = new TestSource();
-    source.setState('ready');
-    source.setRaw(image([11, 22, 33], 99));
-    const panel = createBinBankPanel(source);
-    for (const bank of [1, 2, 3]) {
-      for (let bin = 1; bin <= 3; bin++) binButton(panel, bank, bin).click();
+describe('bin editor page', () => {
+  it('renders three banks of ten bins with pickers, selects, one save, and one refresh', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    expect(section.querySelectorAll('.bin-bank-row')).toHaveLength(BIN_BANKS);
+    const pickers = pickersOf(section);
+    expect(pickers).toHaveLength(BIN_BANKS * BINS_PER_BANK);
+    for (const picker of pickers) {
+      expect(picker.options.length).toBe(SETUP_NUMBER_MAX - SETUP_NUMBER_MIN + 1);
     }
-    expect(localStorage.length).toBe(0);
+    // The valid image stores 0..29, which decode as Setup 1..30.
+    expect(pickers.map((picker) => picker.value)).toEqual(
+      Array.from({ length: 30 }, (_, index) => String(index + 1)),
+    );
+    expect(pickers[0]!.getAttribute('aria-label')).toBe('Bank 1, bin 1 Setup');
+    expect(pickers[29]!.getAttribute('aria-label')).toBe('Bank 3, bin 10 Setup');
+    const selects = buttonsWithText(section, 'Select');
+    expect(selects).toHaveLength(30);
+    expect(selects[29]!.getAttribute('aria-label')).toBe('Bank 3, bin 10: Select on unit');
+    expect(buttonsWithText(section, 'Save bins')).toHaveLength(1);
+    expect(buttonsWithText(section, 'Refresh')).toHaveLength(1);
   });
 
-  it('sends through a real MockTransport byte-for-byte', () => {
-    const transport = new MockTransport(); // starts ready
-    // Every bin populated: bin at offset i recalls Setup 12 + i.
-    const source: BinBankRecallSource = {
-      get state() {
-        return transport.state;
-      },
-      busy: false,
-      raw: image(Array.from({ length: 30 }, (_, index) => index + 11), 99),
-      send: (message) => transport.send(message),
-      onChange: (callback) => transport.onState(() => callback()),
-    };
-    const panel = createBinBankPanel(source);
-    binButton(panel, 2, 6).click();
-    expect(transport.sent).toHaveLength(1);
-    expect(Array.from(transport.sent[0])).toEqual([0xc0, 0x1a]);
+  it('locks everything and asks for a connection until the transport is ready', () => {
+    const controller = new FakeBinController('idle', validImage());
+    const section = createBinEditorPage(controller);
+    expect(pickersOf(section).every((picker) => picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Select').every((button) => button.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(true);
+    expect(statusOf(section).textContent).toContain('Connect to the unit');
+    controller.setTransportState('ready');
+    expect(pickersOf(section).every((picker) => !picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Select').every((button) => !button.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(false);
+    expect(statusOf(section).textContent).toContain('channel 1');
+  });
+
+  it('locks everything, including Refresh, while the app is busy', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    controller.setBusy(true);
+    expect(pickersOf(section).every((picker) => picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Select').every((button) => button.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(true);
+    expect(buttonsWithText(section, 'Refresh')[0]!.disabled).toBe(true);
+    expect(statusOf(section).textContent).toContain('busy');
+    controller.setBusy(false);
+    expect(pickersOf(section).every((picker) => !picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(false);
+    expect(buttonsWithText(section, 'Refresh')[0]!.disabled).toBe(false);
+  });
+
+  it('discards unsaved edits when the snapshot stops being current', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    const pickers = pickersOf(section);
+    pickers[0]!.value = '50';
+    pickers[0]!.dispatchEvent(new Event('change'));
+    controller.setRawCurrent(false);
+    controller.setRaw(Uint8Array.from(validImage())); // a current read with the original bins
+    expect(pickers[0]!.value).toBe('1');
+    expect(statusOf(section).textContent).not.toContain('Unsaved bin edits');
+  });
+
+  it('updates the status immediately when a picker changes, dropping stale confirmations', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    const picker = pickersOf(section)[0]!;
+    picker.value = '12';
+    picker.dispatchEvent(new Event('change'));
+    buttonsWithText(section, 'Select')[0]!.click();
+    expect(statusOf(section).textContent).toContain('Sent channel 1, program 12');
+    picker.value = '13';
+    picker.dispatchEvent(new Event('change'));
+    const text = statusOf(section).textContent;
+    expect(text).toContain('Unsaved bin edits');
+    expect(text).not.toContain('Sent');
+  });
+
+  it('does not show a controller error from another operation in the status', () => {
+    const controller = new FakeBinController('ready', validImage());
+    controller.setError('An unrelated read failed.');
+    const section = createBinEditorPage(controller);
+    const text = statusOf(section).textContent;
+    expect(text).not.toContain('failed');
+    expect(text).toContain('channel 1');
+  });
+
+  it('shows a select confirmation instead of an older controller error', () => {
+    const controller = new FakeBinController('ready', validImage());
+    controller.setError('An unrelated read failed.');
+    const section = createBinEditorPage(controller);
+    pickersOf(section)[0]!.value = '12';
+    buttonsWithText(section, 'Select')[0]!.click();
+    const text = statusOf(section).textContent;
+    expect(text).toContain('Sent channel 1, program 12');
+    expect(text).not.toContain('unrelated read failed');
+  });
+
+  it('reports an undecodable read instead of suggesting a read all', () => {
+    const controller = new FakeBinController('ready', imageWithBin(5, 100)); // stored byte 99
+    const section = createBinEditorPage(controller);
+    expect(pickersOf(section).every((picker) => picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(true);
+    const text = statusOf(section).textContent;
+    expect(text).toContain('could not be decoded');
+    expect(text).toContain('Hardware verification');
+    expect(text).not.toContain('No memory snapshot yet');
+  });
+
+  it('keeps editing and saving available with MP1 = 0, disabling only the selects', async () => {
+    const controller = new FakeBinController('ready', imageWithMp1(0));
+    const section = createBinEditorPage(controller);
+    expect(pickersOf(section).every((picker) => !picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(false);
+    expect(buttonsWithText(section, 'Select').every((button) => button.disabled)).toBe(true);
+    expect(statusOf(section).textContent).toContain('MP1 is disabled (0)');
+    pickersOf(section)[0]!.value = '50';
+    buttonsWithText(section, 'Save bins')[0]!.click();
+    await vi.waitFor(() => expect(statusOf(section).textContent).toBe('Bins saved and verified.'));
+  });
+
+  it('sends the picker Setup − 1 on channel 1 when MP1 is 99', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    pickersOf(section)[0]!.value = '12';
+    buttonsWithText(section, 'Select')[0]!.click();
+    expect(controller.sent).toHaveLength(1);
+    expect(Array.from(controller.sent[0]!)).toEqual([0xc0, 12 - 1]);
+    const text = statusOf(section).textContent;
+    expect(text).toContain('channel 1');
+    expect(text).toContain(
+      `Sent channel 1, program 12 (C0 ${(12 - 1).toString(16).toUpperCase().padStart(2, '0')})`,
+    );
+  });
+
+  it('sends the picker Setup − 1 on the MP1 channel when MP1 is 1–16', () => {
+    const controller = new FakeBinController('ready', imageWithMp1(5));
+    const section = createBinEditorPage(controller);
+    pickersOf(section)[0]!.value = '12';
+    buttonsWithText(section, 'Select')[0]!.click();
+    expect(controller.sent).toHaveLength(1);
+    expect(Array.from(controller.sent[0]!)).toEqual([0xc0 + 5 - 1, 12 - 1]);
+    expect(statusOf(section).textContent).toContain('channel 5');
+  });
+
+  it('saves the picker values in one save and confirms', async () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    const pickers = pickersOf(section);
+    pickers[0]!.value = '50';
+    pickers[14]!.value = '7';
+    buttonsWithText(section, 'Save bins')[0]!.click();
+    await vi.waitFor(() => expect(statusOf(section).textContent).toBe('Bins saved and verified.'));
+    expect(controller.saves).toHaveLength(1);
+    const saved = controller.saves[0]!;
+    expect(saved.map((bank) => bank.number)).toEqual([1, 2, 3]);
+    const values = saved.flatMap((bank) => [...bank.setups]);
+    expect(values[0]).toBe(50);
+    expect(values[14]).toBe(7);
+    expect(values[1]).toBe(2); // untouched picker keeps its value
+    expect(pickers[0]!.value).toBe('50');
+    expect(pickers[14]!.value).toBe('7');
+  });
+
+  it('keeps unsaved edits after a failed save and shows the failure', async () => {
+    const controller = new FakeBinController('ready', validImage());
+    controller.saveSucceeds = false;
+    const section = createBinEditorPage(controller);
+    const pickers = pickersOf(section);
+    pickers[0]!.value = '50';
+    buttonsWithText(section, 'Save bins')[0]!.click();
+    await vi.waitFor(() => expect(statusOf(section).textContent).toContain('Save failed'));
+    expect(statusOf(section).textContent).toContain('The unit rejected the write.');
+    expect(statusOf(section).textContent).toContain('Refresh to discard');
+    expect(pickers[0]!.value).toBe('50'); // edits are kept
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(false);
+    expect(buttonsWithText(section, 'Select')[0]!.disabled).toBe(false);
+    buttonsWithText(section, 'Refresh')[0]!.click();
+    expect(statusOf(section).textContent).not.toContain('Save failed');
+    expect(pickers[0]!.value).toBe('1'); // edits are discarded
+  });
+
+  it('keeps unsaved edits when the controller re-emits unchanged bins', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    pickersOf(section)[0]!.value = '50';
+    controller.emit();
+    expect(pickersOf(section)[0]!.value).toBe('50');
+    expect(statusOf(section).textContent).toContain('Unsaved bin edits');
+  });
+
+  it('adopts device values when they change underneath the pickers', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    pickersOf(section)[0]!.value = '50';
+    controller.setRaw(imageWithBin(0, 77));
+    expect(pickersOf(section)[0]!.value).toBe('77');
+  });
+
+  it('discards unsaved edits on Refresh', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    pickersOf(section)[0]!.value = '50';
+    buttonsWithText(section, 'Refresh')[0]!.click();
+    expect(pickersOf(section)[0]!.value).toBe('1');
+    expect(statusOf(section).textContent).not.toContain('Unsaved bin edits');
+  });
+
+  it('treats a stale raw as absent', () => {
+    const controller = new FakeBinController('ready', validImage());
+    const section = createBinEditorPage(controller);
+    expect(pickersOf(section).every((picker) => !picker.disabled)).toBe(true);
+    controller.setRawCurrent(false);
+    expect(pickersOf(section).every((picker) => picker.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Select').every((button) => button.disabled)).toBe(true);
+    expect(buttonsWithText(section, 'Save bins')[0]!.disabled).toBe(true);
+    expect(statusOf(section).textContent).toContain('No memory snapshot yet');
+  });
+
+  it('persists nothing in browser storage', async () => {
+    localStorage.clear();
+    const controller = new FakeBinController('ready', validImage());
+    controller.saveSucceeds = false;
+    const section = createBinEditorPage(controller);
+    const pickers = pickersOf(section);
+    pickers[0]!.value = '50';
+    buttonsWithText(section, 'Select')[0]!.click();
+    pickers[0]!.value = '51';
+    buttonsWithText(section, 'Save bins')[0]!.click();
+    await vi.waitFor(() => expect(statusOf(section).textContent).toContain('Save failed'));
+    expect(localStorage.length).toBe(0);
   });
 });

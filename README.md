@@ -76,6 +76,13 @@ unit ID through the guarded write path. Changing the unit ID requires confirmati
 and a re-probe (a deferred ID change takes effect after a power-cycle, turning
 MIDI IN merge on, and refreshing); if an ID-change write fails, a pre-change
 recovery image is retained for download.
+The bin editor shows the three banks of ten bins with Setup pickers (1–99).
+Per-bin Select on unit sends that Setup as a Program Change on the unit's
+receive-Program-Change channel (MP1), or channel 1 when MP1 = 99, without
+writing memory; Save bins writes all 30 bins through the guarded write path,
+and Refresh discards unsaved edits and re-derives the pickers from the last
+full read. Select on unit is locked when MP1 is disabled (0), the unit is not
+ready, or the app is busy.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
 

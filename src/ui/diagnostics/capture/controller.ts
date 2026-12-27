@@ -31,7 +31,7 @@ import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
 import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
 import { prepareArpListSave } from '../../arp-list-editor';
-import type { ArpNoteList, Instrument, Master, MidiList, Setup } from '../../../model/models';
+import type { ArpNoteList, BinBank, Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -113,8 +113,9 @@ export interface CaptureSnapshot {
    * `true` when `raw` was read from the unit the selected ports currently
    * connect to — `false` after a port change, a device loss, or a re-probe
    * (e.g. after a unit-ID change). Stays `true` only until the next
-   * successful full read. Recall views (the bin-bank grid) must treat a
-   * stale `raw` as absent; downloads and editors keep showing it.
+   * successful full read. The bin-bank editor must treat a stale `raw` as
+   * absent (its Select-on-unit actions target the unit the ports connect to);
+   * downloads and the other editors keep showing it.
    */
   readonly rawCurrent: boolean;
   /** The hex view of `raw` (formatted rows); `null` with no read yet. */
@@ -484,6 +485,47 @@ export class CaptureController {
       }, original);
       const unitId = this.transport.unitId;
       if (unitId === null) throw new RangeError('A stable unit ID is required for Instrument saves.');
+      const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
+      this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
+      await writeRegionImage(this.transport, original, next, unitId, {
+        gate: this.writeGate, deviceKey, scope: 'ordinary-save', mp2: unitId, verifyImage: true,
+      });
+      this.lastRaw = next;
+      return true;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** Save all 30 bins through the ordinary-save gated and verified path. */
+  async saveBinBanks(binBanks: readonly BinBank[]): Promise<boolean> {
+    if (this.busy) return false;
+    if (this.lastRaw === null) {
+      this.lastError = 'Read the device before saving.';
+      this.emit();
+      return false;
+    }
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit before saving.';
+      this.emit();
+      return false;
+    }
+    this.busy = true;
+    this.lastError = null;
+    this.emit();
+    try {
+      const original = Uint8Array.from(this.lastRaw);
+      const memory = decodeDeviceMemory(original);
+      const next = encodeDeviceMemory({
+        ...memory,
+        binBanks: binBanks.map(bank => ({ number: bank.number, setups: [...bank.setups] })),
+      }, original);
+      const unitId = this.transport.unitId;
+      if (unitId === null) throw new RangeError('A stable unit ID is required for bin saves.');
       const deviceKey = `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
       this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
       await writeRegionImage(this.transport, original, next, unitId, {
