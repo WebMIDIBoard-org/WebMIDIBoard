@@ -356,12 +356,14 @@ export function createImportExportPage(
   function renderMappings(records: readonly TransferRecord[]): void {
     mapping.replaceChildren();
     midiDestination.hidden = true;
-    destinationModeLabel.hidden = records.length === 0 || records.some(record => record.category === 'master');
+    const hasMappableRecords = records.some(record => record.category !== 'master');
+    destinationModeLabel.hidden = !hasMappableRecords;
     pendingDestinations = new Map();
     const memory = controller.snapshot.raw ? decodeDeviceMemory(controller.snapshot.raw) : null;
     if (!memory) return;
     const reserved = new Set<string>();
     for (const record of records) {
+      if (record.category === 'master') continue;
       const target = destinationMode.value === 'source'
         ? { number: record.number, bank: record.bank }
         : recommendedDestination(memory, record, reserved);
@@ -369,7 +371,7 @@ export function createImportExportPage(
       if (record.category === 'setup' || record.category === 'instrument') reserved.add(key);
       mapping.append(destinationSelect(record, target));
     }
-    mapping.prepend(destinationModeLabel);
+    if (hasMappableRecords) mapping.prepend(destinationModeLabel);
     if (pendingMidiNotes) {
       midiDestination.hidden = false;
       midiBank.value = 'main';
