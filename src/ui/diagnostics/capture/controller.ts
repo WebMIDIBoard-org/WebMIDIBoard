@@ -48,19 +48,22 @@ import {
  * The WebMIDI-shaped control surface the page drives. A deployed page passes
  * the `WebMidiTransport`; local `?mock` passes the dev `MockBoardTransport`,
  * which implements the same surface. The members beyond the plain
- * `MidiTransport` (`connect`, the port methods, `unitId`) are the WebMIDI
+ * `MidiTransport` (`connect`, the port methods, unit IDs) are the WebMIDI
  * additions both implementations expose.
  */
 export interface CaptureTransport extends MidiTransport {
   connect(): Promise<void>;
   /** The probed SysEx unit ID — `null` until a probe has confirmed it. */
   readonly unitId: number | null;
+  /** The requested SysEx unit ID, or `null` for Any unit. */
+  readonly selectedUnitId: number | null;
   readonly selectedInputId: string | null;
   readonly selectedOutputId: string | null;
   listInputPorts(): MidiPortInfo[];
   listOutputPorts(): MidiPortInfo[];
   selectInput(id: string): void;
   selectOutput(id: string): void;
+  selectUnitId(unitId: number | null): void;
   onPorts(callback: () => void): () => void;
 }
 
@@ -79,6 +82,7 @@ export interface CaptureSnapshot {
   readonly transportState: MidiTransportState;
   readonly transportStatus: string;
   readonly unitId: number | null;
+  readonly selectedUnitId: number | null;
   readonly unitIdText: string;
   readonly inputPorts: MidiPortInfo[];
   readonly outputPorts: MidiPortInfo[];
@@ -88,6 +92,7 @@ export interface CaptureSnapshot {
   readonly busy: boolean;
   readonly canConnect: boolean;
   readonly canSelectPorts: boolean;
+  readonly canSelectUnitId: boolean;
   readonly canRead: boolean;
   readonly canDownload: boolean;
   readonly verificationReady: boolean;
@@ -229,6 +234,7 @@ export class CaptureController {
       transportState: state,
       transportStatus: transportStatusText(state, this.transport.unitId),
       unitId: this.transport.unitId,
+      selectedUnitId: this.transport.selectedUnitId,
       unitIdText: unitIdText(this.transport.unitId),
       inputPorts: this.transport.listInputPorts(),
       outputPorts: this.transport.listOutputPorts(),
@@ -237,6 +243,14 @@ export class CaptureController {
       busy: this.busy,
       canConnect: state === 'idle' || state === 'denied',
       canSelectPorts: !this.busy && sessionActive,
+      canSelectUnitId: !this.busy && (
+        state === 'idle' ||
+        state === 'denied' ||
+        state === 'awaiting-ports' ||
+        state === 'probing' ||
+        state === 'ready' ||
+        state === 'device-lost'
+      ),
       canRead: !this.busy && state === 'ready',
       canDownload: this.lastRaw !== null && !this.busy,
       verificationReady: this.verificationBackup !== null && state === 'ready' && !this.busy,
@@ -290,6 +304,14 @@ export class CaptureController {
     this.verificationBackup = null;
     this.clearRestorePreBackup();
     this.transport.selectOutput(id);
+    this.emit();
+  }
+
+  selectUnitId(unitId: number | null): void {
+    this.imageStale = true;
+    this.verificationBackup = null;
+    this.clearRestorePreBackup();
+    this.transport.selectUnitId(unitId);
     this.emit();
   }
 

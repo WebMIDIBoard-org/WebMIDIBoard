@@ -315,15 +315,21 @@ function fakePort(
 }
 
 /** An in-memory `PortMemory` that records every save. */
-function fakePortMemory(initial: PortSelection | null = null) {
-  let stored: PortSelection | null = initial;
+function fakePortMemory(initial: Partial<PortSelection> | null = null) {
+  let stored: PortSelection | null = initial
+    ? {
+        inputId: initial.inputId ?? null,
+        outputId: initial.outputId ?? null,
+        unitId: initial.unitId ?? null,
+      }
+    : null;
   const saves: PortSelection[] = [];
   return {
     saves,
     load: () => stored,
     save: (selection: PortSelection) => {
-      stored = { inputId: selection.inputId, outputId: selection.outputId };
-      saves.push({ inputId: stored.inputId, outputId: stored.outputId });
+      stored = { ...selection };
+      saves.push({ ...stored });
     },
   } as PortMemory & { saves: PortSelection[] };
 }
@@ -523,8 +529,8 @@ describe('port persistence', () => {
     t.selectInput('in-1');
     t.selectOutput('out-1');
     expect(memory.saves).toEqual([
-      { inputId: 'in-1', outputId: null },
-      { inputId: 'in-1', outputId: 'out-1' },
+      { inputId: 'in-1', outputId: null, unitId: null },
+      { inputId: 'in-1', outputId: 'out-1', unitId: null },
     ]);
     t.close();
   });
@@ -544,6 +550,57 @@ describe('port persistence', () => {
     expect(t.selectedInputId).toBe('in-1');
     expect(t.selectedOutputId).toBe('out-1');
     expect(seen).toEqual(['requesting', 'awaiting-ports', 'probing', 'ready']);
+    t.close();
+  });
+
+  it('probes only the selected unit and restores that choice from memory', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const memory = fakePortMemory({
+      inputId: 'in-1',
+      outputId: 'out-1',
+      unitId: 0x32,
+    });
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: memory,
+      probeTimeoutMs: 50,
+    });
+    await t.connect();
+
+    expect(t.selectedUnitId).toBe(0x32);
+    expect(b.sent[0]).toEqual(Array.from(buildRead(0x201f, 1, 0x32)));
+    a.fireMessage(probeReply(0x10));
+    expect(t.state).toBe('probing');
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    expect(t.unitId).toBe(0x32);
+    t.close();
+  });
+
+  it('allows choosing a specific ID before requesting MIDI access', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const memory = fakePortMemory({ inputId: 'in-1', outputId: 'out-1' });
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({ environment: fakeEnvironment(fn), portMemory: memory });
+
+    t.selectUnitId(0x32);
+    expect(memory.saves).toEqual([{ inputId: 'in-1', outputId: 'out-1', unitId: 0x32 }]);
+    await t.connect();
+    expect(t.selectedInputId).toBe('in-1');
+    expect(t.selectedOutputId).toBe('out-1');
+    expect(b.sent[0]).toEqual(Array.from(buildRead(0x201f, 1, 0x32)));
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    t.close();
+  });
+
+  it('rejects wildcard and out-of-range values as explicit unit selections', () => {
+    const t = new WebMidiTransport({ environment: fakeEnvironment(undefined) });
+    expect(() => t.selectUnitId(0)).toThrow(RangeError);
+    expect(() => t.selectUnitId(0x80)).toThrow(RangeError);
     t.close();
   });
 
@@ -671,6 +728,28 @@ describe('probe', () => {
     await t.connect();
     t.selectInput('in-1');
     t.selectOutput('out-1');
+    expect(t.state).toBe('probing');
+    await vi.waitFor(() => expect(t.state).toBe('awaiting-ports'));
+    expect(t.unitId).toBeNull();
+    t.close();
+  });
+
+  it('clears the confirmed ID when a selected-unit probe times out', async () => {
+    const a = fakePort('in-1');
+    const b = fakePort('out-1');
+    const { fn } = fakeRequestMIDIAccess('granted', { inputs: [a.port], outputs: [b.port] });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: fakePortMemory(),
+      probeTimeoutMs: 50,
+    });
+    await t.connect();
+    t.selectInput('in-1');
+    t.selectOutput('out-1');
+    a.fireMessage(probeReply(0x32));
+    expect(t.state).toBe('ready');
+    t.selectUnitId(0x33);
+    expect(t.unitId).toBeNull();
     expect(t.state).toBe('probing');
     await vi.waitFor(() => expect(t.state).toBe('awaiting-ports'));
     expect(t.unitId).toBeNull();
