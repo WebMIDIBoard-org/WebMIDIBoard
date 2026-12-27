@@ -6,10 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Let users select a specific SysEx Unit ID (`$01`–`$7F`) alongside MIDI input
-  and output ports before probing; Any unit retains the `$00` wildcard. Remember
-  the selection per site so multiple MIDIBoards on a shared MIDI path can be
-  addressed independently.
 - Scope every browser storage key by the deployment base path
   (`siteStorageKey()` in `src/site-storage-key.ts`): production
   (`/WebMIDIBoard/`) keeps its existing key names unchanged, while other
@@ -57,6 +53,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add a Master editor with receive Program Change guidance, explicit saves,
   unit-ID change confirmation, re-probe and pending power-cycle handling, and
   retained recovery image on failed ID-change writes.
+- Let users select a specific SysEx Unit ID (`$01`–`$7F`) alongside MIDI input
+  and output ports before probing; Any unit retains the `$00` wildcard. Remember
+  the selection per site so multiple MIDIBoards on a shared MIDI path can be
+  addressed independently.
 
 - Lock the Arpeggiator Note List and MIDI List editors for the whole save
   operation: both list pickers, every input, the channel-1 status helpers
