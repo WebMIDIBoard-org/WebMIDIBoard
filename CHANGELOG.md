@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Scope every browser storage key by the deployment base path
+  (`siteStorageKey()` in `src/site-storage-key.ts`): production
+  (`/WebMIDIBoard/`) keeps its existing key names unchanged, while other
+  copies of the site on the same origin — the `WebMIDIBoard-dev` test site —
+  get keys suffixed with their base path, so saved state (port selection,
+  write gate, pending recovery) can no longer cross between the two sites.
+- Publishing flow: contributors fork and pull from `dev`, opening pull
+  requests into `dev` (squash-merged); production ships from `main` through
+  release-team `dev`-to-`main` pull requests merged with a merge commit. A
+  new `WebMIDIBoard-org/WebMIDIBoard-dev` repository builds the current `dev`
+  tip on demand to <https://webmidiboard-org.github.io/WebMIDIBoard-dev/> for
+  team hardware testing. CI now runs on `dev` as well, the Pages build runs
+  only for this repository on `main`, a new Branch policy check rejects pull
+  requests into `main` from any branch but this repository's own `dev`, and
+  `CODEOWNERS` routes code review to the `maintainers` team and `.github/` to
+  the `release` team. Issue forms label new issues `needs-triage`, and blank
+  issues are disabled.
 - Add a session-only Program Change sender to the shell: pick a channel
   (1–16) and a program number (1–128) and send the exact two-byte message
   (`C0H + channel − 1`, `program − 1`) into the unit's MIDI IN. With MIDI

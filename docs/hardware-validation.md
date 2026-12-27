@@ -10,9 +10,10 @@ A full read contains the unit’s settings and can be saved for analysis.
 2. Leave **Memory Protect ON**. Connect the cables in both directions.
    - Interface **MIDI OUT** goes to MIDIBOARD **MIDI IN**.
    - MIDIBOARD **MIDI OUT** goes to interface **MIDI IN**.
-3. Open the [capture page](https://webmidiboard-org.github.io/WebMIDIBoard/)
-   in a desktop browser that supports Web MIDI. Note the app version and commit
-   shown in the page footer. The site runs the build deployed from `main`.
+3. Open the [capture page](https://webmidiboard-org.github.io/WebMIDIBoard-dev/)
+   on the test site in a desktop browser that supports Web MIDI. Note the app
+   version and commit shown in the page footer. The test site runs the build
+   the WebMIDIBoard-dev repository made from the current `dev` tip.
 4. Select the interface under **Input port** and **Output port**. Click
    **Connect** and allow MIDI access if asked. Wait for the page to show the
    unit ID.
@@ -75,7 +76,7 @@ unless the check calls for them and you have a recovery plan.
 
 ## Automated hardware verification
 
-Open **Hardware verification** from the published site's main navigation.
+Open **Hardware verification** from the test site's main navigation.
 Connect only the intended MIDIBOARD to the selected MIDI ports. Keep it idle
 and powered on. MIDI writes may bypass Memory Protect. The test temporarily
 changes global settings, including the SysEx unit ID.

@@ -71,8 +71,19 @@ The test suite runs with Vitest and **needs no hardware and no MIDI device**. Al
 
 ### Hardware testing
 
-Run source-derived checks and the fake-transport tests first. For physical
-behavior, follow the [hardware capture guide](docs/hardware-validation.md).
+Run source-derived checks and the fake-transport tests first. WebMIDI SysEx
+works only from a deployed HTTPS site, so physical behavior is checked on the
+[test site](https://webmidiboard-org.github.io/WebMIDIBoard-dev/), which the
+**Deploy dev preview** workflow in the
+[WebMIDIBoard-dev](https://github.com/WebMIDIBoard-org/WebMIDIBoard-dev)
+repository builds from the current `dev` tip.
+
+The test site is the live editor, so it writes to real hardware. Back up the
+device before testing there, and finish a pending device recovery on the site
+where it started: recovery state is saved per site, so a recovery begun on one
+site is not visible from the other.
+
+For physical behavior, follow the [hardware capture guide](docs/hardware-validation.md).
 It includes automated record and master verification, guarded recovery and the report location.
 Verification uses 256-byte reads and still rejects malformed replies.
 Write eligibility and pending recovery are tracked per selected MIDI port pair
@@ -80,11 +91,17 @@ and saved unit ID; preserve that connection and matching backup for recovery.
 After a hardware run, retain the uniquely named download and use
 `npm run review:verification -- <path-to-report.json>` to check that report.
 See the [report guide](docs/hardware-verification/README.md) for agent handoff.
-Include diagnostic traces with failed hardware reports. Device dumps and logs may be committed.
+Include diagnostic traces with failed hardware reports. Real device dumps and
+logs may be committed after checking that they contain no secrets,
+credentials, or personal data.
 
 ## Deployment
 
-Merging to `main` is what ships the site. The [Deploy to GitHub Pages](.github/workflows/pages.yml) workflow runs on every push to `main`: it typechecks and runs the test suite, builds the site with the commit stamp, validates the build (`check:dist`), smoke tests it in headless Chrome, and then deploys `dist/` to <https://webmidiboard-org.github.io/WebMIDIBoard/>.
+Production ships from `main`. The [Deploy to GitHub Pages](.github/workflows/pages.yml) workflow runs on every push to `main`: it typechecks and runs the test suite, builds the site with the commit stamp, validates the build (`check:dist`), smoke tests it in headless Chrome, and then deploys `dist/` to <https://webmidiboard-org.github.io/WebMIDIBoard/>.
+
+Releases are pull requests from `dev` to `main`, opened and merged only by the release team, always with a merge commit — never squash. Update the version and `CHANGELOG.md` in `dev` first, then create the tag after the site deploys. Urgent fixes also go through `dev`.
+
+The `dev` branch deploys nothing by itself. Team members exercise it on the [test site](https://webmidiboard-org.github.io/WebMIDIBoard-dev/), which the **Deploy dev preview** workflow in the [WebMIDIBoard-dev](https://github.com/WebMIDIBoard-org/WebMIDIBoard-dev) repository builds on demand from the current `dev` tip.
 
 To re-run the deployment manually, use the **Run workflow** button on the workflow's page in the repository's **Actions** tab.
 
@@ -94,8 +111,8 @@ One-time setup (maintainer): the repository's **Settings → Pages → Source** 
 
 ### Branches
 
-- Never push directly to `main` — a merge deploys the site.
-- Create a branch from `main` with a descriptive name. Maintainer branches use the `work/<short-description>` form; `fix/...` and `feat/...` are equally fine from a fork.
+- `dev` is the working branch and `main` is the release branch. Never push directly to either — changes land only through pull requests.
+- Fork the repository and work from `dev`. Open a pull request into `dev` from a feature branch with a descriptive name (maintainer branches use the `work/<short-description>` form; `fix/...` and `feat/...` are equally fine); for a small change you may open it straight from your fork. Pull requests into `dev` are squash-merged.
 
 ### Commits
 
@@ -109,14 +126,14 @@ Types in use: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`. Keep one
 
 ### Pull requests
 
-Open a pull request against `main` using the [pull request template](.github/PULL_REQUEST_TEMPLATE.md), and reference related issues with `Closes #<number>`. Before opening (or force-pushing) a pull request, it should:
+Open a pull request against `dev` using the [pull request template](.github/PULL_REQUEST_TEMPLATE.md), and reference related issues with `Closes #<number>`. Before opening (or force-pushing) a pull request, it should:
 
 - [ ] pass `npm run typecheck`
 - [ ] pass `npm test`
 - [ ] pass `npx markdownlint-cli2 "**/*.md"` (and `actionlint` if you touched `.github/workflows/`)
 - [ ] include a `CHANGELOG.md` entry under `[Unreleased]` for any user-visible change
 - [ ] update [README.md](README.md), this file, and [AGENTS.md](AGENTS.md) together if a command or behavior changed
-- [ ] contain no secrets or personal data, including any real device memory or settings
+- [ ] contain no secrets, credentials, or personal data (a real device dump or log that has none of those may be committed)
 
 Keep pull requests focused on a single change where possible, and respond to review feedback promptly.
 
