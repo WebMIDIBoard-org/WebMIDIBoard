@@ -1,5 +1,5 @@
 # Fallback owner for all content.
-* @seanrutsch
+*           @WebMIDIBoard-org/maintainers
 
 # Repository infrastructure and automation.
-.github/ @seanrutsch
+/.github/   @WebMIDIBoard-org/release

@@ -1,6 +1,7 @@
 // Backup and write eligibility for live device operations.
 // Eligibility is scoped: a diagnostic opt-in never enables ordinary saves.
 
+import { siteStorageKey } from '../site-storage-key';
 import { nvrsumMatches, REGION_SIZE } from '../sysex';
 import { V3_KMSI_OFFSET } from './read-all';
 
@@ -52,7 +53,7 @@ export interface WriteGateState {
   storageAvailable: boolean;
 }
 
-export const WRITE_GATE_STORAGE_KEY = 'webmidiboard.write-gate.v1';
+export const WRITE_GATE_STORAGE_KEY = siteStorageKey('webmidiboard.write-gate.v1');
 
 function isStorage(value: unknown): value is WriteGateStorage {
   if (!value || typeof value !== 'object') return false;

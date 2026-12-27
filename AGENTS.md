@@ -15,7 +15,7 @@ The repository today contains the distribution infrastructure (toolchain, GitHub
 3. **Pages-safe code.** The app is served from the `/WebMIDIBoard/` base on GitHub Pages:
    - build asset URLs from `import.meta.env.BASE_URL` or relative paths — never absolute `/...` URLs;
    - make no network requests at runtime — the production build embeds a CSP meta tag with `connect-src 'none'`; no external CDNs, fonts, or analytics;
-   - wrap browser storage access (localStorage, IndexedDB) in try/catch; the app must work with storage unavailable;
+   - name every browser storage key with `siteStorageKey()` from `src/site-storage-key.ts`; wrap browser storage access (localStorage, IndexedDB) in try/catch; the app must work with storage unavailable;
    - keep `data-app-ready="true"` on the `#app` root element after init — the CI smoke test asserts on it.
 
 ## MIDI testing reality
@@ -23,7 +23,7 @@ The repository today contains the distribution infrastructure (toolchain, GitHub
 WebMIDI SysEx does not work from `localhost` or `file://` — only from a secure HTTPS origin. So:
 
 - all MIDI behavior is tested in-repo against the `FakeTransport` (intended `src/transport` module) and captured replay logs — never against a real device in unit tests or CI;
-- `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on the deployed site, which means merging to `main` first;
+- `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on a deployed site — team members use the test site at <https://webmidiboard-org.github.io/WebMIDIBoard-dev/>, built from the current `dev` tip by the **Deploy dev preview** workflow in `WebMIDIBoard-org/WebMIDIBoard-dev`; it is the live editor and writes to real hardware, so back up the device before testing there;
 
 ## Commands
 
@@ -41,7 +41,7 @@ WebMIDI SysEx does not work from `localhost` or `file://` — only from a secure
 | Lint all Markdown (must pass before committing) | `npx markdownlint-cli2 "**/*.md"` |
 | Lint workflow files (if you touch `.github/workflows/`) | `actionlint` (CI runs it; install locally via Homebrew) |
 
-CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, tests, build, `check:dist`, and the headless smoke test. `.github/workflows/pages.yml` does the same on pushes to `main` (and manual dispatch), then deploys `dist/` to the Pages site.
+CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, tests, build, `check:dist`, and the headless smoke test. `.github/workflows/pages.yml` does the same for this repository on `refs/heads/main` (push or manual dispatch from `main`), then deploys `dist/` to the Pages site; other branches and any other copy of this repository build nothing.
 
 ## Repository layout
 
@@ -97,15 +97,17 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 - never write to the device without first taking a full backup and validating it;
 - restrict test writes to selected scratch records and the guarded master test or recovery flow;
 - stop and report on any unexpected device reply — do not retry blindly;
+- finish a pending device recovery on the site where it started — recovery state is saved per site, so the test site and the production site do not share it;
 - Device memory and diagnostic traces may be included in reports, tests and documentation.
 
 ## Workflow
 
-- Work on a `work/...` branch and open a pull request against `main`; never commit or push directly to `main` — a merge deploys the site.
+- Work from `dev` on a `work/...` branch and open a pull request into `dev`, which is squash-merged; never commit or push directly to `main` or `dev`.
+- `main` is release-only: a release is a `dev` → `main` pull request opened and merged by the release team with a merge commit, never squash. Update the version and `CHANGELOG.md` in `dev` first, then tag after the site deploys. Urgent fixes also go through `dev`.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, ...) with one purpose per commit, kept small and reviewable; content, doc fixes, and `CHANGELOG.md` updates go in separate commits.
 - Update `README.md`, `CONTRIBUTING.md`, this file, and `CHANGELOG.md` (`[Unreleased]`) together whenever commands or behavior change.
 - Done = the checks pass: `npm run typecheck`, `npm test`, `npx markdownlint-cli2 "**/*.md"` (and `actionlint` if workflow files were touched); PR bodies use plain Markdown — no raw angle-bracket tags.
-- Do not commit secrets, credentials, or personal data (real device names, user settings).
+- Do not commit secrets, credentials, or personal data (real device names, user settings). Real device dumps and logs may be committed after checking that they contain none of those.
 
 ## Verification reports
 

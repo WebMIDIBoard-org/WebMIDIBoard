@@ -8,6 +8,8 @@
 // missing or blocked (private mode, a restrictive embed) the app works,
 // it simply asks the user to pick the ports again.
 
+import { siteStorageKey } from '../site-storage-key';
+
 /** The remembered choice; either or both may be absent. */
 export interface PortSelection {
   inputId: string | null;
@@ -25,7 +27,7 @@ export interface PortMemory {
 }
 
 /** localStorage key; the trailing version lets a future schema migrate. */
-export const PORT_MEMORY_KEY = 'webmidiboard.transport.ports.v1';
+export const PORT_MEMORY_KEY = siteStorageKey('webmidiboard.transport.ports.v1');
 
 /**
  * A `PortMemory` backed by `localStorage`. Access is captured once and every
