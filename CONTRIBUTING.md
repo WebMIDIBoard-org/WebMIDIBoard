@@ -106,9 +106,9 @@ credentials, or personal data.
 
 Production ships from `main`. The [Deploy to GitHub Pages](.github/workflows/pages.yml) workflow runs on every push to `main`: it typechecks and runs the test suite, builds the site with the commit stamp, validates the build (`check:dist`), smoke tests it in headless Chrome, and then deploys `dist/` to <https://webmidiboard-org.github.io/WebMIDIBoard/>.
 
-Releases are pull requests from `dev` to `main`, opened and merged only by the release team, always with a merge commit — never squash. Update the version and `CHANGELOG.md` in `dev` first, then create the tag after the site deploys. Urgent fixes also go through `dev`.
+Releases are pull requests from `dev` to `main`, opened and merged only by the release team, always with a merge commit — never squash. For releases, open the dev to main PR and stop. A release team member merges it. Never use --admin. Update the version and `CHANGELOG.md` in `dev` first, then create the tag after the site deploys. Urgent fixes also go through `dev`.
 
-The `dev` branch deploys nothing by itself. Team members exercise it on the [test site](https://webmidiboard-org.github.io/WebMIDIBoard-dev/), which the **Deploy dev preview** workflow in the [WebMIDIBoard-dev](https://github.com/WebMIDIBoard-org/WebMIDIBoard-dev) repository builds on demand from the current `dev` tip.
+Every push to `dev` automatically updates the [test site](https://webmidiboard-org.github.io/WebMIDIBoard-dev/): the **Update dev site** workflow records the new commit, then the **Deploy dev preview** workflow in the [WebMIDIBoard-dev](https://github.com/WebMIDIBoard-org/WebMIDIBoard-dev) repository builds it. Team members can also force a rebuild manually.
 
 To re-run the deployment manually, use the **Run workflow** button on the workflow's page in the repository's **Actions** tab.
 
