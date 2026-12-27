@@ -58,6 +58,8 @@ Parameter schema tests compare field ranges and offsets with the layout data
 and check independent storage examples, including split Instrument mode and map
 flags. Destination tests cover logical CC offsets and special values.
 Setup tempo boundaries are also covered.
+WebMIDI transport tests cover wildcard and selected-unit probes, while port
+memory tests verify the selected unit ID persists alongside the port pair.
 Record and full-memory codec tests cover record lengths, stored bytes, round
 trips, bin-bank assignments, checksum handling and unchanged-byte preservation.
 Backup format tests cover raw binary, SysEx and versioned JSON round trips,

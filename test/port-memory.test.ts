@@ -51,7 +51,7 @@ describe('localStoragePortMemory()', () => {
     vi.stubGlobal('localStorage', fakeStorage().storage);
     const memory = localStoragePortMemory();
     expect(memory.load()).toBeNull();
-    const choice: PortSelection = { inputId: 'in-1', outputId: 'out-1' };
+    const choice: PortSelection = { inputId: 'in-1', outputId: 'out-1', unitId: null };
     memory.save(choice);
     expect(memory.load()).toEqual(choice);
   });
@@ -60,14 +60,14 @@ describe('localStoragePortMemory()', () => {
     const { storage, store } = fakeStorage();
     vi.stubGlobal('localStorage', storage);
     const memory = localStoragePortMemory();
-    memory.save({ inputId: 'in-1', outputId: null });
-    expect(store.get(PORT_MEMORY_KEY)).toBe('{"inputId":"in-1","outputId":null}');
+    memory.save({ inputId: 'in-1', outputId: null, unitId: 0x32 });
+    expect(store.get(PORT_MEMORY_KEY)).toBe('{"inputId":"in-1","outputId":null,"unitId":50}');
   });
 
   it('ignores an empty choice on save (nothing worth remembering)', () => {
     const { storage, store } = fakeStorage();
     vi.stubGlobal('localStorage', storage);
-    localStoragePortMemory().save({ inputId: null, outputId: null });
+    localStoragePortMemory().save({ inputId: null, outputId: null, unitId: null });
     expect(store.size).toBe(0);
   });
 
@@ -85,21 +85,35 @@ describe('localStoragePortMemory()', () => {
     expect(localStoragePortMemory().load()).toEqual({
       inputId: null,
       outputId: 'out-1',
+      unitId: null,
     });
+  });
+
+  it('loads legacy entries without a unit ID and ignores invalid IDs', () => {
+    const { storage, store } = fakeStorage();
+    vi.stubGlobal('localStorage', storage);
+    store.set(PORT_MEMORY_KEY, JSON.stringify({ inputId: 'in-1', outputId: null }));
+    expect(localStoragePortMemory().load()).toEqual({
+      inputId: 'in-1',
+      outputId: null,
+      unitId: null,
+    });
+    store.set(PORT_MEMORY_KEY, JSON.stringify({ inputId: null, outputId: null, unitId: 0 }));
+    expect(localStoragePortMemory().load()).toBeNull();
   });
 
   it('survives a storage that throws on get and on set', () => {
     const { storage } = fakeStorage({ failGet: true, failSet: true });
     vi.stubGlobal('localStorage', storage);
     const memory = localStoragePortMemory();
-    expect(() => memory.save({ inputId: 'in-1', outputId: null })).not.toThrow();
+    expect(() => memory.save({ inputId: 'in-1', outputId: null, unitId: null })).not.toThrow();
     expect(memory.load()).toBeNull();
   });
 
   it('is inert (never throws, always forgets) when localStorage is absent', () => {
     vi.stubGlobal('localStorage', undefined);
     const memory = localStoragePortMemory();
-    expect(() => memory.save({ inputId: 'in-1', outputId: null })).not.toThrow();
+    expect(() => memory.save({ inputId: 'in-1', outputId: null, unitId: null })).not.toThrow();
     expect(memory.load()).toBeNull();
   });
 
@@ -107,8 +121,8 @@ describe('localStoragePortMemory()', () => {
     const { storage, store } = fakeStorage();
     vi.stubGlobal('localStorage', storage);
     const memory = localStoragePortMemory('my-custom-key');
-    memory.save({ inputId: null, outputId: 'out-9' });
-    expect(store.get('my-custom-key')).toBe('{"inputId":null,"outputId":"out-9"}');
-    expect(memory.load()).toEqual({ inputId: null, outputId: 'out-9' });
+    memory.save({ inputId: null, outputId: 'out-9', unitId: null });
+    expect(store.get('my-custom-key')).toBe('{"inputId":null,"outputId":"out-9","unitId":null}');
+    expect(memory.load()).toEqual({ inputId: null, outputId: 'out-9', unitId: null });
   });
 });

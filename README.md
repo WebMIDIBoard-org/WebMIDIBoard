@@ -18,6 +18,13 @@ Connect a standard 5-pin DIN MIDI cable in each direction:
 - **MIDI interface OUT → MIDIBoard MIDI IN**
 - **MIDIBoard MIDI OUT → MIDI interface IN**
 
+When connecting, choose the MIDI input and output ports and the SysEx Unit ID.
+Leave **Any unit (wildcard)** selected to connect as before, or select a
+specific ID (`$01`–`$7F`) to choose one MIDIBoard when multiple units share the
+same MIDI path. The app remembers the unit ID with the port choices for this
+site. Because `$00` is the wildcard, a board configured as `$00` cannot be
+uniquely targeted; assign it a nonzero ID to distinguish it from other units.
+
 You can leave the unit's physical **Memory Protect** switch ON for read-only use; it does not stop the app from reading the unit.
 
 ## Safety

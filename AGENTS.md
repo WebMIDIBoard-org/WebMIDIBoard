@@ -55,7 +55,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/ui/import-export.ts` | Import/export controls; record imports are staged into the guarded Backup & restore flow. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/backup-formats.ts` | Validated import/export for raw binary, SysEx and versioned JSON full-memory backups. |
-| `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
+| `src/transport/` | WebMIDI access (`WebMidiTransport`) with selectable SysEx Unit ID, scripted `MockTransport`, session log + wire tap + replay, per-browser port and unit-ID memory. |
 | `src/verification/` | Source-derived record probes, guarded master checks and recovery, backup preparation, acknowledged writes, and report runner. |
 | `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes and decoded memory view). |
 | `src/model/` | Typed device-memory models and schema-based range validation. |

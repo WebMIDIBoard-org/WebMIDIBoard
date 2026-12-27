@@ -51,6 +51,15 @@ export function createCapturePage(
 
   const inputSelect = element('select', { attrs: { id: 'capture-input' } });
   const outputSelect = element('select', { attrs: { id: 'capture-output' } });
+  const unitIdSelect = element('select', { attrs: {
+    id: 'capture-unit-id',
+    'aria-label': 'SysEx Unit ID',
+  } });
+  unitIdSelect.append(element('option', { text: 'Any unit (wildcard)', attrs: { value: '' } }));
+  for (let unitId = 1; unitId <= 0x7f; unitId += 1) {
+    const hex = unitId.toString(16).toUpperCase().padStart(2, '0');
+    unitIdSelect.append(element('option', { text: `$${hex}`, attrs: { value: String(unitId) } }));
+  }
   const connectButton = element('button', { text: 'Connect' });
   const transportStatus = element('p', {
     className: 'capture-status',
@@ -84,6 +93,8 @@ export function createCapturePage(
     inputSelect,
     labelFor('Output port', 'capture-output'),
     outputSelect,
+    labelFor('SysEx Unit ID', 'capture-unit-id'),
+    unitIdSelect,
     connectButton,
   );
   const readRow = element('div', { className: 'capture-row' });
@@ -258,6 +269,8 @@ export function createCapturePage(
       !snapshot.canSelectPorts,
       outputKey,
     );
+    unitIdSelect.value = snapshot.selectedUnitId === null ? '' : String(snapshot.selectedUnitId);
+    unitIdSelect.disabled = !snapshot.canSelectUnitId;
     connectButton.disabled = !snapshot.canConnect || snapshot.busy;
     closeButton.disabled = !snapshot.canClose;
     readButton.disabled = !snapshot.canRead || snapshot.busy;
@@ -297,6 +310,14 @@ export function createCapturePage(
     if (!id) return;
     try {
       controller.selectOutput(id);
+    } catch {
+      controller.refresh();
+    }
+  });
+  unitIdSelect.addEventListener('change', () => {
+    const selected = unitIdSelect.value;
+    try {
+      controller.selectUnitId(selected === '' ? null : Number(selected));
     } catch {
       controller.refresh();
     }
