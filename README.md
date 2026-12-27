@@ -86,6 +86,14 @@ Lists and Arpeggiator lists can be truncated, edited in a dialog, or rejected.
 Imported records are merged into the latest full-memory read and handed to
 Backup & restore, which still requires a fresh pre-restore backup and explicit
 confirmation before any hardware write.
+
+The bin editor shows the three banks of ten bins with Setup pickers (1–99).
+Per-bin Select on unit sends that Setup as a Program Change on the unit's
+receive-Program-Change channel (MP1), or channel 1 when MP1 = 99, without
+writing memory; Save bins writes all 30 bins through the guarded write path,
+and Refresh discards unsaved edits and re-derives the pickers from the last
+full read. Select on unit is locked when MP1 is disabled (0), the unit is not
+ready, or the app is busy.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
 

@@ -10,8 +10,7 @@ import { createInstrumentEditorPage } from './ui/instrument-editor';
 import { createMidiListEditorPage } from './ui/midi-list-editor';
 import { createArpListEditorPage } from './ui/arp-list-editor';
 import { createMasterEditorPage } from './ui/master-editor';
-import { createProgramChangePanel } from './ui/program-change';
-import { createBinBankPanel } from './ui/bin-banks';
+import { createBinEditorPage } from './ui/bin-banks';
 import { createImportExportPage } from './ui/import-export';
 
 const app = document.getElementById('app');
@@ -41,33 +40,10 @@ if (app) {
   const arpListEditor = createArpListEditorPage(controller);
   home.append(instrumentEditor, midiListEditor, arpListEditor);
   home.append(createMasterEditorPage(controller));
+  home.append(createBinEditorPage(controller));
   const diagnostics = createCapturePage(transport, { isMock: useMock, controller, verification: true });
   const backup = createBackupPage(controller);
   const importExport = createImportExportPage(controller, () => { window.location.hash = '#/backup'; });
-  const programChange = createProgramChangePanel({
-    get state() {
-      return controller.snapshot.transportState;
-    },
-    get busy() {
-      return controller.snapshot.busy;
-    },
-    send: (message) => controller.sendProgramChange(message),
-    onChange: (callback) => controller.onChange(callback),
-  });
-  const binBanks = createBinBankPanel({
-    get state() {
-      return controller.snapshot.transportState;
-    },
-    get busy() {
-      return controller.snapshot.busy;
-    },
-    get raw() {
-      const snapshot = controller.snapshot;
-      return snapshot.rawCurrent ? snapshot.raw : null;
-    },
-    send: (message) => controller.sendProgramChange(message),
-    onChange: (callback) => controller.onChange(callback),
-  });
   const footer = document.createElement('footer');
   footer.id = 'version-footer';
   footer.replaceChildren(versionFooterText());
@@ -98,7 +74,7 @@ if (app) {
   window.addEventListener('beforeunload', (event) => {
     if (controller.snapshot.busy) { event.preventDefault(); event.returnValue = ''; }
   });
-  app.replaceChildren(nav, connectionStatus, programChange, binBanks, home, importExport, backup, diagnostics, footer);
+  app.replaceChildren(nav, connectionStatus, home, importExport, backup, diagnostics, footer);
   controller.refresh();
   navigate();
   app.setAttribute('data-app-ready', 'true');

@@ -1,366 +1,424 @@
-// Session-only bin-bank recall grid (plan R28).
+// Bin-bank editor (replaces the session-only recall grid of plan R28).
 //
 // The MIDIBoard's three banks of bin buttons are one-press Setup shortcuts
-// (docs/editing-capabilities.md §3.7): each bin stores a 0-origin Setup
-// number in the first 30 bytes of the $2000 region (`MB_STORAGE.A:BANKS`),
-// and `MB_EDIT.A:BINADR`/`BNKEFB` address a bin as `BANKS + (bank−1)×10 +
-// (bin−1)`, adding 1 to the stored byte for the Setup number.
+// (docs/editing-capabilities.md §3.7): each bin stores a Setup number
+// 1–99 (the stored byte is `setup − 1`) in the first 30 bytes of the $2000
+// region, and the unit adds 1 for display and selection.
 //
-// This grid recalls a bin the way a sequencer does: it resolves the bin to
-// its stored Setup number and sends that number as a two-byte Program
-// Change into the unit's MIDI IN. `MB_IOSUBS.A:MDIIN5` (and `MCVPCH`/
-// `MINXPN` with MIDI IN on) treats a Program Change whose data byte is
-// 0–99 — on the channel Master Parameter 1 (MP1) maps, or on any channel
-// when MP1 = 99 — as "select Setup = data + 1". MP1 = 0 disables remote
-// Setup change entirely.
+// This editor shows every bin with a Setup picker and offers:
 //
-// Recall is separate from memory writes: the bin bytes and MP1 are *read*
-// from the most recent full read, and only Program Changes go out on the
-// wire. Nothing here persists (no localStorage) and no SysEx write happens.
-// There is no direct MIDI bin-select command; the Program Change *is* the
-// recall.
+//   - **Save bins** — writes all 30 bins in one guarded, full-image-verified
+//     ordinary-save (`CaptureController.saveBinBanks`), the same gated path
+//     the other editors use;
+//   - **Refresh** — discards unsaved edits and re-derives the pickers from
+//     the most recent full read;
+//   - **Select on unit** (one per bin) — sends the bin's Setup number as a
+//     two-byte Program Change (data byte `setup − 1`) into the unit's MIDI
+//     IN on the channel its receive-Program-Change setting (MP1) maps, or
+//     channel 1 when MP1 = 99 (all channels). This is session-only: no
+//     memory write, no browser storage.
+//
+// Editing and saving work whenever a snapshot has been read and the unit is
+// connected; MP1 only gates Select on unit (MP1 = 0 disables remote Setup
+// change entirely). If MP1 was saved or restored from this app, the user
+// must power-cycle the unit and turn MIDI IN (merge) on before selecting.
+// Unsaved picker edits survive failed saves and controller updates; they are
+// also discarded when the snapshot stops being current (a port change, device
+// loss, or re-probe), because they may then target a different unit. Refresh
+// is the other way to discard them.
 
-import type { MidiTransportState } from '../transport';
-import { TransportStateError } from '../transport';
+import { decodeDeviceMemory } from '../codec/memory';
+import type { BinBank } from '../model/models';
 import {
-  MIDI_CHANNEL_MAX,
-  MIDI_CHANNEL_MIN,
   buildProgramChangeMessage,
   isSendableTransportState,
   programChangeDescription,
 } from './program-change';
+import type { CaptureSnapshot } from './diagnostics/capture/controller';
 
-/** Three bin banks (`MIDIBORD.A:NBANKS`; displayed 1–3). */
+/** Three bin banks (panel `BANK 1/2/3`; `MIDIBORD.A:NBANKS`). */
 export const BIN_BANKS = 3;
 
-/** Ten bins per bank (`MB_EDIT.A:BNKEFPI` upper limit; displayed 1–10). */
+/** Ten bins per bank (`MB_EDIT.A:BNKEFPI` upper limit). */
 export const BINS_PER_BANK = 10;
-
-/** The bin block is the first 30 bytes of the $2000 region (`MB_STORAGE.A:BANKS`). */
-export const BIN_BANK_BYTES = BIN_BANKS * BINS_PER_BANK;
-
-/** MP1 (`MRSCHAN`, Master Parameter 1) sits immediately after the bins. */
-export const MP1_OFFSET = BIN_BANK_BYTES;
 
 /** The unit stores Setups 1–99 (`MIDIBORD.A:NSETUPS`; `MVTOSU` comment). */
 export const SETUP_NUMBER_MIN = 1;
 export const SETUP_NUMBER_MAX = 99;
 
 /**
- * One cell of the bin-bank grid, in the unit's layout: bin `bin` of bank
- * `bank` is the byte at region offset `(bank−1)×10 + (bin−1)`.
+ * The 30 bins of a device image, decoded 1-origin (the firmware adds 1 to
+ * the stored byte): `null` without a snapshot, or when the last read does
+ * not decode as valid device memory.
  */
-export interface BinBankCell {
-  /** 1-origin bank number, 1–3. */
-  readonly bank: number;
-  /** 1-origin bin number, 1–10. */
-  readonly bin: number;
-  /** The stored 0-origin byte, or `null` without a memory snapshot. */
-  readonly stored: number | null;
-  /**
-   * The 1-origin Setup number the bin recalls (`stored + 1`), or `null`
-   * when the stored byte names no Setup: `stored ≥ 99` would be Setup 100
-   * or higher, and the unit stores only 99 Setups.
-   */
-  readonly setup: number | null;
+export interface BinBankView {
+  readonly bins: readonly BinBank[] | null;
+  /** MP1 (receive Program Change mapping) from the decoded Master record. */
+  readonly mp1: number | null;
 }
 
 /**
- * The 1-origin Setup number a stored bin byte names (the firmware adds 1),
- * or `null` when it names no Setup (`stored ≥ 99` ⇒ Setup 100+, unavailable).
- * @throws {RangeError} on a non-integer byte or a value outside `0–255`.
+ * Decode the 30 bins and MP1 from a full read, tolerating a bad image:
+ * a read with an invalid checksum or an out-of-range bin byte (stored ≥ 99
+ * would name Setup 100+) yields `null` values instead of crashing a render.
  */
-export function setupNumberFromStored(stored: number): number | null {
-  if (!Number.isInteger(stored) || stored < 0 || stored > 255) {
-    throw new RangeError(`A bin byte must be an integer 0–255, got ${stored}`);
+export function binViewFromRaw(raw: Uint8Array | null): BinBankView {
+  if (raw === null) return { bins: null, mp1: null };
+  try {
+    const memory = decodeDeviceMemory(raw);
+    return {
+      bins: memory.binBanks.map(bank => ({ number: bank.number, setups: [...bank.setups] })),
+      mp1: memory.master.params.MP1,
+    };
+  } catch {
+    return { bins: null, mp1: null };
   }
-  const setup = stored + 1;
-  return setup >= SETUP_NUMBER_MIN && setup <= SETUP_NUMBER_MAX ? setup : null;
 }
 
 /**
- * The 30 bin cells of a device image, in bank-major order (bank 1, bins
- * 1–10, then bank 2, then bank 3). With no image every cell carries
- * `null` — the mapping is *unknown*, which the UI must not display as
- * "empty bins".
- */
-export function binBankCells(image: Uint8Array | null): readonly BinBankCell[] {
-  const cells: BinBankCell[] = [];
-  for (let bank = 1; bank <= BIN_BANKS; bank++) {
-    for (let bin = 1; bin <= BINS_PER_BANK; bin++) {
-      const offset = (bank - 1) * BINS_PER_BANK + (bin - 1);
-      const stored = image !== null && offset < image.length ? image[offset] : null;
-      const setup = stored === null ? null : setupNumberFromStored(stored);
-      cells.push({ bank, bin, stored, setup });
-    }
-  }
-  return cells;
-}
-
-/**
- * Read MP1 (Master Parameter 1 — receive Program Change mapping) from a
- * device image: the byte after the 30 bin bytes. `null` means the mapping
- * is unknown (no snapshot yet), which is distinct from MP1 = 0 (disabled).
- */
-export function mp1FromImage(image: Uint8Array | null): number | null {
-  if (image === null || image.length <= MP1_OFFSET) {
-    return null;
-  }
-  return image[MP1_OFFSET];
-}
-
-/**
- * The channel to send a bin recall on, from the unit's MP1 value:
- * - `0` disables remote Setup change — `null`, nothing can recall;
+ * The channel a per-bin **Select on unit** uses, from the unit's MP1:
+ * - `0` disables remote Setup change → `null`;
  * - `1–16` is that exact channel;
- * - `99` (all channels) falls back to the user-selected channel.
- * @throws {RangeError} on a non-integer MP1, an undocumented MP1 value, or
- *   a selected channel outside `MIDI_CHANNEL_MIN`–`MIDI_CHANNEL_MAX`.
+ * - `99` (all channels) falls back to channel 1;
+ * - any other (undocumented) byte → `null`.
  */
-export function recallChannel(mp1: number, selected: number): number | null {
+export function selectChannel(mp1: number): number | null {
   if (!Number.isInteger(mp1)) {
     throw new RangeError(`MP1 must be an integer, got ${mp1}`);
   }
-  if (mp1 === 0) {
-    return null;
-  }
-  if (mp1 >= MIDI_CHANNEL_MIN && mp1 <= MIDI_CHANNEL_MAX) {
-    return mp1;
-  }
-  if (mp1 !== 99) {
-    throw new RangeError(`MP1 ${mp1} is not a documented receive Program Change mapping`);
-  }
-  if (!Number.isInteger(selected) || selected < MIDI_CHANNEL_MIN || selected > MIDI_CHANNEL_MAX) {
-    throw new RangeError(
-      `Selected channel must be an integer ${MIDI_CHANNEL_MIN}–${MIDI_CHANNEL_MAX}, got ${selected}`,
-    );
-  }
-  return selected;
+  if (mp1 === 0) return null;
+  if (mp1 >= 1 && mp1 <= 16) return mp1;
+  if (mp1 === 99) return 1;
+  return null;
 }
 
-/**
- * The narrow surface the grid needs from the capture controller: transport
- * state, the app busy flag, the current image, a wire send, and a change
- * subscription. (The controller's own `onChange` hands a snapshot; the
- * extra argument is ignored here.) Depends on this interface rather than
- * the whole controller so tests can use a double.
- */
-export interface BinBankRecallSource {
-  /** The transport state; recall requires `ready`. */
-  readonly state: MidiTransportState;
-  /** `true` while the app has an operation in flight (connect, read, write, or restore). */
+/** The inputs that decide the editor's status line and disabled states. */
+export interface BinEditorStatusInput {
+  /** `true` while the app has an operation in flight. */
   readonly busy: boolean;
-  /** The most recent full read — the 8192-byte image — or `null` until one succeeds. */
-  readonly raw: Uint8Array | null;
-  /** Queue the message to the unit. @throws {TransportStateError} when `busy` or not `ready`. */
-  send(message: Uint8Array): void;
-  /** Subscribe to state/busy/snapshot changes; returns the unsubscribe. */
-  onChange(callback: () => void): () => void;
+  /** `true` once the probe has confirmed the unit. */
+  readonly ready: boolean;
+  /** `true` when a snapshot exists and decodes to the 30 bins. */
+  readonly hasBins: boolean;
+  /** The decoded MP1, or `null` without a decodable snapshot. */
+  readonly mp1: number | null;
+  /** The last operation failure from the controller, or `null` when healthy. */
+  readonly error: string | null;
+  /** `true` when any picker differs from the last device-known value. */
+  readonly unsaved: boolean;
+  /** The last Select-on-unit confirmation line, or `null`. */
+  readonly lastSent: string | null;
 }
 
-export interface BinBankPanelOptions {
-  /** Channel (1–16) used when the unit's MP1 = 99 (all channels); default 1. */
-  channel?: number;
-}
-
-const disconnectedText = 'Connect a unit to recall Setups from bins.';
 const busyText =
-  'The app is busy — bin recall is locked until the current operation finishes.';
+  'The app is busy — bin editing and selects are locked until the current operation finishes.';
+const disconnectedText =
+  'Connect to the unit to edit and save bins, or to select Setups.';
 const noSnapshotText =
   'No memory snapshot yet — read the unit (Hardware verification → Read all) to map its bins.';
+const undecodableText =
+  "The last read could not be decoded, so bins cannot be edited. Check the unit's memory on the " +
+    'Hardware verification page.';
 
-/**
- * `recallChannel` without its documented-value strictness: a byte the unit
- * holds that is neither `0`, `1–16`, nor `99` resolves to `null` (disabled)
- * instead of throwing, so a corrupted image cannot crash a render.
- */
-function safeRecallChannel(mp1: number, selected: number): number | null {
-  try {
-    return recallChannel(mp1, selected);
-  } catch {
-    return null;
+/** The one-line status text for the editor; the pure core of the panel. */
+export function binEditorStatusText(input: BinEditorStatusInput): string {
+  if (input.busy) return busyText;
+  if (!input.ready) return disconnectedText;
+  if (!input.hasBins || input.mp1 === null) return noSnapshotText;
+  if (input.error !== null) {
+    return (
+      `Last operation failed — ${input.error} Unsaved bin edits are kept; try again, ` +
+        'or press Refresh to discard them.'
+    );
   }
-}
-
-/** The status line for a source and selected channel; the pure core of the panel. */
-export function binBankStatusText(
-  source: Pick<BinBankRecallSource, 'state' | 'busy' | 'raw'>,
-  selected: number,
-  lastSent: string | null,
-): string {
-  if (source.busy) {
-    return busyText;
+  if (input.mp1 === 0) {
+    return (
+      'MP1 is disabled (0) — the unit will not change Setup on a received Program Change, so ' +
+      'Select on unit is locked. Bins can still be edited and saved; set MP1 in the Master editor to enable selects.'
+    );
   }
-  if (!isSendableTransportState(source.state)) {
-    return disconnectedText;
+  if (input.mp1 > 16 && input.mp1 !== 99) {
+    return (
+      `MP1 is ${input.mp1}, an undocumented value — Select on unit is disabled. ` +
+        'Bins can still be edited and saved.'
+    );
   }
-  const mp1 = mp1FromImage(source.raw);
-  if (mp1 === null) {
-    return noSnapshotText;
-  }
-  const channel = safeRecallChannel(mp1, selected);
-  if (channel === null) {
-    if (mp1 === 0) {
-      return (
-        'MP1 is disabled (0) — the unit will not change Setup on a received Program Change. ' +
-        'Set MP1 in the Master editor to enable bin recall.'
-      );
-    }
-    return `MP1 is ${mp1}, an undocumented value — bin recall is disabled.`;
-  }
+  const channel = selectChannel(input.mp1);
   const mapping =
-    mp1 === 99
-      ? `MP1 is 99 (all channels) — bin presses send on the selected channel ${channel}.`
-      : `MP1 maps channel ${mp1} — bin presses send on channel ${mp1}.`;
-  return lastSent === null ? mapping : `${mapping} ${lastSent}`;
+    input.mp1 === 99
+      ? 'MP1 is 99 (all channels) — Select on unit sends on channel 1.'
+      : `MP1 maps channel ${input.mp1} — Select on unit sends on channel ${input.mp1}.`;
+  let text = mapping;
+  if (input.unsaved) text += ' Unsaved bin edits are kept until you Save bins or Refresh.';
+  if (input.lastSent !== null) text += ` ${input.lastSent}`;
+  return text;
 }
 
 /**
- * The shell-level bin-bank recall grid: three rows of ten buttons (one per
- * bin) plus a channel pick used only when the unit's MP1 = 99. A bin is
- * pressable only while the unit is `ready`, the app is not busy, a memory
- * snapshot maps it to a real Setup, and MP1 is not disabled. Pressing a bin
- * sends that Setup number as a Program Change; the grid itself writes no
- * memory and persists nothing.
+ * The narrow surface the editor needs from the capture controller. The
+ * controller implements it directly; tests may substitute a double.
  */
-export function createBinBankPanel(
-  source: BinBankRecallSource,
-  options: BinBankPanelOptions = {},
-): HTMLElement {
+export interface BinEditorController {
+  readonly snapshot: CaptureSnapshot;
+  /** Subscribe to snapshot changes; returns the unsubscribe. */
+  onChange(callback: (snapshot: CaptureSnapshot) => void): () => void;
+  /** Queue the message to the unit. @throws {TransportStateError} when `busy` or not `ready`. */
+  sendProgramChange(message: Uint8Array): void;
+  /** Save all 30 bins through the ordinary-save gated write path. */
+  saveBinBanks(binBanks: readonly BinBank[]): Promise<boolean>;
+}
+
+/**
+ * The editor-page bin bank editor: three rows of ten cells, each with a Setup
+ * picker (1–99) and a **Select on unit** button, plus one **Save bins** and
+ * one **Refresh** button and a status line. Mounted on the Editor page.
+ * Nothing here persists in the browser.
+ */
+export function createBinEditorPage(controller: BinEditorController): HTMLElement {
   const section = document.createElement('section');
   section.id = 'bin-banks';
+  section.className = 'capture';
   section.insertAdjacentHTML(
     'afterbegin',
     '<h2>Bin Banks</h2>' +
-      '<p>One-press Setup recall: each bin stores a Setup number. Pressing a bin sends that number ' +
-      'as a Program Change into the unit’s MIDI IN, so the unit selects that Setup. Nothing is written to memory or saved. ' +
-      'If MP1 was saved or restored from this app, power-cycle the unit, then turn MIDI IN (merge) on, before using bins.</p>',
+      '<p>Each bin stores a Setup number (1–99). Edit the Setup in any bins, then <strong>Save bins</strong> ' +
+      'writes all 30 bins to the unit in one guarded, verified write. <strong>Select on unit</strong> sends a bin’s ' +
+      'Setup (as Program Change <code>setup − 1</code>) into the unit’s MIDI IN on the channel its receive-Program-Change ' +
+      'setting (MP1) maps — channel 1 when MP1 is 99 (all channels) — without writing any memory. ' +
+      'The app saves nothing in your browser.</p>' +
+      '<p>If MP1 was saved or restored from this app, power-cycle the unit and turn MIDI IN (merge) on ' +
+      'before using Select on unit.</p>',
   );
 
-  const channelSelect = document.createElement('select');
-  channelSelect.setAttribute('aria-label', 'Send channel (used when MP1 is 99, all channels)');
-  channelSelect.replaceChildren(
-    ...Array.from(
-      { length: MIDI_CHANNEL_MAX - MIDI_CHANNEL_MIN + 1 },
-      (_, index) => {
-        const channel = MIDI_CHANNEL_MIN + index;
-        const node = document.createElement('option');
-        node.value = String(channel);
-        node.textContent = String(channel);
-        return node;
-      },
-    ),
-  );
-  const optionChannel =
-    options.channel !== undefined
-      && Number.isInteger(options.channel)
-      && options.channel >= MIDI_CHANNEL_MIN
-      && options.channel <= MIDI_CHANNEL_MAX
-      ? options.channel
-      : MIDI_CHANNEL_MIN;
-  channelSelect.value = String(optionChannel);
-
+  const pickers: HTMLSelectElement[] = new Array(BIN_BANKS * BINS_PER_BANK);
+  const selectButtons: HTMLButtonElement[] = new Array(BIN_BANKS * BINS_PER_BANK);
   const rows: HTMLDivElement[] = [];
-  const buttons: HTMLButtonElement[] = new Array<HTMLElement>(
-    BIN_BANKS * BINS_PER_BANK,
-  ).map(() => null as unknown as HTMLButtonElement);
-  for (let bank = 1; bank <= BIN_BANKS; bank++) {
+  for (let bank = 1; bank <= BIN_BANKS; bank += 1) {
     const row = document.createElement('div');
     row.className = 'bin-bank-row';
     const label = document.createElement('span');
     label.textContent = `Bank ${bank}`;
     row.append(label);
     rows.push(row);
-    for (let bin = 1; bin <= BINS_PER_BANK; bin++) {
+    for (let bin = 1; bin <= BINS_PER_BANK; bin += 1) {
+      const index = (bank - 1) * BINS_PER_BANK + bin - 1;
+      const cell = document.createElement('span');
+      cell.className = 'bin-cell';
+      const binLabel = document.createElement('span');
+      binLabel.textContent = String(bin);
+      const picker = document.createElement('select');
+      picker.value = '1';
+      picker.setAttribute('aria-label', `Bank ${bank}, bin ${bin} Setup`);
+      picker.addEventListener('change', () => {
+        // An edit is the user's intent: drop any stale select confirmation
+        // or failure note and recompute the status now, so the "Unsaved bin
+        // edits" line appears without an unrelated render.
+        lastSent = null;
+        errorNote = null;
+        render();
+      });
+      picker.replaceChildren(
+        ...Array.from(
+          { length: SETUP_NUMBER_MAX - SETUP_NUMBER_MIN + 1 },
+          (_, offset) => {
+            const node = document.createElement('option');
+            node.value = String(SETUP_NUMBER_MIN + offset);
+            node.textContent = String(SETUP_NUMBER_MIN + offset);
+            return node;
+          },
+        ),
+      );
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = String(bin);
-      button.addEventListener('click', () => pressCell((bank - 1) * BINS_PER_BANK + bin - 1));
-      row.append(button);
-      buttons[(bank - 1) * BINS_PER_BANK + bin - 1] = button;
+      button.textContent = 'Select';
+      button.setAttribute('aria-label', `Bank ${bank}, bin ${bin}: Select on unit`);
+      button.addEventListener('click', () => selectCell(index));
+      cell.append(binLabel, picker, button);
+      row.append(cell);
+      pickers[index] = picker;
+      selectButtons[index] = button;
     }
   }
 
+  const saveButton = document.createElement('button');
+  saveButton.type = 'button';
+  saveButton.textContent = 'Save bins';
+  saveButton.addEventListener('click', () => {
+    void saveClicked();
+  });
+  const refreshButton = document.createElement('button');
+  refreshButton.type = 'button';
+  refreshButton.textContent = 'Refresh';
+  refreshButton.addEventListener('click', () => refreshClicked());
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   status.id = 'bin-bank-status';
 
-  const selectedChannel = (): number => {
-    const value = Number(channelSelect.value);
-    return Number.isInteger(value) && value >= MIDI_CHANNEL_MIN && value <= MIDI_CHANNEL_MAX
-      ? value
-      : MIDI_CHANNEL_MIN;
+  /** The 30 bins last seen in the device image; `null` until a read decodes. */
+  let base: readonly BinBank[] | null = null;
+  let lastSent: string | null = null;
+  let errorNote: string | null = null;
+
+  const pickerValues = (): number[] =>
+    pickers.map((picker) => Number(picker.value));
+
+  const baseValues = (): number[] | null =>
+    base === null ? null : base.flatMap((bank) => [...bank.setups]);
+
+  const unsaved = (): boolean => {
+    const known = baseValues();
+    const current = pickerValues();
+    return known !== null && current.some((value, index) => value !== known[index]);
   };
+
+  const currentBins = (): BinBank[] => {
+    const values = pickerValues();
+    const banks: BinBank[] = [];
+    for (let bank = 1; bank <= BIN_BANKS; bank += 1) {
+      banks.push({
+        number: bank,
+        setups: values.slice((bank - 1) * BINS_PER_BANK, bank * BINS_PER_BANK),
+      });
+    }
+    return banks;
+  };
+
+  /** Adopt device-known bin values into the pickers (discards local edits). */
+  function applyBins(bins: readonly BinBank[]): void {
+    bins.forEach((bank) => {
+      bank.setups.forEach((setup, bin) => {
+        const index = (bank.number - 1) * BINS_PER_BANK + bin;
+        const picker = pickers[index];
+        if (picker !== undefined && picker.value !== String(setup)) picker.value = String(setup);
+      });
+    });
+  }
 
   const render = (): void => {
-    const cells = binBankCells(source.raw);
-    const mp1 = mp1FromImage(source.raw);
-    const channel = mp1 === null ? null : safeRecallChannel(mp1, selectedChannel());
-    const sendable = isSendableTransportState(source.state) && !source.busy;
-    if (!sendable) {
-      delete status.dataset.note;
-      delete status.dataset.error;
+    const snapshot = controller.snapshot;
+    const ready = isSendableTransportState(snapshot.transportState);
+    const view = binViewFromRaw(snapshot.rawCurrent ? snapshot.raw : null);
+    if (!snapshot.rawCurrent) {
+      // The snapshot no longer belongs to the unit the ports connect to, so
+      // the pickers and any select confirmation may target a different unit:
+      // drop both so the next current read overwrites every picker. A failed
+      // save keeps the snapshot current, so it does not hit this branch.
+      base = null;
+      lastSent = null;
     }
-    channelSelect.disabled = !sendable || (mp1 !== null && mp1 !== 99);
-    cells.forEach((cell, index) => {
-      const button = buttons[index];
-      button.disabled = !sendable || channel === null || cell.setup === null;
-      const description =
-        cell.setup === null
-          ? cell.stored === null
-            ? `Bank ${cell.bank}, bin ${cell.bin}: bin mapping unknown`
-            : `Bank ${cell.bank}, bin ${cell.bin}: no Setup stored`
-          : `Bank ${cell.bank}, bin ${cell.bin}: recall Setup ${cell.setup}`;
-      button.title = description;
-      button.setAttribute('aria-label', description);
+    if (view.bins !== null && (base === null || !binsEqual(view.bins, base))) {
+      base = view.bins;
+      errorNote = null;
+      applyBins(base);
+    }
+    const channel = selectChannel(view.mp1 ?? 0);
+    const editable = view.bins !== null && ready && !snapshot.busy;
+    const selectable = editable && channel !== null;
+    for (const picker of pickers) picker.disabled = !editable;
+    saveButton.disabled = !editable;
+    refreshButton.disabled = snapshot.busy;
+    selectButtons.forEach((button) => {
+      button.disabled = !selectable;
     });
+    const undecodable =
+      snapshot.rawCurrent && snapshot.raw !== null && view.bins === null && ready && !snapshot.busy;
     status.textContent =
-      status.dataset.error ?? binBankStatusText(source, selectedChannel(), status.dataset.note ?? null);
+      errorNote ??
+      (undecodable
+        ? undecodableText
+        : binEditorStatusText({
+            busy: snapshot.busy,
+            ready,
+            hasBins: view.bins !== null,
+            mp1: view.mp1,
+            error: null,
+            unsaved: unsaved(),
+            lastSent,
+          }));
   };
 
-  const pressCell = (index: number): void => {
-    const cell = binBankCells(source.raw)[index];
-    if (cell === undefined || cell.setup === null) return;
-    const mp1 = mp1FromImage(source.raw);
-    const channel = mp1 === null ? null : safeRecallChannel(mp1, selectedChannel());
-    if (channel === null) return;
+  function selectCell(index: number): void {
+    const snapshot = controller.snapshot;
+    if (snapshot.busy || !isSendableTransportState(snapshot.transportState)) return;
+    const view = binViewFromRaw(snapshot.rawCurrent ? snapshot.raw : null);
+    const channel = selectChannel(view.mp1 ?? 0);
+    const setup = Number(pickers[index]!.value);
+    if (channel === null || pickers[index] === null || Number.isNaN(setup)) {
+      errorNote = 'Select on unit is locked — see the status line for why.';
+      render();
+      return;
+    }
     let message: Uint8Array;
     try {
-      message = buildProgramChangeMessage(channel, cell.setup);
+      message = buildProgramChangeMessage(channel, setup);
     } catch (error) {
-      delete status.dataset.note;
-      status.dataset.error =
-        error instanceof RangeError
-          ? 'Invalid Setup number — this bin cannot be recalled.'
-          : 'Could not recall this bin.';
+      errorNote = error instanceof RangeError
+        ? `Invalid Setup number — bank ${(index / BINS_PER_BANK + 1) | 0}, bin ${index % BINS_PER_BANK + 1} cannot be selected.`
+        : 'Could not select this bin.';
       render();
       return;
     }
     try {
-      source.send(message);
-    } catch (error) {
-      delete status.dataset.note;
-      status.dataset.error =
-        error instanceof TransportStateError
-          ? 'The unit is not available to receive the recall — reconnect, or wait for the current operation to finish.'
-          : 'Could not send the recall.';
+      controller.sendProgramChange(message);
+    } catch {
+      errorNote =
+        'The unit is not available to receive the select — reconnect, or wait for the current operation to finish.';
       render();
       return;
     }
-    delete status.dataset.error;
-    status.dataset.note = `Sent ${programChangeDescription(channel, cell.setup)} to recall Setup ${cell.setup}. The unit sends no reply; check its display.`;
+    errorNote = null;
+    lastSent =
+      `Sent ${programChangeDescription(channel, setup)} to select Setup ${setup}. ` +
+      'The unit sends no reply; check its display.';
     render();
-  };
+  }
 
-  channelSelect.addEventListener('change', () => {
-    delete status.dataset.note;
-    delete status.dataset.error;
+  async function saveClicked(): Promise<void> {
+    if (saveButton.disabled) return;
+    lastSent = null;
+    errorNote = null;
+    const saved = await controller.saveBinBanks(currentBins());
+    if (saved) {
+      lastSent = null;
+      status.textContent = 'Bins saved and verified.';
+    } else {
+      errorNote =
+        `Save failed — ${controller.snapshot.error ?? 'the write was blocked.'} ` +
+        'Unsaved bin edits are kept; try again, or press Refresh to discard them.';
+      render(); // the pickers keep their edits
+    }
+  }
+
+  function refreshClicked(): void {
+    lastSent = null;
+    errorNote = null;
+    const view = binViewFromRaw(controller.snapshot.rawCurrent ? controller.snapshot.raw : null);
+    if (view.bins !== null) {
+      base = view.bins;
+      applyBins(base);
+    }
+    render();
+  }
+
+  const unsubscribe = controller.onChange(() => {
+    // Controller updates may carry a new image; keep the user's picker edits
+    // unless the device's own bin values changed underneath them. Do not
+    // clear errorNote here: a save or select failure must stay visible until
+    // the user saves again, refreshes, selects successfully, edits a picker,
+    // or new bins are adopted.
     render();
   });
+  void unsubscribe;
 
-  source.onChange(render);
-
-  section.append(channelSelect, ...rows, status);
+  section.append(...rows, saveButton, refreshButton, status);
   render();
   return section;
+}
+
+/** Whether two decoded bin views hold the same 30 Setup numbers. */
+function binsEqual(left: readonly BinBank[], right: readonly BinBank[]): boolean {
+  const leftValues = left.flatMap(bank => [...bank.setups]);
+  const rightValues = right.flatMap(bank => [...bank.setups]);
+  if (leftValues.length !== rightValues.length) return false;
+  return leftValues.every((value, index) => value === rightValues[index]);
 }
