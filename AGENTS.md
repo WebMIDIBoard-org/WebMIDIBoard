@@ -15,7 +15,7 @@ The repository today contains the distribution infrastructure (toolchain, GitHub
 3. **Pages-safe code.** The app is served from the `/WebMIDIBoard/` base on GitHub Pages:
    - build asset URLs from `import.meta.env.BASE_URL` or relative paths — never absolute `/...` URLs;
    - make no network requests at runtime — the production build embeds a CSP meta tag with `connect-src 'none'`; no external CDNs, fonts, or analytics;
-   - wrap browser storage access (localStorage, IndexedDB) in try/catch; the app must work with storage unavailable;
+   - name every browser storage key with `siteStorageKey()` from `src/site-storage-key.ts`; wrap browser storage access (localStorage, IndexedDB) in try/catch; the app must work with storage unavailable;
    - keep `data-app-ready="true"` on the `#app` root element after init — the CI smoke test asserts on it.
 
 ## MIDI testing reality
