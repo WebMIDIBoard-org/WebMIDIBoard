@@ -245,7 +245,9 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     if (await controller.saveInstrument(saved)) {
       base = cloneInstrument(saved); draft = cloneInstrument(saved); numberSelect.value = String(target);
       registry.register(instrumentDraftKey(saved.bank, target), `${saved.bank} ${target}`, saved);
-      status.textContent = `Saved as ${saved.bank === 'main' ? 'Main' : 'Aux'} ${target}.`;
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? `Staged as ${saved.bank === 'main' ? 'Main' : 'Aux'} ${target}. Press Write changes to apply it to the device.`
+        : `Saved as ${saved.bank === 'main' ? 'Main' : 'Aux'} ${target}.`;
       render(controller.snapshot);
     } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
   });
@@ -258,7 +260,9 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
       const key = instrumentDraftKey(draft.bank, draft.number);
       registry.commit(key, draft);
       base = cloneInstrument(draft);
-      status.textContent = affected.length ? `Saved. Affected Setups: ${affected.join(', ')}.` : 'Instrument saved.';
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? `Instrument staged${affected.length ? `. Affected Setups: ${affected.join(', ')}` : ''}. Press Write changes to apply it to the device.`
+        : affected.length ? `Saved. Affected Setups: ${affected.join(', ')}.` : 'Instrument saved.';
     } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
   });
   refresh.addEventListener('click', () => void controller.readAll());

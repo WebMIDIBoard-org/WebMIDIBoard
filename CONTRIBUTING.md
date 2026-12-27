@@ -68,6 +68,8 @@ round trips; these checks remain offline and do not require hardware.
 Setup codec tests also cover rejection of invalid item relationships and splits.
 Model tests also cover parameter boundaries, banked references and memory shapes.
 Cross-field tests cover Setup edits and incomplete deletion context.
+Editor controller tests also cover staged writes, explicit apply/discard, and
+undo/redo against the mock board without hardware.
 The diagnostic catalog remains separate.
 
 The test suite runs with Vitest and **needs no hardware and no MIDI device**. All device-facing behavior is tested through a `FakeTransport` (an in-process stand-in for the WebMIDI transport) and captured replay fixtures, never against a real unit — in unit tests or in CI. `npm test` runs the whole suite once; `npm run test:watch` re-runs it on change.

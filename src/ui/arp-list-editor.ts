@@ -494,7 +494,9 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
       base = cloneArpList(saving);
       discard.disabled = true;
       save.disabled = true;
-      status.textContent = 'Arp list saved.';
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? 'Arp list staged. Press Write changes to apply it to the device.'
+        : 'Arp list saved.';
     } else {
       status.textContent = controller.snapshot.error ?? 'Arp list save failed or was blocked.';
     }

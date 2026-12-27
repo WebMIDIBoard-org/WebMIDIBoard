@@ -49,7 +49,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.ts` | Entry: shared MIDI connection, backup and restore route, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
+| `src/main.ts` | Entry: shared MIDI connection, editor write-mode and undo/redo controls, backup and restore route, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
 | `src/ui/shell.ts` | Hash-route and connection-status helpers for the shared application shell. |
 | `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |
 | `src/ui/import-export.ts` | Import/export controls; record imports are staged into the guarded Backup & restore flow. |
@@ -62,7 +62,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes and validate Setup relationships. |
 | `src/validation/` | Cross-field Setup validation and contextual edit checks. |
 | `src/schema/` | Shared parameter descriptors and Setup, Instrument, Master and list fields, and logical destination conversions. |
-| `src/ui/diagnostics/capture/` | Hardware capture and verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
+| `src/ui/diagnostics/capture/` | Shared controller and hardware capture/verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, guarded editor writes with optional session staging and undo/redo, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
 | `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |

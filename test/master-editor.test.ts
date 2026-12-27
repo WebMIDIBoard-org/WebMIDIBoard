@@ -66,6 +66,26 @@ describe('Master editor', () => {
     controller.close();
   });
 
+  it('stages a confirmed unit ID change until the user writes staged edits', async () => {
+    const board = new MockBoardTransport({ allowWrites: true, masterIdBehavior: 'immediate' });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+    controller.setWriteImmediately(false);
+
+    expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(true);
+    expect(controller.snapshot.unitId).toBe(MOCK_UNIT_ID);
+    expect((board as unknown as { activeUnitId: number }).activeUnitId).toBe(MOCK_UNIT_ID);
+
+    expect(await controller.writePendingChanges()).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(false);
+    expect(controller.snapshot.unitId).toBe(65);
+    expect(controller.masterIdPending()).toBe(false);
+    controller.close();
+  });
+
   it('waits for a delayed probe reply after an immediate ID change', async () => {
     class DelayedProbeBoard extends MockBoardTransport {
       override send(bytes: ArrayLike<number>): void {

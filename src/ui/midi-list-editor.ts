@@ -457,7 +457,9 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
       base = cloneMidiList(saving);
       discard.disabled = true;
       save.disabled = true;
-      status.textContent = 'MIDI list saved.';
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? 'MIDI list staged. Press Write changes to apply it to the device.'
+        : 'MIDI list saved.';
     } else {
       status.textContent = controller.snapshot.error ?? 'MIDI list save failed or was blocked.';
     }

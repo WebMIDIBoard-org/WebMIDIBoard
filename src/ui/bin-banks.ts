@@ -380,7 +380,9 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
     const saved = await controller.saveBinBanks(currentBins());
     if (saved) {
       lastSent = null;
-      status.textContent = 'Bins saved and verified.';
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? 'Bin edits staged. Press Write changes to apply them to the device.'
+        : 'Bins saved and verified.';
     } else {
       errorNote =
         `Save failed — ${controller.snapshot.error ?? 'the write was blocked.'} ` +

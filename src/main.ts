@@ -11,6 +11,7 @@ import { createMidiListEditorPage } from './ui/midi-list-editor';
 import { createArpListEditorPage } from './ui/arp-list-editor';
 import { createMasterEditorPage } from './ui/master-editor';
 import { createBinEditorPage } from './ui/bin-banks';
+import { createEditControls } from './ui/edit-controls';
 import { createImportExportPage } from './ui/import-export';
 
 const app = document.getElementById('app');
@@ -35,6 +36,7 @@ if (app) {
   connectionStatus.setAttribute('role', 'status');
   connectionStatus.id = 'connection-status';
   const home = createSetupEditorPage(controller);
+  home.prepend(createEditControls(controller));
   const instrumentEditor = createInstrumentEditorPage(controller);
   const midiListEditor = createMidiListEditorPage(controller);
   const arpListEditor = createArpListEditorPage(controller);
