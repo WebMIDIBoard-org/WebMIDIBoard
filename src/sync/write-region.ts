@@ -1,8 +1,8 @@
 // Production-region writes for the Setup-memory safe region.
 //
-// This module is deliberately not attached to DeviceSession or any ordinary
-// live UI caller. Callers must validate the complete image and keep the
-// pending edit when a write cannot be verified.
+// The capture controller uses this for ordinary editor saves and guarded
+// flows. Callers must validate the complete image and keep pending edits when
+// a write cannot be verified.
 
 import { bytesToHex, type MidiTransport, type MidiTransportState } from '../transport';
 import {

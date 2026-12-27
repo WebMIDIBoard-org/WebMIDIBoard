@@ -95,9 +95,11 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     save.disabled = !memory || snapshot.busy || snapshot.transportState !== 'ready' ||
       validateMaster({ params: { MP1: mp1, MP2: mp2 } }).length > 0;
     status.textContent = snapshot.error ??
-      (controller.masterIdPending()
-        ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
-        : snapshot.sessionStatus);
+      (snapshot.hasPendingChanges
+        ? 'Master settings staged. Press Write changes to apply them to the device.'
+        : controller.masterIdPending()
+          ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
+          : snapshot.sessionStatus);
     updateRecoveryLink();
   }
   const edit = (): void => update(controller.snapshot);
@@ -116,7 +118,9 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     update(controller.snapshot);
     if (saved) {
       base = master;
-      if (controller.masterIdPending()) {
+      if (controller.snapshot.hasPendingChanges) {
+        status.textContent = 'Master settings staged. Press Write changes to apply them to the device.';
+      } else if (controller.masterIdPending()) {
         status.textContent = 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.';
       } else if (!controller.snapshot.error) {
         status.textContent = 'Master settings saved and verified.';

@@ -627,7 +627,12 @@ session-only semantics.
 
 For the web app, every row above holds with *Save = SysEx Write Memory* (Section 6.4):
 what is auto, what requires explicit confirmation, and what silently affects other
-Setups does not change.
+Setups does not change. Editor saves write immediately by default. The editor page
+can disable immediate writes to stage its saved edits in the current session, then
+apply them together with **Write changes**. **Undo** and **Redo** step through
+successful editor saves; while immediate writes are enabled they use the same
+guarded, verified device-write path. Staged changes must be written or explicitly
+discarded before refreshing or starting restore/verification work.
 
 ### 6.2 Memory Protect
 
@@ -702,8 +707,9 @@ outside the Setup memory** — unknown locations can crash the device:
 
 **Web implications.** Live synchronization is the app's core path: over WebMIDI, use
 the Read/Write/Acknowledge handshake against `$2000+` — read the full Setup memory at
-connect, write edited regions on save (MERGE must be ON; allow ~0.2 s for the
-Setup-memory write ack). The bulk dump binary (8192-byte memory → 16384-nibble SysEx,
+connect, write edited regions on save by default (or stage edits until **Write changes**
+is pressed; MERGE must be ON and allow ~0.2 s for the Setup-memory write ack). The
+bulk dump binary (8192-byte memory → 16384-nibble SysEx,
 embedded checksum) is the file import/export format: downloadable backup after a
 session, uploadable restore (including a stored factory dump for "factory reset").
 The live full-image restore path remains separately gated and pending owner approval;

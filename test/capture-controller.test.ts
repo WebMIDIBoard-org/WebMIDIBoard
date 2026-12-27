@@ -134,6 +134,31 @@ describe('CaptureController (scaffold)', () => {
     controller.close();
   });
 
+  it('blocks master recovery while editor changes are staged', async () => {
+    const board = new MockBoardTransport({ allowWrites: true });
+    const initial = validSetupImage();
+    const recoveryTarget = Uint8Array.from(initial);
+    recoveryTarget[30] = 16;
+    const checksum = computeNvrsumRange(recoveryTarget, 0, CHECKSUM_COVERED);
+    recoveryTarget[CHECKSUM_OFFSET] = checksum & 0xff;
+    recoveryTarget[CHECKSUM_OFFSET + 1] = (checksum >> 8) & 0xff;
+    (board as unknown as { region: Uint8Array }).region = Uint8Array.from(initial);
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+    controller.setWriteImmediately(false);
+
+    expect(await controller.saveMaster({ params: { MP1: 8, MP2: MOCK_UNIT_ID } })).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(true);
+    await controller.recoverMasterSettings(recoveryTarget, true);
+
+    expect(board.sent.some((message) => message[4] === MSG_WRITE)).toBe(false);
+    expect((board as unknown as { region: Uint8Array }).region).toEqual(initial);
+    expect(controller.snapshot.hasPendingChanges).toBe(true);
+    expect(controller.snapshot.verificationStatus).toContain('staged changes');
+    controller.close();
+  });
+
   it('starts disconnected, with no ports and nothing selectable', () => {
     const { controller } = connectController();
     const snapshot = controller.snapshot;

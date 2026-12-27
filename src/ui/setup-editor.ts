@@ -243,7 +243,9 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       } else {
         base = cloneSetup(draft);
         save.disabled = true;
-        status.textContent = 'Item change saved.';
+        status.textContent = controller.snapshot.hasPendingChanges
+          ? 'Item change staged. Press Write changes to apply it to the device.'
+          : 'Item change saved.';
       }
     });
     const deleteNumber = document.createElement('input');
@@ -267,7 +269,9 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       } else {
         base = cloneSetup(draft);
         save.disabled = true;
-        status.textContent = 'Item change saved.';
+        status.textContent = controller.snapshot.hasPendingChanges
+          ? 'Item change staged. Press Write changes to apply it to the device.'
+          : 'Item change saved.';
       }
     });
     slots.append(addKind, addBank, addNumber, add, deleteNumber, deleteButton);
@@ -293,7 +297,9 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
     }
     if (await controller.saveSetup(draft)) {
       base = cloneSetup(draft);
-      status.textContent = 'Parameters saved.';
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? 'Parameters staged. Press Write changes to apply them to the device.'
+        : 'Parameters saved.';
     } else {
       status.textContent = 'Save failed or write gate blocked the change.';
     }

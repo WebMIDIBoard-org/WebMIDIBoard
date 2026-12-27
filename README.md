@@ -74,6 +74,11 @@ use that same connection and backup to complete recovery.
 The full editor remains under construction. Physical
 verification is pending.
 The editor defines Setup, Instrument, Master and list models with schema-based range validation. Setup validation also checks item relationships and split ordering.
+Editor saves write immediately by default. Turn off **Write changes immediately**
+to stage saved edits in the current session, then press **Write changes** to apply
+them together. **Undo** and **Redo** step through editor saves; immediate undo and
+redo use the guarded write path. Staged changes must be written or explicitly
+discarded before refreshing the device or starting restore/verification work.
 The Setup and Instrument editors provide banked draft editing. Instrument saves
 use the guarded write path; saving to a new unreferenced number is recommended,
 and overwriting an Instrument lists the Setups it will affect before confirmation.
