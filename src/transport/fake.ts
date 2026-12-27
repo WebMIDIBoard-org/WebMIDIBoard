@@ -45,7 +45,7 @@ export interface FakeTransportOptions {
 export class FakeTransport implements MidiTransport {
   private current: MidiTransportState = 'ready';
   private readonly memoryBytes: Uint8Array;
-  private readonly mp2: number;
+  readonly mp2: number;
   private readonly fragmentSize: number | null;
   private acknowledgmentsToDrop: number;
   private readonly disconnectAfterReplies: number | null;

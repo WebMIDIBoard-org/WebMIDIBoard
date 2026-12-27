@@ -85,6 +85,10 @@ export function recordTransport(
       return inner.state;
     },
 
+    get mp2(): number | null {
+      return inner.mp2 ?? null;
+    },
+
     send(bytes: ArrayLike<number>): void {
       // Record first, then delegate — and pop if the delegate rejects, so
       // the log never contains a send the device was never asked.

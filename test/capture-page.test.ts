@@ -21,6 +21,9 @@ describe('capture page unit selection', () => {
     await controller.connect();
     expect(controller.snapshot.unitId).toBe(MOCK_UNIT_ID);
     expect(transport.sent[0]?.[2]).toBe(MOCK_UNIT_ID);
+    await controller.readAll();
+    expect(transport.sent.slice(1).length).toBeGreaterThan(0);
+    expect(transport.sent.slice(1).every((message) => message[2] === MOCK_UNIT_ID)).toBe(true);
     controller.close();
   });
 });

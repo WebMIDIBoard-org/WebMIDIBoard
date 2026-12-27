@@ -597,6 +597,25 @@ describe('port persistence', () => {
     t.close();
   });
 
+  it('preserves remembered ports when changing the unit after access is denied without SysEx', async () => {
+    const memory = fakePortMemory({ inputId: 'in-1', outputId: 'out-1' });
+    const { fn } = fakeRequestMIDIAccess('granted', { sysexEnabled: false });
+    const t = new WebMidiTransport({
+      environment: fakeEnvironment(fn),
+      portMemory: memory,
+    });
+    await t.connect();
+
+    t.selectUnitId(0x32);
+
+    expect(memory.saves.at(-1)).toEqual({
+      inputId: 'in-1',
+      outputId: 'out-1',
+      unitId: 0x32,
+    });
+    t.close();
+  });
+
   it('rejects wildcard and out-of-range values as explicit unit selections', () => {
     const t = new WebMidiTransport({ environment: fakeEnvironment(undefined) });
     expect(() => t.selectUnitId(0)).toThrow(RangeError);

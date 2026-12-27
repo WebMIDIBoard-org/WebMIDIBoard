@@ -129,6 +129,10 @@ export class MockBoardTransport implements MidiTransport {
     return this.confirmedUnitId;
   }
 
+  get mp2(): number | null {
+    return this.confirmedUnitId;
+  }
+
   get selectedUnitId(): number | null {
     return this.requestedUnitId;
   }

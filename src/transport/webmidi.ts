@@ -305,6 +305,10 @@ export class WebMidiTransport implements MidiTransport {
     return this.confirmedUnitId;
   }
 
+  get mp2(): number | null {
+    return this.confirmedUnitId;
+  }
+
   /**
    * Subscribe to any WebMIDI port change (a port added, removed, or its
    * connection state flipped). The pickers use this to re-list.
@@ -458,7 +462,7 @@ export class WebMidiTransport implements MidiTransport {
   private rememberSelection(): void {
     let inputId = this.input?.id ?? null;
     let outputId = this.output?.id ?? null;
-    if (this.access === null) {
+    if (this.access === null || this.current === 'denied') {
       try {
         const saved = this.portMemory.load();
         inputId ??= saved?.inputId ?? null;

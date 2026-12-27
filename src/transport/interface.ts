@@ -45,6 +45,9 @@ export interface MidiTransport {
   /** Current state. Read this for the present; use `onState` for changes. */
   readonly state: MidiTransportState;
 
+  /** The connected device's probed SysEx unit ID, when known. */
+  readonly mp2?: number | null;
+
   /**
    * Queue raw bytes to the device (fire-and-forget — see the file header).
    * Accepts any byte source, including the `Uint8Array`s the `sysex`
