@@ -7,6 +7,7 @@
 import { bytesToHex, type MidiTransport, type MidiTransportState } from '../transport';
 import {
   buildWrite,
+  CHECKSUM_OFFSET,
   DEFAULT_WRITE_CHUNK_SIZE,
   HEADER_SIZE,
   MANUFACTURER_ID,
@@ -83,6 +84,8 @@ export interface RegionWriteImageOptions extends RegionWriteOptions {
   deviceKey: string;
   /** Re-read the whole image and compare it before the gate is released. */
   verifyImage?: boolean;
+  /** Preflight and write only the specified record; the device regenerates NVRCSUM. */
+  targetRange?: { address: number; length: number };
 }
 
 export interface RegionWriteResult {
@@ -448,7 +451,10 @@ export async function writeRegionImage(
   original: ArrayLike<number>,
   next: ArrayLike<number>,
   mp2: number,
-  options: RegionWriteOptions & { verifyImage?: boolean } = {},
+  options: RegionWriteOptions & {
+    verifyImage?: boolean;
+    targetRange?: { address: number; length: number };
+  } = {},
 ): Promise<RegionWriteResult> {
   if (!options.gate) {
     throw new WriteGateError(
@@ -491,28 +497,78 @@ export async function writeRegionImage(
       (!Number.isInteger(options.chunkSize) || options.chunkSize < 1 || options.chunkSize > 0xffff)) {
     throw new RegionWriteError('validation', 'chunkSize must be an integer 1-65535.');
   }
+  if (options.targetRange && options.verifyImage) {
+    throw new RegionWriteError(
+      'validation',
+      'A targeted record write cannot request full-image verification.',
+    );
+  }
+  let targetOffset = 0;
+  let targetEnd = REGION_SIZE;
+  if (options.targetRange) {
+    const { address, length } = options.targetRange;
+    if (!Number.isInteger(address) || !Number.isInteger(length) || length < 1 ||
+        address < REGION_START || address + length > REGION_LIMIT ||
+        address < REGION_START + CHECKSUM_OFFSET + 2 && address + length > REGION_START + CHECKSUM_OFFSET) {
+      throw new RegionWriteError('validation', 'The targeted record range is outside Setup memory.');
+    }
+    targetOffset = address - REGION_START;
+    targetEnd = targetOffset + length;
+    for (let i = 0; i < REGION_SIZE; i++) {
+      if (i >= targetOffset && i < targetEnd) continue;
+      if (i >= CHECKSUM_OFFSET && i < CHECKSUM_OFFSET + 2) continue;
+      if (baseline[i] !== pending[i]) {
+        throw new RegionWriteError(
+          'validation',
+          'A targeted record write cannot include changes outside its record.',
+        );
+      }
+    }
+  }
   options.gate.beginWrite(deviceKey, scope, baseline);
   let actualBaseline: Uint8Array;
   try {
-    actualBaseline = await readAll(transport, {
-      chunkSize: VERIFICATION_READ_CHUNK_SIZE,
-      mp2: effectiveMp2,
-      timeoutMs,
-      allowedReplyIds: options.allowedReplyIds,
-    });
+    actualBaseline = options.targetRange
+      ? await readChunk(
+        transport,
+        options.targetRange.address,
+        options.targetRange.length,
+        effectiveMp2,
+        timeoutMs,
+        options.allowedReplyIds,
+      )
+      : await readAll(transport, {
+        chunkSize: VERIFICATION_READ_CHUNK_SIZE,
+        mp2: effectiveMp2,
+        timeoutMs,
+        allowedReplyIds: options.allowedReplyIds,
+      });
   } catch (error) {
     options.gate.finishWrite(deviceKey, scope);
     throw error;
   }
-  if (!equal(actualBaseline, baseline)) {
+  const expectedBaselineRange = options.targetRange
+    ? baseline.subarray(targetOffset, targetEnd)
+    : baseline;
+  if (!equal(actualBaseline, expectedBaselineRange)) {
     options.gate.finishWrite(deviceKey, scope);
     throw new RegionWriteError(
       'mismatch',
-      'The live memory differs from the validated original image. No writes were sent.',
+      options.targetRange
+        ? 'The live record differs from the expected record. No writes were sent.'
+        : 'The live memory differs from the validated original image. No writes were sent.',
     );
   }
 
-  const regions = diffRegions(baseline, pending);
+  const regions = options.targetRange
+    ? diffRegions(baseline, pending).flatMap(region => {
+      const start = Math.max(region.address, options.targetRange!.address);
+      const end = Math.min(region.address + region.bytes.length, REGION_START + targetEnd);
+      return start < end
+        ? [{ address: start, bytes: pending.slice(start - REGION_START, end - REGION_START) }]
+        : [];
+    })
+    : diffRegions(baseline, pending);
   const chunks = regions.flatMap(region =>
     planWrites(region.address, region.bytes, {
       chunkSize: options.chunkSize ?? DEFAULT_WRITE_CHUNK_SIZE,

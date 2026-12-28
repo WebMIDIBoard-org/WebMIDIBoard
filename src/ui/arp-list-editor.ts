@@ -214,6 +214,7 @@ export interface ArpListEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  refreshRecord(kind: 'list', number: number, bank: Bank): Promise<void>;
   saveArpList(list: ArpNoteList): Promise<boolean>;
 }
 
@@ -502,7 +503,11 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
     }
   });
 
-  refresh.addEventListener('click', () => void controller.readAll());
+  refresh.addEventListener('click', () => void controller.refreshRecord(
+    'list',
+    Number(numberSelect.value),
+    bankSelect.value as Bank,
+  ));
 
   renderPicker();
   numberSelect.value = '90';

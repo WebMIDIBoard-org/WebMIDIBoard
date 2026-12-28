@@ -108,6 +108,10 @@ full read. Select on unit is locked when MP1 is disabled (0), the unit is not
 ready, or the app is busy.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
+After an initial full read, refreshing an individual Setup, Instrument, Master,
+MIDI List, or Arpeggiator Note List reads only that record. Saving those records
+checks the selected record, writes only changed bytes, and verifies the writes
+with record-sized reads; broad image operations retain full-image verification.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).
 

@@ -109,6 +109,7 @@ export interface SetupEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  refreshRecord(kind: 'setup', number: number): Promise<void>;
   saveSetup(setup: Setup): Promise<boolean>;
 }
 
@@ -287,7 +288,7 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
     draft = null;
     render(controller.snapshot);
   });
-  refresh.addEventListener('click', () => void controller.readAll());
+  refresh.addEventListener('click', () => void controller.refreshRecord('setup', Number(numberSelect.value)));
   save.addEventListener('click', async () => {
     if (!draft) return;
     const errors = setupParameterErrors(draft);

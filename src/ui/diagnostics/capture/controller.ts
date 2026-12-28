@@ -30,7 +30,13 @@ import type {
 import { recordTransport, TransportStateError } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
-import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
+import {
+  decodeDeviceMemory,
+  encodeDeviceMemory,
+  memoryRecordRange,
+  type MemoryRecordKind,
+} from '../../../codec/memory';
+import { REGION_START } from '../../../sysex';
 import { prepareArpListSave } from '../../arp-list-editor';
 import type { ArpNoteList, BinBank, Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
@@ -66,6 +72,10 @@ export interface CaptureTransport extends MidiTransport {
   selectOutput(id: string): void;
   selectUnitId(unitId: number | null): void;
   onPorts(callback: () => void): () => void;
+}
+
+function devicePortsKey(transport: CaptureTransport): string {
+  return JSON.stringify([transport.selectedInputId, transport.selectedOutputId]);
 }
 
 function writeDeviceKey(transport: CaptureTransport, backup: Uint8Array): string {
@@ -186,6 +196,7 @@ export class CaptureController {
   private hexText: string | null = null;
   private image: Uint8Array | null = null;
   private imageStale = false;
+  private imagePortsKey: string | null = null;
   private writeImmediately = true;
   private pendingImage: Uint8Array | null = null;
   private pendingDeviceKey: string | null = null;
@@ -202,6 +213,7 @@ export class CaptureController {
   }
   private set lastRaw(value: Uint8Array | null) {
     this.image = value;
+    this.imagePortsKey = value ? devicePortsKey(this.transport) : null;
     this.imageStale = false;
   }
   private masterRecoveryBackup: Uint8Array | null = null;
@@ -443,6 +455,44 @@ export class CaptureController {
     }
   }
 
+  /** Refresh one selected Setup, Instrument, Master, or list record. */
+  async refreshRecord(
+    kind: MemoryRecordKind,
+    number = 1,
+    bank: 'main' | 'aux' = 'main',
+  ): Promise<void> {
+    if (this.busy) return;
+    if (this.pendingImage) {
+      this.lastError = 'Write or discard staged changes before refreshing the device.';
+      this.emit();
+      return;
+    }
+    if (this.transport.state !== 'ready') {
+      this.lastError = 'Connect to the unit first.';
+      this.emit();
+      return;
+    }
+    if (!this.lastRaw || this.imageStale || this.imagePortsKey !== devicePortsKey(this.transport)) {
+      await this.readAll();
+      return;
+    }
+    const range = memoryRecordRange(kind, number, bank);
+    this.busy = true;
+    this.lastError = null;
+    this.progress = null;
+    this.emit();
+    try {
+      await this.readAndMergeRecord(range);
+      this.lastError = null;
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.busy = false;
+      this.progress = null;
+      this.emit();
+    }
+  }
+
   /**
    * Reads the full region three times back-to-back and compares the reads
    * (the stability check). The newest read becomes `raw`/`hexView`; the
@@ -564,7 +614,7 @@ export class CaptureController {
         setups: memory.setups.map(candidate =>
           candidate.number === setup.number ? setup : candidate),
       }, original);
-      await this.commitEditedImage(next);
+      await this.commitEditedImage(next, false, this.targetRange('setup', setup.number));
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -603,7 +653,11 @@ export class CaptureController {
         instruments: memory.instruments.map(candidate =>
           candidate.bank === instrument.bank && candidate.number === instrument.number ? instrument : candidate),
       }, original);
-      await this.commitEditedImage(next);
+      await this.commitEditedImage(
+        next,
+        false,
+        this.targetRange('instrument', instrument.number, instrument.bank),
+      );
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -680,7 +734,7 @@ export class CaptureController {
         lists: memory.lists.map(candidate =>
           candidate.bank === list.bank && candidate.number === list.number ? list : candidate),
       }, original);
-      await this.commitEditedImage(next);
+      await this.commitEditedImage(next, false, this.targetRange('list', list.number, list.bank));
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -711,7 +765,7 @@ export class CaptureController {
       this.assertEditDevice();
       const original = Uint8Array.from(this.workingImage!);
       const next = prepareArpListSave(original, list);
-      await this.commitEditedImage(next);
+      await this.commitEditedImage(next, false, this.targetRange('list', list.number, list.bank));
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -722,7 +776,7 @@ export class CaptureController {
     }
   }
 
-  /** Save global Master parameters with a full-image check; ID changes are re-probed. */
+  /** Save global Master parameters with a targeted record check; ID changes are re-probed. */
   async saveMaster(master: Master, confirmedIdChange = false): Promise<boolean> {
     if (this.busy) return false;
     if (this.workingImage === null || this.transport.state !== 'ready') {
@@ -751,7 +805,11 @@ export class CaptureController {
     this.emit();
     try {
       const next = encodeDeviceMemory({ ...memory, master }, original);
-      await this.commitEditedImage(next, confirmedIdChange);
+      await this.commitEditedImage(
+        next,
+        confirmedIdChange,
+        this.targetRange('master', 1),
+      );
       this.historyMasterIdChangeConfirmed ||= changesId && confirmedIdChange;
       return true;
     } catch (error) {
@@ -768,7 +826,7 @@ export class CaptureController {
     return this.masterIdPendingFlag;
   }
 
-  /** Re-probe the unit ID and read full Setup memory (for Master Refresh). */
+  /** Re-probe the unit ID and refresh the Master record (full-read on stale identity). */
   async refreshMaster(): Promise<void> {
     if (this.busy) return;
     if (this.pendingImage) {
@@ -785,17 +843,25 @@ export class CaptureController {
     this.lastError = null;
     this.progress = null;
     this.emit();
+    const canReadMasterOnly = this.lastRaw !== null &&
+      this.imagePortsKey === devicePortsKey(this.transport) &&
+      (!this.imageStale || this.masterIdPendingFlag);
     try {
       const probed = await this.reprobeAndWait();
       if (!probed || this.transport.state !== 'ready') {
         throw new Error('Could not reach the unit during re-probe. Check MIDI ports and MIDI IN (merge).');
       }
-      const bytes =
-        this.session.state === 'ready'
-          ? await this.session.refresh()
-          : await this.session.connect();
-      this.lastRaw = bytes;
-      this.resetEditHistory(bytes);
+      if (canReadMasterOnly) {
+        await this.readAndMergeRecord(memoryRecordRange('master', 1));
+      } else {
+        const bytes =
+          this.session.state === 'ready'
+            ? await this.session.refresh()
+            : await this.session.connect();
+        this.lastRaw = bytes;
+      }
+      if (!this.lastRaw) throw new RangeError('Master refresh returned no memory snapshot.');
+      this.resetEditHistory(this.lastRaw);
       this.masterIdPendingFlag = false;
       this.lastError = null;
     } catch (error) {
@@ -1157,7 +1223,11 @@ export class CaptureController {
     }
   }
 
-  private async commitEditedImage(next: Uint8Array, confirmedIdChange = false): Promise<void> {
+  private async commitEditedImage(
+    next: Uint8Array,
+    confirmedIdChange = false,
+    targetRange?: { address: number; length: number },
+  ): Promise<void> {
     this.assertEditDevice();
     const original = this.workingImage;
     if (original === null) throw new RangeError('Read the device before saving.');
@@ -1172,7 +1242,7 @@ export class CaptureController {
     }
 
     if (this.writeImmediately) {
-      await this.writeEditedImage(next, hasConfirmedIdChange);
+      await this.writeEditedImage(next, hasConfirmedIdChange, targetRange);
       this.pendingImage = null;
       this.pendingDeviceKey = null;
       this.pendingMasterIdChangeConfirmed = false;
@@ -1184,7 +1254,11 @@ export class CaptureController {
     this.recordEdit(next, confirmedIdChange);
   }
 
-  private async writeEditedImage(next: Uint8Array, confirmedIdChange: boolean): Promise<void> {
+  private async writeEditedImage(
+    next: Uint8Array,
+    confirmedIdChange: boolean,
+    targetRange?: { address: number; length: number },
+  ): Promise<void> {
     this.assertEditDevice();
     const original = Uint8Array.from(this.lastRaw!);
     const originalMasterId = decodeDeviceMemory(original).master.params.MP2;
@@ -1205,7 +1279,8 @@ export class CaptureController {
         deviceKey,
         scope: 'ordinary-save',
         mp2: requestMp2,
-        verifyImage: true,
+        verifyImage: targetRange === undefined,
+        ...(targetRange ? { targetRange } : {}),
         ...(changesId ? { allowedReplyIds: [unitId, nextMasterId] } : {}),
       });
       this.lastRaw = Uint8Array.from(next);
@@ -1231,6 +1306,27 @@ export class CaptureController {
       }
       throw error;
     }
+  }
+
+  private targetRange(
+    kind: MemoryRecordKind,
+    number: number,
+    bank: 'main' | 'aux' = 'main',
+  ): { address: number; length: number } {
+    const range = memoryRecordRange(kind, number, bank);
+    return { address: REGION_START + range.offset, length: range.length };
+  }
+
+  private async readAndMergeRecord(range: ReturnType<typeof memoryRecordRange>): Promise<void> {
+    if (!this.lastRaw) throw new RangeError('Read the device before refreshing one record.');
+    const updated = await this.session.refreshRange(
+      REGION_START + range.offset,
+      range.length,
+      this.lastRaw,
+    );
+    decodeDeviceMemory(updated);
+    this.lastRaw = updated;
+    this.resetEditHistory(updated);
   }
 
   private recordEdit(image: Uint8Array, confirmedIdChange: boolean): void {

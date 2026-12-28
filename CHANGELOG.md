@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Refresh individual Setup, Instrument, Master, MIDI List, and Arpeggiator
+  Note List records with bounded reads; record saves preflight and verify the
+  selected record while writing only changed bytes.
 - Add editor write controls: saves write immediately by default, with an option
   to stage changes for one explicit guarded write. Undo and redo track successful
   editor saves for the session; staged changes can be written or explicitly

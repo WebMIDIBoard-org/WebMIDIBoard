@@ -91,6 +91,7 @@ export interface InstrumentEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  refreshRecord(kind: 'instrument', number: number, bank: Bank): Promise<void>;
   saveInstrument(instrument: Instrument): Promise<boolean>;
 }
 
@@ -265,7 +266,11 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
         : affected.length ? `Saved. Affected Setups: ${affected.join(', ')}.` : 'Instrument saved.';
     } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
   });
-  refresh.addEventListener('click', () => void controller.readAll());
+  refresh.addEventListener('click', () => void controller.refreshRecord(
+    'instrument',
+    Number(numberSelect.value),
+    bankSelect.value as Bank,
+  ));
 
   renderPicker();
   numberSelect.value = '1';

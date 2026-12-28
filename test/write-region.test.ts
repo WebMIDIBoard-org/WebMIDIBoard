@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildRead,
+  buildWrite,
   CHECKSUM_COVERED,
   CHECKSUM_OFFSET,
   computeNvrsumRange,
   HEADER_SIZE,
+  MSG_READ,
   MSG_WRITE,
   REGION_SIZE,
+  REGION_START,
   unpackNibbles,
 } from '../src/sysex';
 import {
@@ -142,6 +146,62 @@ describe('production region writes', () => {
     expect(fake.memory).toEqual(pending);
     expect(fake.sent.filter(m => m[4] === MSG_WRITE)).toHaveLength(2);
     expect(progress).toEqual([2, 4]);
+  });
+
+  it('preflights and verifies one record while preserving unrelated live changes', async () => {
+    const original = makeValidRegion();
+    const live = Uint8Array.from(original);
+    live[0x180] ^= 0x01;
+    const liveChecksum = computeNvrsumRange(live, 0, CHECKSUM_COVERED);
+    live[CHECKSUM_OFFSET] = liveChecksum & 0xff;
+    live[CHECKSUM_OFFSET + 1] = liveChecksum >> 8;
+    const pending = Uint8Array.from(original);
+    pending[0x20] = 0x81;
+    const checksum = computeNvrsumRange(pending, 0, CHECKSUM_COVERED);
+    pending[CHECKSUM_OFFSET] = checksum & 0xff;
+    pending[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const fake = new FakeTransport({ memory: live });
+    const targetRange = { address: REGION_START + 0x20, length: 18 };
+
+    await expect(writeRegionImage(fake, original, pending, 0x32, {
+      gate: openGate(original),
+      deviceKey,
+      targetRange,
+    })).resolves.toEqual({ bytesWritten: 1, chunks: 1 });
+
+    expect(fake.sent.filter(message => message[4] === MSG_READ)).toEqual([
+      buildRead(targetRange.address, targetRange.length, 0x32),
+      buildRead(targetRange.address, 1, 0x32),
+    ]);
+    expect(fake.sent.filter(message => message[4] === MSG_WRITE)).toEqual([
+      buildWrite(REGION_START + 0x20, [0x81], 0x32),
+    ]);
+    expect(fake.memory[0x180]).toBe(live[0x180]);
+    expect(fake.memory[0x20]).toBe(0x81);
+    const storedChecksum = fake.memory[CHECKSUM_OFFSET] | (fake.memory[CHECKSUM_OFFSET + 1] << 8);
+    expect(storedChecksum).toBe(computeNvrsumRange(fake.memory, 0, CHECKSUM_COVERED));
+  });
+
+  it('refuses a targeted write when its live record no longer matches the baseline', async () => {
+    const original = makeValidRegion();
+    const live = Uint8Array.from(original);
+    live[0x20] ^= 0x01;
+    const liveChecksum = computeNvrsumRange(live, 0, CHECKSUM_COVERED);
+    live[CHECKSUM_OFFSET] = liveChecksum & 0xff;
+    live[CHECKSUM_OFFSET + 1] = liveChecksum >> 8;
+    const pending = Uint8Array.from(original);
+    pending[0x21] = 0x42;
+    const checksum = computeNvrsumRange(pending, 0, CHECKSUM_COVERED);
+    pending[CHECKSUM_OFFSET] = checksum & 0xff;
+    pending[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const fake = new FakeTransport({ memory: live });
+
+    await expect(writeRegionImage(fake, original, pending, 0x32, {
+      gate: openGate(original),
+      deviceKey,
+      targetRange: { address: REGION_START + 0x20, length: 18 },
+    })).rejects.toMatchObject({ code: 'mismatch' });
+    expect(fake.sent.filter(message => message[4] === MSG_WRITE)).toHaveLength(0);
   });
 
   it('refuses invalid pending or stale images before any send', async () => {

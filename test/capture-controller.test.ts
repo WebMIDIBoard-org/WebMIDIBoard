@@ -12,12 +12,15 @@ import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
 import { hexToBytes, parseSessionLog, ReplayTransport, TransportStateError } from '../src/transport';
 import type { MidiPortInfo, MidiTransportState } from '../src/transport';
 import { PROBES } from '../src/verification/catalog';
-import { decodeDeviceMemory } from '../src/codec/memory';
+import { decodeDeviceMemory, memoryRecordRange } from '../src/codec/memory';
 import {
+  buildRead,
   CHECKSUM_COVERED,
   CHECKSUM_OFFSET,
+  MSG_READ,
   MSG_WRITE,
   computeNvrsumRange,
+  REGION_START,
 } from '../src/sysex';
 import { NVRAM_SIZE } from '../src/sysex/checksum';
 
@@ -319,6 +322,79 @@ describe('CaptureController (read all)', () => {
     expect(snapshot.sessionState).toBe('ready');
     expect(snapshot.raw).toEqual(createMockBoardRegion());
     expect(snapshot.error).toBeNull();
+  });
+
+  it('takes the required initial full snapshot before a record refresh', async () => {
+    const { board, controller } = connectController();
+    await controller.connect();
+    board.sent.splice(0);
+
+    await controller.refreshRecord('setup', 1);
+
+    const reads = board.sent.filter(message => message[4] === MSG_READ);
+    expect(reads).toHaveLength(NVRAM_SIZE / 512);
+    expect(reads[0]).toEqual(buildRead(REGION_START, 512, MOCK_UNIT_ID));
+    expect(controller.snapshot.raw).toEqual(createMockBoardRegion());
+    controller.close();
+  });
+
+  it('refreshes only selected record ranges after the initial full read', async () => {
+    const board = new MockBoardTransport();
+    const initial = validSetupImage();
+    const arpOffset = memoryRecordRange('list', 90).offset;
+    initial[arpOffset + 1] = 99;
+    const checksum = computeNvrsumRange(initial, 0, CHECKSUM_COVERED);
+    initial[CHECKSUM_OFFSET] = checksum & 0xff;
+    initial[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    (board as unknown as { region: Uint8Array }).region = initial;
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+
+    const targets = [
+      { kind: 'setup', number: 2, bank: 'main' },
+      { kind: 'instrument', number: 1, bank: 'main' },
+      { kind: 'instrument', number: 1, bank: 'aux' },
+      { kind: 'list', number: 90, bank: 'main' },
+      { kind: 'list', number: 90, bank: 'aux' },
+    ] as const;
+    for (const target of targets) {
+      board.sent.splice(0);
+      await controller.refreshRecord(target.kind, target.number, target.bank);
+      const { offset, length } = memoryRecordRange(target.kind, target.number, target.bank);
+      expect(board.sent.filter(message => message[4] === MSG_READ)).toEqual([
+        buildRead(REGION_START + offset, length, MOCK_UNIT_ID),
+      ]);
+    }
+
+    board.sent.splice(0);
+    await controller.refreshMaster();
+    const reads = board.sent.filter(message => message[4] === MSG_READ);
+    expect(reads).toContainEqual(buildRead(REGION_START + 30, 2, MOCK_UNIT_ID));
+    expect(reads).not.toContainEqual(buildRead(REGION_START + 32, 512, MOCK_UNIT_ID));
+    expect(controller.snapshot.sessionState).toBe('ready');
+    controller.close();
+  });
+
+  it('merges a refreshed record into the cached image and recalculates its checksum', async () => {
+    const board = new MockBoardTransport();
+    const image = validSetupImage();
+    (board as unknown as { region: Uint8Array }).region = image;
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+
+    const setup2Offset = memoryRecordRange('setup', 2).offset;
+    image[setup2Offset + 15] = 120;
+    const checksum = computeNvrsumRange(image, 0, CHECKSUM_COVERED);
+    image[CHECKSUM_OFFSET] = checksum & 0xff;
+    image[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    await controller.refreshRecord('setup', 2);
+
+    expect(decodeDeviceMemory(controller.snapshot.raw!).setups[1]?.params.P26).toBe(180);
+    expect(controller.snapshot.raw?.[CHECKSUM_OFFSET]).toBe(image[CHECKSUM_OFFSET]);
+    expect(controller.snapshot.raw?.[CHECKSUM_OFFSET + 1]).toBe(image[CHECKSUM_OFFSET + 1]);
+    controller.close();
   });
 
   it('saves an edited Setup through the ordinary-save write gate', async () => {

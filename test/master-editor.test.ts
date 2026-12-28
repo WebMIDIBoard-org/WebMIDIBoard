@@ -147,7 +147,7 @@ describe('Master editor', () => {
     const controller = new CaptureController(board, { isMock: true });
     await controller.connect(); await controller.readAll();
     const region = (board as unknown as { region: Uint8Array }).region;
-    region[0] ^= 1;
+    region[30] ^= 1;
     const checksum = computeNvrsumRange(region, 0, CHECKSUM_COVERED);
     region[CHECKSUM_OFFSET] = checksum & 0xff;
     region[CHECKSUM_OFFSET + 1] = checksum >> 8;

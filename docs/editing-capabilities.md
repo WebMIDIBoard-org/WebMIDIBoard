@@ -709,6 +709,11 @@ outside the Setup memory** — unknown locations can crash the device:
 the Read/Write/Acknowledge handshake against `$2000+` — read the full Setup memory at
 connect, write edited regions on save by default (or stage edits until **Write changes**
 is pressed; MERGE must be ON and allow ~0.2 s for the Setup-memory write ack). The
+Setup, Instrument, Master, MIDI List and Arpeggiator Note List editors can refresh
+their selected record with one bounded read after the initial full read. Immediate
+record saves preflight that record, write only its changed bytes, and read back the
+written spans; the device regenerates the region checksum after each Setup-memory
+write. Image-wide operations keep full-image preflight and verification. The
 bulk dump binary (8192-byte memory → 16384-nibble SysEx,
 embedded checksum) is the file import/export format: downloadable backup after a
 session, uploadable restore (including a stored factory dump for "factory reset").

@@ -123,6 +123,30 @@ describe('DeviceSession', () => {
     expect(states).toEqual(['syncing', 'ready']);
   });
 
+  it('refreshRange() reads and merges one record while keeping the session ready', async () => {
+    const initial = makeValidRegion(1);
+    const updated = Uint8Array.from(initial);
+    const address = REGION_START + 32 + 18;
+    updated[50] ^= 0x01;
+    const checksum = computeNvrsumRange(updated, 0, CHECKSUM_COVERED);
+    updated[CHECKSUM_OFFSET] = checksum & 0xff;
+    updated[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    const transport = new MockTransport([
+      ...scriptRegionReads(initial),
+      {
+        request: buildRead(address, 18, 0x00),
+        replies: [buildWrite(address, updated.subarray(50, 68), 0x00)],
+      },
+    ]);
+    const session = new DeviceSession(transport);
+    await session.connect();
+
+    await expect(session.refreshRange(address, 18)).resolves.toEqual(updated);
+    expect(transport.sent.at(-1)).toEqual(buildRead(address, 18, 0x00));
+    expect(session.raw).toEqual(updated);
+    expect(session.state).toBe('ready');
+  });
+
   it('opens a connectable transport and uses its probed mp2', async () => {
     const expected = makeValidRegion(5);
     const inner = new MockTransport(scriptRegionReads(expected, 2048, 0x04));
