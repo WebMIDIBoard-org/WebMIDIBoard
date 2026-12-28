@@ -9,11 +9,12 @@ export {
   SyncTimeoutError,
   SyncV2xError,
 } from './errors';
-export type { ReadAllOptions } from './read-all';
+export type { ReadAllOptions, ReadRangeOptions } from './read-all';
 export {
   DEFAULT_READ_CHUNK_SIZE,
   DEFAULT_READ_TIMEOUT_MS,
   readAll,
+  readRange,
   V2X_KMSI_OFFSET,
   V3_KMSI_OFFSET,
 } from './read-all';

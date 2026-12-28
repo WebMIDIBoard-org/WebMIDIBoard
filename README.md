@@ -97,9 +97,11 @@ and overwriting an Instrument lists the Setups it will affect before confirmatio
 The Master editor previews which incoming Program Change channel selects Setups
 and which Setup a Program Change selects, and saves the receive channel and SysEx
 unit ID through the guarded write path. Changing the unit ID requires confirmation
-and a re-probe (a deferred ID change takes effect after a power-cycle, turning
-MIDI IN merge on, and refreshing); if an ID-change write fails, a pre-change
-recovery image is retained for download.
+and a full-image preflight and verification before re-probing (a deferred ID
+change takes effect after a power-cycle, turning MIDI IN merge on, and refreshing).
+If the preflight detects other live-memory changes, use **Refresh from device**
+on Backup & restore; Master Refresh reads only the Master record. If an ID-change
+write fails, a pre-change recovery image is retained for download.
 The Import / export screen downloads full-memory `.bin`, `.syx` and `.json`
 backups; Master, Setup, Instrument, MIDI List and Arpeggiator Note List records
 as `.syx`; and Arpeggiator Note Lists as Standard MIDI `.mid` files. Setups can
@@ -120,6 +122,11 @@ full read. Select on unit is locked when MP1 is disabled (0), the unit is not
 ready, or the app is busy.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
+After an initial full read, refreshing an individual Setup, Instrument, Master,
+MIDI List, or Arpeggiator Note List reads only that record. Saving those records
+checks the selected record, writes only changed bytes, and verifies the writes
+with record-sized reads; Master saves that change the unit ID and broad image
+operations retain full-image preflight and verification.
 
 Please report problems and request features in the [issue tracker](https://github.com/WebMIDIBoard-org/WebMIDIBoard/issues).
 

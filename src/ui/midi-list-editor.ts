@@ -170,6 +170,7 @@ export interface MidiListEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  refreshRecord(kind: 'list', number: number, bank: Bank): Promise<void>;
   saveMidiList(list: MidiList): Promise<boolean>;
 }
 
@@ -498,7 +499,11 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
     }
   });
 
-  refresh.addEventListener('click', () => void controller.readAll());
+  refresh.addEventListener('click', () => void controller.refreshRecord(
+    'list',
+    Number(numberSelect.value),
+    bankSelect.value as Bank,
+  ));
 
   renderPicker();
   numberSelect.value = '90';

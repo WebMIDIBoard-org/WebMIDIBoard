@@ -70,6 +70,16 @@ export interface ReadAllOptions {
   onProgress?: (bytesRead: number, totalBytes: number) => void;
 }
 
+/** Options for a single bounded memory read. */
+export interface ReadRangeOptions {
+  /** Per-reply timeout in milliseconds. Defaults to 2000. */
+  timeoutMs?: number;
+  /** SysEx unit ID. Defaults to `$00` (wildcard). */
+  mp2?: number;
+  /** Optional diagnostic restriction for replies during an ID transition. */
+  allowedReplyIds?: readonly number[];
+}
+
 function hasKmsiMarker(bytes: Uint8Array, offset: number): boolean {
   if (offset + KMSI_BYTES.length > bytes.length) return false;
   for (let i = 0; i < KMSI_BYTES.length; i++) {
@@ -231,6 +241,24 @@ export function readChunk(
       );
     }
   });
+}
+
+/** Read one bounded range from Setup memory without requiring a full-image checksum. */
+export async function readRange(
+  transport: MidiTransport,
+  address: number,
+  count: number,
+  options: ReadRangeOptions = {},
+): Promise<Uint8Array> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_READ_TIMEOUT_MS;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new RangeError(`readRange: timeoutMs ${timeoutMs} must be a positive number`);
+  }
+  const mp2 = options.mp2 ?? 0x00;
+  if (!Number.isInteger(mp2) || mp2 < 0 || mp2 > 0x7f) {
+    throw new RangeError(`readRange: mp2 ${mp2} must be a MIDI unit ID ($00-$7F)`);
+  }
+  return readChunk(transport, address, count, mp2, timeoutMs, options.allowedReplyIds);
 }
 
 /**

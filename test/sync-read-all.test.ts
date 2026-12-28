@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_READ_CHUNK_SIZE,
   readAll,
+  readRange,
   V3_KMSI_OFFSET,
 } from '../src/sync';
 import { MockTransport, type MockExchange } from '../src/transport';
@@ -56,6 +57,30 @@ describe('readAll', () => {
     expect(transport.sent).toHaveLength(16);
     expect(transport.unmatched).toHaveLength(0);
     expect(actual).toEqual(expected);
+  });
+
+  describe('readRange', () => {
+    it('reads only the requested range and returns it without a full-image read', async () => {
+      const region = makeValidRegion(12);
+      const address = REGION_START + 0x20;
+      const count = 18;
+      const transport = new MockTransport([{
+        request: buildRead(address, count, 0x03),
+        replies: [buildWrite(address, region.subarray(0x20, 0x20 + count), 0x03)],
+      }]);
+
+      await expect(readRange(transport, address, count, { mp2: 0x03 })).resolves.toEqual(
+        region.subarray(0x20, 0x20 + count),
+      );
+      expect(transport.sent).toEqual([buildRead(address, count, 0x03)]);
+      expect(transport.unmatched).toHaveLength(0);
+    });
+
+    it('rejects invalid timeouts and unit IDs', async () => {
+      const transport = new MockTransport();
+      await expect(readRange(transport, REGION_START, 1, { timeoutMs: 0 })).rejects.toThrow(RangeError);
+      await expect(readRange(transport, REGION_START, 1, { mp2: 0x80 })).rejects.toThrow(RangeError);
+    });
   });
 
   it('supports custom chunk sizes including non-divisors of 8192 and reports progress', async () => {
