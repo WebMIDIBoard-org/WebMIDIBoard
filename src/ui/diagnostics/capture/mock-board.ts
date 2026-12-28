@@ -102,6 +102,7 @@ export class MockBoardTransport implements MidiTransport {
   private inputPortSelected = false;
   private outputPortSelected = false;
   private confirmedUnitId: number | null = null;
+  private requestedUnitId: number | null = null;
 
   /** Every message sent to the board, in order — for test inspection. */
   readonly sent: Uint8Array[] = [];
@@ -126,6 +127,14 @@ export class MockBoardTransport implements MidiTransport {
   /** The probed unit ID — `null` until the probe has confirmed it. */
   get unitId(): number | null {
     return this.confirmedUnitId;
+  }
+
+  get mp2(): number | null {
+    return this.confirmedUnitId;
+  }
+
+  get selectedUnitId(): number | null {
+    return this.requestedUnitId;
   }
 
   get selectedInputId(): string | null {
@@ -178,6 +187,9 @@ export class MockBoardTransport implements MidiTransport {
     this.setState('awaiting-ports');
     this.selectInput(MOCK_INPUT_ID);
     this.selectOutput(MOCK_OUTPUT_ID);
+    if (this.requestedUnitId !== null && this.requestedUnitId !== this.activeUnitId) {
+      return Promise.resolve();
+    }
     return new Promise<void>((resolve) => {
       const unsubscribe = this.onState((state) => {
         if (
@@ -205,6 +217,16 @@ export class MockBoardTransport implements MidiTransport {
       throw new Error(`MockBoardTransport: unknown output port "${id}"`);
     }
     this.outputPortSelected = true;
+    this.settleSelection();
+  }
+
+  selectUnitId(unitId: number | null): void {
+    if (unitId !== null && (!Number.isInteger(unitId) || unitId < 1 || unitId > 0x7f)) {
+      throw new RangeError(
+        'MockBoardTransport: unit ID must be null (Any unit) or an integer from 1 to 127',
+      );
+    }
+    this.requestedUnitId = unitId;
     this.settleSelection();
   }
 
@@ -270,7 +292,12 @@ export class MockBoardTransport implements MidiTransport {
 
   /** The 1-byte probe read the webmidi layer sends (board's MP2, `$201F`). */
   private sendProbe(): void {
-    this.send(buildRead(0x201f, 1, 0x00));
+    this.confirmedUnitId = null;
+    if (this.requestedUnitId !== null && this.requestedUnitId !== this.activeUnitId) {
+      this.setState('awaiting-ports');
+      return;
+    }
+    this.send(buildRead(0x201f, 1, this.requestedUnitId ?? 0x00));
   }
 
   /** The probe is a 14-byte Read-Memory request (eight *packed* nibbles). */
@@ -309,6 +336,7 @@ export class MockBoardTransport implements MidiTransport {
     const address = (header[0] << 8) | header[1];
     const count = (header[2] << 8) | header[3];
     if (address !== 0x201f || count !== 1) return;
+    if (this.requestedUnitId !== null && message[2] !== this.requestedUnitId) return;
     this.confirmedUnitId = message[2];
     this.setState('ready');
   }

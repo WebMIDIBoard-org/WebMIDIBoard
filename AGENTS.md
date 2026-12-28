@@ -23,7 +23,7 @@ The repository today contains the distribution infrastructure (toolchain, GitHub
 WebMIDI SysEx does not work from `localhost` or `file://` — only from a secure HTTPS origin. So:
 
 - all MIDI behavior is tested in-repo against the `FakeTransport` (intended `src/transport` module) and captured replay logs — never against a real device in unit tests or CI;
-- `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on a deployed site — team members use the test site at <https://webmidiboard-org.github.io/WebMIDIBoard-dev/>, built from the current `dev` tip by the **Deploy dev preview** workflow in `WebMIDIBoard-org/WebMIDIBoard-dev`; it is the live editor and writes to real hardware, so back up the device before testing there;
+- `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on a deployed site — team members use the test site at <https://webmidiboard-org.github.io/WebMIDIBoard-dev/>, automatically updated from each `dev` commit by the **Update dev site** workflow and built by the **Deploy dev preview** workflow in `WebMIDIBoard-org/WebMIDIBoard-dev`; it is the live editor and writes to real hardware, so back up the device before testing there;
 
 ## Commands
 
@@ -49,18 +49,20 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.ts` | Entry: shared MIDI connection, backup and restore route, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
+| `src/main.ts` | Entry: shared MIDI connection, editor write-mode and undo/redo controls, offline image open/create/export and guarded backup/restore routes, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
 | `src/ui/shell.ts` | Hash-route and connection-status helpers for the shared application shell. |
+| `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |
+| `src/ui/import-export.ts` | Import/export controls; record imports update an open offline image or are staged into the guarded Backup & restore flow. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/backup-formats.ts` | Validated import/export for raw binary, SysEx and versioned JSON full-memory backups. |
-| `src/transport/` | WebMIDI access (`WebMidiTransport`), scripted `MockTransport`, session log + wire tap + replay, per-browser port memory. |
+| `src/transport/` | WebMIDI access (`WebMidiTransport`) with selectable SysEx Unit ID, scripted `MockTransport`, session log + wire tap + replay, per-browser port and unit-ID memory. |
 | `src/verification/` | Source-derived record probes, guarded master checks and recovery, backup preparation, acknowledged writes, and report runner. |
-| `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes and decoded memory view). |
+| `src/sync/` | Setup-memory sync: chunked full `readAll()`, bounded `readRange()`, record-targeted preflight/write/read-back, and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes and decoded memory view). |
 | `src/model/` | Typed device-memory models and schema-based range validation. |
-| `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes and validate Setup relationships. |
+| `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes, create a synthetic starter image, and validate Setup relationships. |
 | `src/validation/` | Cross-field Setup validation and contextual edit checks. |
 | `src/schema/` | Shared parameter descriptors and Setup, Instrument, Master and list fields, and logical destination conversions. |
-| `src/ui/diagnostics/capture/` | Hardware capture and verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
+| `src/ui/diagnostics/capture/` | Shared controller and hardware capture/verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, guarded editor writes with optional session staging and undo/redo, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
 | `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |
@@ -95,6 +97,8 @@ Only mark observations from a real unit as `hw`.
 Do not assume access to a MIDIBOARD unit — the maintainer has one, agents generally do not. When a unit is attached and being exercised:
 
 - never write to the device without first taking a full backup and validating it;
+- offline editor saves must update only the local image; the generated starter image is synthetic and is not hardware-verified;
+- discard editor drafts whenever opening or closing an offline workspace; never carry drafts between images or the device;
 - restrict test writes to selected scratch records and the guarded master test or recovery flow;
 - stop and report on any unexpected device reply — do not retry blindly;
 - finish a pending device recovery on the site where it started — recovery state is saved per site, so the test site and the production site do not share it;
@@ -103,7 +107,7 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 ## Workflow
 
 - Work from `dev` on a `work/...` branch and open a pull request into `dev`, which is squash-merged; never commit or push directly to `main` or `dev`.
-- `main` is release-only: a release is a `dev` → `main` pull request opened and merged by the release team with a merge commit, never squash. Update the version and `CHANGELOG.md` in `dev` first, then tag after the site deploys. Urgent fixes also go through `dev`.
+- `main` is release-only: a release is a `dev` → `main` pull request opened and merged by the release team with a merge commit, never squash. For releases, open the dev to main PR and stop. A release team member merges it. Never use --admin. Update the version and `CHANGELOG.md` in `dev` first, then tag after the site deploys. Urgent fixes also go through `dev`.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, ...) with one purpose per commit, kept small and reviewable; content, doc fixes, and `CHANGELOG.md` updates go in separate commits.
 - Update `README.md`, `CONTRIBUTING.md`, this file, and `CHANGELOG.md` (`[Unreleased]`) together whenever commands or behavior change.
 - Done = the checks pass: `npm run typecheck`, `npm test`, `npx markdownlint-cli2 "**/*.md"` (and `actionlint` if workflow files were touched); PR bodies use plain Markdown — no raw angle-bracket tags.

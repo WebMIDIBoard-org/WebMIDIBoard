@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { decodeDeviceMemory } from '../src/codec/memory';
 import { CaptureController, MOCK_UNIT_ID, MockBoardTransport } from '../src/ui/diagnostics/capture';
 import { receiveProgramChangePreview } from '../src/ui/master-editor';
-import { CHECKSUM_COVERED, CHECKSUM_OFFSET, computeNvrsumRange, NVRAM_SIZE } from '../src/sysex';
+import {
+  buildRead,
+  CHECKSUM_COVERED,
+  CHECKSUM_OFFSET,
+  computeNvrsumRange,
+  MSG_READ,
+  MSG_WRITE,
+  NVRAM_SIZE,
+  REGION_START,
+} from '../src/sysex';
 
 function validImage(): Uint8Array {
   const image = new Uint8Array(NVRAM_SIZE);
@@ -52,6 +61,24 @@ describe('Master editor', () => {
     controller.close();
   });
 
+  it('uses only Master reads when saving without changing the unit ID', async () => {
+    const board = new MockBoardTransport({ allowWrites: true });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+    board.sent.splice(0);
+
+    expect(await controller.saveMaster({ params: { MP1: 1, MP2: MOCK_UNIT_ID } })).toBe(true);
+
+    const reads = board.sent.filter(message => message[4] === MSG_READ);
+    expect(reads).toEqual([
+      buildRead(REGION_START + 30, 2, MOCK_UNIT_ID),
+      buildRead(REGION_START + 30, 1, MOCK_UNIT_ID),
+    ]);
+    controller.close();
+  });
+
   it('accepts a deferred ID change on stored-only boards as pending power-cycle', async () => {
     const board = new MockBoardTransport({ allowWrites: true, masterIdBehavior: 'stored-only' });
     (board as unknown as { region: Uint8Array }).region = validImage();
@@ -63,6 +90,26 @@ describe('Master editor', () => {
     expect(controller.masterIdPending()).toBe(true);
     expect(controller.snapshot.error).toBeNull();
     expect(controller.masterRecoveryImage()).toBeNull();
+    controller.close();
+  });
+
+  it('stages a confirmed unit ID change until the user writes staged edits', async () => {
+    const board = new MockBoardTransport({ allowWrites: true, masterIdBehavior: 'immediate' });
+    (board as unknown as { region: Uint8Array }).region = validImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+    controller.setWriteImmediately(false);
+
+    expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(true);
+    expect(controller.snapshot.unitId).toBe(MOCK_UNIT_ID);
+    expect((board as unknown as { activeUnitId: number }).activeUnitId).toBe(MOCK_UNIT_ID);
+
+    expect(await controller.writePendingChanges()).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(false);
+    expect(controller.snapshot.unitId).toBe(65);
+    expect(controller.masterIdPending()).toBe(false);
     controller.close();
   });
 
@@ -131,8 +178,13 @@ describe('Master editor', () => {
     const checksum = computeNvrsumRange(region, 0, CHECKSUM_COVERED);
     region[CHECKSUM_OFFSET] = checksum & 0xff;
     region[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    board.sent.splice(0);
     expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(false);
     expect(controller.snapshot.error).toMatch(/differs|mismatch/i);
+    expect(controller.snapshot.error).toContain('Refresh from device');
+    expect(controller.snapshot.error).toContain('Backup & restore');
+    expect(controller.snapshot.error).toContain('Master page');
+    expect(board.sent.filter(message => message[4] === MSG_WRITE)).toHaveLength(0);
     expect(controller.masterRecoveryImage()).toBeNull();
     controller.close();
   });

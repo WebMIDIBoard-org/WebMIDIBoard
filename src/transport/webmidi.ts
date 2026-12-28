@@ -20,10 +20,10 @@
 // `globalThis`) and `PortMemory`: a bare Node test environment has neither
 // WebMIDI API nor localStorage, so tests pass fakes.
 //
-// Once both a selected input and output port are open the transport probes:
-// a tiny Read the board must answer with a Kurzweil `07` / product `4D`
-// reply, which confirms the device and reports its unit ID before the state
-// settles `ready`. Port plug/unplug is tracked on `access.onstatechange`
+// Once both a selected input and output port are open the transport probes
+// the chosen SysEx unit ID (or uses `$00`, the wildcard, for Any unit). A
+// matching Kurzweil `07` / product `4D` reply confirms the device before the
+// state settles `ready`. Port plug/unplug is tracked on `access.onstatechange`
 // (`device-lost`, re-probe on re-plug).
 
 import type { MidiTransport, MidiTransportState } from './interface';
@@ -83,10 +83,8 @@ const PROBE_ADDRESS = 0x201f;
 const DEFAULT_PROBE_TIMEOUT_MS = 2000;
 
 /**
- * The exact request the probe sends, prebuilt: 14 bytes — `F0 07 00 4D 06`
- * + the address/count nibbles + `F7`. Unit `$00` is the wildcard that
- * matches any device (memory-layout §4.1.1), so the probe reaches the board
- * whatever its MP2 is.
+ * The probe reads the board's MP2 byte at this address. Unit `$00` is the
+ * wildcard that matches any device (memory-layout §4.1.1).
  */
 const PROBE_REQUEST = buildRead(PROBE_ADDRESS, 1, 0x00);
 
@@ -98,11 +96,12 @@ const PROBE_REQUEST = buildRead(PROBE_ADDRESS, 1, 0x00);
  * (byte 3) is the board's current MP2 — the confirmed unit ID. Returns it,
  * or `null` when the message is not the reply.
  */
-function matchProbeReply(message: Uint8Array): number | null {
+function matchProbeReply(message: Uint8Array, selectedUnitId: number | null): number | null {
   if (message.length !== HEADER_SIZE + 8 + 2 + 1) return null;
   if (message[0] !== SOX) return null;
   if (message[1] !== MANUFACTURER_ID) return null; // $07 — Kurzweil
   if (message[2] & 0x80) return null; // unit IDs are $00–$7F
+  if (selectedUnitId !== null && message[2] !== selectedUnitId) return null;
   if (message[3] !== PRODUCT_ID) return null; // $4D — MIDIBoard
   if (message[4] !== MSG_WRITE) return null; // a read reply is Write-framed
   for (let i = 0; i < 8; i += 1) {
@@ -158,6 +157,7 @@ export class WebMidiTransport implements MidiTransport {
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private confirmedUnitId: number | null = null;
+  private requestedUnitId: number | null = null;
   private readonly probeTimeoutMs: number;
   private messageListeners = new Set<(message: Uint8Array) => void>();
   private stateListeners = new Set<(state: MidiTransportState) => void>();
@@ -233,6 +233,11 @@ export class WebMidiTransport implements MidiTransport {
     return this.output?.id ?? null;
   }
 
+  /** The requested SysEx unit ID, or `null` for Any unit (the `$00` wildcard). */
+  get selectedUnitId(): number | null {
+    return this.requestedUnitId;
+  }
+
   /**
    * Select the input port (the picker calls this with a listed id). Attaches
    * its `midimessage` stream to the reassembler and remembers the choice.
@@ -252,6 +257,29 @@ export class WebMidiTransport implements MidiTransport {
     const port = this.access?.outputs.get(id);
     if (!port) throw new Error(`WebMidiTransport: no output port with id "${id}"`);
     this.adoptOutput(port);
+  }
+
+  /**
+   * Choose a specific SysEx unit ID for the connection probe, or `null` to
+   * probe with the wildcard. The choice may be made before MIDI access.
+   */
+  selectUnitId(unitId: number | null): void {
+    if (unitId !== null && (!Number.isInteger(unitId) || unitId < 1 || unitId > 0x7f)) {
+      throw new RangeError(
+        'WebMidiTransport: unit ID must be null (Any unit) or an integer from 1 to 127',
+      );
+    }
+    const allowed =
+      this.current === 'idle' ||
+      this.current === 'denied' ||
+      this.current === 'awaiting-ports' ||
+      this.current === 'probing' ||
+      this.current === 'ready' ||
+      this.current === 'device-lost';
+    if (!allowed) throw new TransportStateError(this.current, 'selectUnitId');
+    this.requestedUnitId = unitId;
+    this.rememberSelection();
+    this.settle();
   }
 
   onMessage(callback: (message: Uint8Array) => void): () => void {
@@ -274,6 +302,10 @@ export class WebMidiTransport implements MidiTransport {
    * selected output; later steps address messages with it.
    */
   get unitId(): number | null {
+    return this.confirmedUnitId;
+  }
+
+  get mp2(): number | null {
     return this.confirmedUnitId;
   }
 
@@ -415,6 +447,7 @@ export class WebMidiTransport implements MidiTransport {
       saved = null; // a broken memory must not break the connection
     }
     if (!saved) return;
+    this.requestedUnitId = saved.unitId;
     if (saved.inputId) {
       const port = this.access?.inputs.get(saved.inputId);
       if (port) this.adoptInput(port);
@@ -427,10 +460,22 @@ export class WebMidiTransport implements MidiTransport {
 
   /** Persist the current choice; a broken memory must not break selection. */
   private rememberSelection(): void {
+    let inputId = this.input?.id ?? null;
+    let outputId = this.output?.id ?? null;
+    if (this.access === null || this.current === 'denied') {
+      try {
+        const saved = this.portMemory.load();
+        inputId ??= saved?.inputId ?? null;
+        outputId ??= saved?.outputId ?? null;
+      } catch {
+        /* a broken memory must not break selection */
+      }
+    }
     try {
       this.portMemory.save({
-        inputId: this.input?.id ?? null,
-        outputId: this.output?.id ?? null,
+        inputId,
+        outputId,
+        unitId: this.requestedUnitId,
       });
     } catch {
       /* the app keeps working, it just forgets */
@@ -470,7 +515,7 @@ export class WebMidiTransport implements MidiTransport {
       if (!data) return; // null data: guard, nothing to reassemble
       for (const message of this.reassembler.push(data)) {
         if (this.current === 'probing') {
-          const unit = matchProbeReply(message);
+          const unit = matchProbeReply(message, this.requestedUnitId);
           if (unit !== null) {
             this.onProbeConfirmed(unit);
             continue; // the reply is the probe's own: consumed, not forwarded
@@ -512,8 +557,8 @@ export class WebMidiTransport implements MidiTransport {
 
   /**
    * Confirm the selected output is really a MIDIBoard (the step 26 probe):
-   * send a one-byte Read of the board's MP2 byte (`$201F`) addressed to unit
-   * `$00` — the wildcard that matches any device (memory-layout §4.1.1).
+   * send a one-byte Read of the board's MP2 byte (`$201F`) addressed to the
+   * selected unit, or `$00` for Any unit (memory-layout §4.1.1).
    * A board answers with a Write-framed reply whose header carries its unit
    * ID; `matchProbeReply` checks it and records it as `unitId`. No answer
    * within `probeTimeoutMs` → back to `awaiting-ports`.
@@ -523,8 +568,9 @@ export class WebMidiTransport implements MidiTransport {
     const output = this.output;
     if (!output) return;
     this.stopProbe();
+    this.confirmedUnitId = null;
     this.setState('probing');
-    output.send(Array.from(PROBE_REQUEST));
+    output.send(Array.from(buildRead(PROBE_ADDRESS, 1, this.requestedUnitId ?? 0x00)));
     this.probeTimer = setTimeout(() => this.onProbeTimeout(), this.probeTimeoutMs);
   }
 
@@ -542,7 +588,10 @@ export class WebMidiTransport implements MidiTransport {
 
   private onProbeTimeout(): void {
     this.probeTimer = null;
-    if (this.current === 'probing') this.setState('awaiting-ports');
+    if (this.current === 'probing') {
+      this.confirmedUnitId = null;
+      this.setState('awaiting-ports');
+    }
   }
 
   /**

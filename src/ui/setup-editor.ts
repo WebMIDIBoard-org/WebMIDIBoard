@@ -109,6 +109,7 @@ export interface SetupEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  refreshRecord(kind: 'setup', number: number): Promise<void>;
   saveSetup(setup: Setup): Promise<boolean>;
 }
 
@@ -116,7 +117,7 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
   const section = document.createElement('section');
   section.className = 'capture';
   section.insertAdjacentHTML('afterbegin',
-    '<h1>Setup Editor</h1><p>Refresh from the device before editing.</p>');
+    '<h1>Setup Editor</h1><p>Open a saved image, create a memory image, or refresh from a connected device before editing.</p>');
 
   const numberSelect = document.createElement('select');
   numberSelect.setAttribute('aria-label', 'Setup number');
@@ -137,8 +138,14 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
 
   let base: Setup | null = null;
   let draft: Setup | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const number = Number(numberSelect.value);
     const deviceSetup = memory?.setups.find(candidate => candidate.number === number) ?? null;
@@ -151,14 +158,15 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       draft = cloneSetup(deviceSetup);
     }
 
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     save.disabled = snapshot.busy || !draft || !isDirty(base, draft);
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
 
     slots.replaceChildren();
     parameters.replaceChildren();
     if (!draft || !memory) {
-      slots.textContent = 'No Setup memory loaded.';
+      slots.textContent = 'No Setup image loaded.';
       return;
     }
 
@@ -243,7 +251,9 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       } else {
         base = cloneSetup(draft);
         save.disabled = true;
-        status.textContent = 'Item change saved.';
+        status.textContent = controller.snapshot.hasPendingChanges
+          ? 'Item change staged. Press Write changes to apply it to the device.'
+          : 'Item change saved.';
       }
     });
     const deleteNumber = document.createElement('input');
@@ -267,7 +277,9 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       } else {
         base = cloneSetup(draft);
         save.disabled = true;
-        status.textContent = 'Item change saved.';
+        status.textContent = controller.snapshot.hasPendingChanges
+          ? 'Item change staged. Press Write changes to apply it to the device.'
+          : 'Item change saved.';
       }
     });
     slots.append(addKind, addBank, addNumber, add, deleteNumber, deleteButton);
@@ -283,7 +295,7 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
     draft = null;
     render(controller.snapshot);
   });
-  refresh.addEventListener('click', () => void controller.readAll());
+  refresh.addEventListener('click', () => void controller.refreshRecord('setup', Number(numberSelect.value)));
   save.addEventListener('click', async () => {
     if (!draft) return;
     const errors = setupParameterErrors(draft);
@@ -293,14 +305,17 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
     }
     if (await controller.saveSetup(draft)) {
       base = cloneSetup(draft);
-      status.textContent = 'Parameters saved.';
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? 'Parameters staged. Press Write changes to apply them to the device.'
+        : 'Parameters saved.';
     } else {
       status.textContent = 'Save failed or write gate blocked the change.';
     }
   });
 
-  controller.onChange(render);
   section.append(numberSelect, refresh, status, slots, parameters, save);
+  render(controller.snapshot);
+  controller.onChange(render);
   return section;
 }
 

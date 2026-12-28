@@ -58,13 +58,27 @@ Parameter schema tests compare field ranges and offsets with the layout data
 and check independent storage examples, including split Instrument mode and map
 flags. Destination tests cover logical CC offsets and special values.
 Setup tempo boundaries are also covered.
+WebMIDI transport tests cover wildcard and selected-unit probes, while port
+memory tests verify the selected unit ID persists alongside the port pair.
 Record and full-memory codec tests cover record lengths, stored bytes, round
 trips, bin-bank assignments, checksum handling and unchanged-byte preservation.
+Offline editor tests create a checksummed starter image, save each editor model
+without a MIDI connection, verify no device writes are sent, and cover offline
+record imports, bin editing, list-type creation and draft resets when switching
+between identical device/offline images. The generated starter is synthetic
+and has not been verified on hardware.
 Backup format tests cover raw binary, SysEx and versioned JSON round trips,
 including malformed, truncated, checksum-invalid and unsupported v2 input.
+Import/export tests cover record-addressed SysEx, destination remapping,
+oversized-list handling, full-memory exports and Arpeggiator Standard MIDI
+round trips; these checks remain offline and do not require hardware.
 Setup codec tests also cover rejection of invalid item relationships and splits.
 Model tests also cover parameter boundaries, banked references and memory shapes.
 Cross-field tests cover Setup edits and incomplete deletion context.
+Editor controller tests also cover staged writes, explicit apply/discard, and
+undo/redo against the mock board without hardware.
+Targeted-sync tests verify record-only refreshes and preflight/read-back writes
+while preserving unrelated live changes.
 The diagnostic catalog remains separate.
 
 The test suite runs with Vitest and **needs no hardware and no MIDI device**. All device-facing behavior is tested through a `FakeTransport` (an in-process stand-in for the WebMIDI transport) and captured replay fixtures, never against a real unit — in unit tests or in CI. `npm test` runs the whole suite once; `npm run test:watch` re-runs it on change.
@@ -99,9 +113,9 @@ credentials, or personal data.
 
 Production ships from `main`. The [Deploy to GitHub Pages](.github/workflows/pages.yml) workflow runs on every push to `main`: it typechecks and runs the test suite, builds the site with the commit stamp, validates the build (`check:dist`), smoke tests it in headless Chrome, and then deploys `dist/` to <https://webmidiboard-org.github.io/WebMIDIBoard/>.
 
-Releases are pull requests from `dev` to `main`, opened and merged only by the release team, always with a merge commit — never squash. Update the version and `CHANGELOG.md` in `dev` first, then create the tag after the site deploys. Urgent fixes also go through `dev`.
+Releases are pull requests from `dev` to `main`, opened and merged only by the release team, always with a merge commit — never squash. For releases, open the dev to main PR and stop. A release team member merges it. Never use --admin. Update the version and `CHANGELOG.md` in `dev` first, then create the tag after the site deploys. Urgent fixes also go through `dev`.
 
-The `dev` branch deploys nothing by itself. Team members exercise it on the [test site](https://webmidiboard-org.github.io/WebMIDIBoard-dev/), which the **Deploy dev preview** workflow in the [WebMIDIBoard-dev](https://github.com/WebMIDIBoard-org/WebMIDIBoard-dev) repository builds on demand from the current `dev` tip.
+Every push to `dev` automatically updates the [test site](https://webmidiboard-org.github.io/WebMIDIBoard-dev/): the **Update dev site** workflow records the new commit, then the **Deploy dev preview** workflow in the [WebMIDIBoard-dev](https://github.com/WebMIDIBoard-org/WebMIDIBoard-dev) repository builds it. Team members can also force a rebuild manually.
 
 To re-run the deployment manually, use the **Run workflow** button on the workflow's page in the repository's **Actions** tab.
 

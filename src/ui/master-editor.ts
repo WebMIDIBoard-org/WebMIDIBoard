@@ -50,6 +50,7 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
   const save = document.createElement('button'); save.textContent = 'Save Master settings';
   const refresh = document.createElement('button'); refresh.textContent = 'Refresh';
   let base: Master | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
   let recoveryBackup: Uint8Array | null = null;
   let recoveryUrl: string | null = null;
   function updateRecoveryLink(): void {
@@ -77,6 +78,10 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     recovery.replaceChildren(link);
   }
   function update(snapshot: MasterEditorController['snapshot']): void {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      base = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     if (memory && (!base ||
         memory.master.params.MP1 !== base.params.MP1 ||
@@ -92,12 +97,19 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
       ? receiveProgramChangePreview(mp1, pg)
       : 'Enter a Program Change number 0–98 to preview Setup selection.';
     note.textContent = 'This channel setting controls which incoming Program Changes trigger Setup selection. Program 0–98 selects Setup 1–99.';
-    save.disabled = !memory || snapshot.busy || snapshot.transportState !== 'ready' ||
+    save.disabled = !memory || snapshot.busy ||
+      (snapshot.workspaceMode === 'device' && snapshot.transportState !== 'ready') ||
       validateMaster({ params: { MP1: mp1, MP2: mp2 } }).length > 0;
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     status.textContent = snapshot.error ??
-      (controller.masterIdPending()
-        ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
-        : snapshot.sessionStatus);
+      (snapshot.workspaceMode === 'offline'
+        ? `Editing ${snapshot.workspaceName ?? 'offline image'}; Master settings are saved locally.`
+        : snapshot.hasPendingChanges
+        ? 'Master settings staged. Press Write changes to apply them to the device.'
+        : controller.masterIdPending()
+          ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
+          : snapshot.sessionStatus);
     updateRecoveryLink();
   }
   const edit = (): void => update(controller.snapshot);
@@ -111,12 +123,17 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     if (!base) return;
     const master: Master = { params: { MP1: Number(mapping.value), MP2: Number(id.value) } };
     const idChanged = master.params.MP2 !== base.params.MP2;
-    if (idChanged && !window.confirm(`Change SysEx unit ID from ${base.params.MP2} to ${master.params.MP2}? The device must be re-probed. The current image will be retained for recovery if reconnection fails.`)) return;
+    if (idChanged && controller.snapshot.workspaceMode === 'device' &&
+        !window.confirm(`Change SysEx unit ID from ${base.params.MP2} to ${master.params.MP2}? The device must be re-probed. The current image will be retained for recovery if reconnection fails.`)) return;
     const saved = await controller.saveMaster(master, idChanged);
     update(controller.snapshot);
     if (saved) {
       base = master;
-      if (controller.masterIdPending()) {
+      if (controller.snapshot.workspaceMode === 'offline') {
+        status.textContent = 'Master settings saved to the offline image. Export it to keep the change.';
+      } else if (controller.snapshot.hasPendingChanges) {
+        status.textContent = 'Master settings staged. Press Write changes to apply them to the device.';
+      } else if (controller.masterIdPending()) {
         status.textContent = 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.';
       } else if (!controller.snapshot.error) {
         status.textContent = 'Master settings saved and verified.';

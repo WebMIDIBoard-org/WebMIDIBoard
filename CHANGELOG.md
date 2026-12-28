@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Refresh individual Setup, Instrument, Master, MIDI List, and Arpeggiator
+  Note List records with bounded reads; record saves preflight and verify the
+  selected record while writing only changed bytes. Master saves that change
+  the unit ID retain full-image preflight and verification.
+- Add offline memory editing: open a saved image or create a starter image,
+  edit Master, Setup, Instrument, MIDI List, Arpeggiator Note List and bin
+  records without a connected device, and export the edited image. Offline
+  record imports update the local image; applying one to hardware still uses
+  the guarded restore flow with a fresh backup and explicit confirmation.
+  Image switches discard editor drafts; unsaved offline changes warn before
+  leaving, and a restore attempt invalidates the device image until refreshed.
+- Add editor write controls: saves write immediately by default, with an option
+  to stage changes for one explicit guarded write. Undo and redo track successful
+  editor saves for the session and use the saved record range for immediate
+  undo/redo when possible; staged changes can be written or explicitly discarded
+  and are protected from refresh/restore/verification overwrites.
+- Add an Import / export screen for full-memory `.bin`/`.syx`/`.json` backups,
+  Master, Setup, Instrument, MIDI List and Arpeggiator Note List SysEx records,
+  plus Standard MIDI Arpeggiator exports/imports. Setup exports may include
+  their assigned Instruments; imports can keep source numbers or map records to
+  recommended unused destinations. Oversized lists can be truncated, edited or
+  rejected, and mapped imports still require the existing fresh-backup and
+  explicit-confirmation restore flow.
 - Scope every browser storage key by the deployment base path
   (`siteStorageKey()` in `src/site-storage-key.ts`): production
   (`/WebMIDIBoard/`) keeps its existing key names unchanged, while other
@@ -23,28 +46,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `CODEOWNERS` routes code review to the `maintainers` team and `.github/` to
   the `release` team. Issue forms label new issues `needs-triage`, and blank
   issues are disabled.
-- Add a session-only Program Change sender to the shell: pick a channel
-  (1–16) and a program number (1–128) and send the exact two-byte message
-  (`C0H + channel − 1`, `program − 1`) into the unit's MIDI IN. With MIDI
-  MERGE on it is passed to MIDI OUT; a channel that matches the unit's
-  receive Program Change setting (MP1) can change the unit's Setup. The
-  tool is enabled only while the unit is connected and the app is not busy
-  with a read, write, or restore, confirms each send in a status line, and
-  records sends in the session log. The app saves nothing.
-- Add a session-only bin-bank recall grid to the shell: three banks of ten
-  one-press buttons mapped from the unit's current memory snapshot (bins are
-  the first 30 bytes of the $2000 region, holding 0-origin Setup numbers).
-  Pressing a bin sends that Setup number as a Program Change on the channel
-  the unit's receive-Program-Change setting (MP1) maps, or on the
-  user-selected channel when MP1 = 99 (all channels), so the unit selects
-  that Setup. A press is reported only as sent — the unit sends no reply to
-  a Program Change, so the note asks the user to check the unit's display.
-  Bins whose stored byte names no Setup are disabled, and the grid explains
-  itself when MP1 is disabled or undocumented, when no snapshot has been
-  read from the current connection yet (a snapshot from a previous
-  connection — after a port change, a device loss, or a re-probe — is
-  treated as absent, so the grid asks for another Read all), or when the app
-  is disconnected or busy. The grid writes no memory and saves nothing.
+- Add a bin editor to the editor page: three banks of ten Setup pickers
+  (1–99) mapped from the unit's current memory snapshot (bins are the first
+  30 bytes of the $2000 region, holding 0-origin Setup numbers; the unit adds
+  1 for display and selection). Per-bin Select on unit sends the bin's Setup
+  as a two-byte Program Change (`C0H + channel − 1`, `setup − 1`) into the
+  unit's MIDI IN on the channel its receive-Program-Change setting (MP1)
+  maps, or channel 1 when MP1 = 99 (all channels), so the unit selects that
+  Setup; a send is reported only as sent — the unit sends no reply to a
+  Program Change, so the note asks the user to check the unit's display — and
+  is recorded in the session log. Save bins writes all 30 bins in one
+  ordinary-save gated write with full-image read-back verification; the save
+  refuses before a read has produced a snapshot. Refresh discards unsaved
+  edits and re-derives the pickers from the most recent full read (a
+  snapshot from a previous connection — after a port change, a device loss,
+  or a re-probe — is treated as absent, so the editor asks for another Read
+  all). Select on unit is locked when MP1 is disabled (0), the unit is not
+  ready, or the app is busy; editing and saving stay available whenever a
+  snapshot has been read and the unit is connected. The app saves nothing in
+  the browser.
 - Add a banked Arpeggiator Note List editor (Main/Aux 90–99) with the documented
   engine limits (`00H` unused or `21–6CH` playable) on the 16 note entries,
   per-note 4-bit velocities with even-high/odd-low nibble pairing, most-recent
@@ -56,6 +76,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add a Master editor with receive Program Change guidance, explicit saves,
   unit-ID change confirmation, re-probe and pending power-cycle handling, and
   retained recovery image on failed ID-change writes.
+- Let users select a specific SysEx Unit ID (`$01`–`$7F`) alongside MIDI input
+  and output ports before probing; Any unit retains the `$00` wildcard. Remember
+  the selection per site so multiple MIDIBoards on a shared MIDI path can be
+  addressed independently.
 
 - Lock the Arpeggiator Note List and MIDI List editors for the whole save
   operation: both list pickers, every input, the channel-1 status helpers

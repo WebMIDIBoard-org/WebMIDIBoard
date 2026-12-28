@@ -1,8 +1,8 @@
 // Per-browser remembrance of the user's port choice (plan step 26).
 //
 // WebMIDI exposes no way to filter ports by device: only opaque ids and
-// system names. So the app remembers the user's *choice* — one input port
-// and one output port, by id — and re-applies it on the next visit.
+// system names. So the app remembers the user's *choice* — one input port,
+// one output port, and an optional SysEx unit ID — for the next visit.
 //
 // Pages-safe: every storage touch is try/catch. If `localStorage` is
 // missing or blocked (private mode, a restrictive embed) the app works,
@@ -10,10 +10,11 @@
 
 import { siteStorageKey } from '../site-storage-key';
 
-/** The remembered choice; either or both may be absent. */
+/** The remembered ports and optional specific SysEx unit ID. */
 export interface PortSelection {
   inputId: string | null;
   outputId: string | null;
+  unitId: number | null;
 }
 
 /**
@@ -65,12 +66,22 @@ export function localStoragePortMemory(key: string = PORT_MEMORY_KEY): PortMemor
       const inputId = typeof record.inputId === 'string' && record.inputId ? record.inputId : null;
       const outputId =
         typeof record.outputId === 'string' && record.outputId ? record.outputId : null;
-      return inputId || outputId ? { inputId, outputId } : null;
+      const unitId =
+        typeof record.unitId === 'number' &&
+        Number.isInteger(record.unitId) &&
+        record.unitId >= 1 &&
+        record.unitId <= 0x7f
+          ? record.unitId
+          : null;
+      return inputId || outputId || unitId !== null ? { inputId, outputId, unitId } : null;
     },
     save(selection: PortSelection): void {
-      if (!selection.inputId && !selection.outputId) return;
       try {
-        storage.setItem(key, JSON.stringify(selection));
+        if (!selection.inputId && !selection.outputId && selection.unitId === null) {
+          storage.removeItem(key);
+        } else {
+          storage.setItem(key, JSON.stringify(selection));
+        }
       } catch {
         /* storage full or blocked: the app keeps working */
       }

@@ -627,7 +627,12 @@ session-only semantics.
 
 For the web app, every row above holds with *Save = SysEx Write Memory* (Section 6.4):
 what is auto, what requires explicit confirmation, and what silently affects other
-Setups does not change.
+Setups does not change. Editor saves write immediately by default. The editor page
+can disable immediate writes to stage its saved edits in the current session, then
+apply them together with **Write changes**. **Undo** and **Redo** step through
+successful editor saves; while immediate writes are enabled they use the same
+guarded, verified device-write path. Staged changes must be written or explicitly
+discarded before refreshing or starting restore/verification work.
 
 ### 6.2 Memory Protect
 
@@ -702,8 +707,19 @@ outside the Setup memory** — unknown locations can crash the device:
 
 **Web implications.** Live synchronization is the app's core path: over WebMIDI, use
 the Read/Write/Acknowledge handshake against `$2000+` — read the full Setup memory at
-connect, write edited regions on save (MERGE must be ON; allow ~0.2 s for the
-Setup-memory write ack). The bulk dump binary (8192-byte memory → 16384-nibble SysEx,
+connect, write edited regions on save by default (or stage edits until **Write changes**
+is pressed; MERGE must be ON and allow ~0.2 s for the Setup-memory write ack). The
+Setup, Instrument, Master, MIDI List and Arpeggiator Note List editors can refresh
+their selected record with one bounded read after the initial full read. Immediate
+record saves preflight that record, write only its changed bytes, and read back the
+written spans; the device regenerates the region checksum after each Setup-memory
+write. Master saves that change the unit ID and image-wide operations use
+full-image preflight and verification. If a unit-ID preflight finds changed
+memory, refresh the full image with **Refresh from device** on Backup & restore;
+Master Refresh reads only the Master record. Immediate undo and redo use the
+saved edit's record range when the transition is confined to that record, with
+full-image verification as the fallback. The
+bulk dump binary (8192-byte memory → 16384-nibble SysEx,
 embedded checksum) is the file import/export format: downloadable backup after a
 session, uploadable restore (including a stored factory dump for "factory reset").
 The live full-image restore path remains separately gated and pending owner approval;
@@ -812,8 +828,8 @@ what the MIDIBoard outputs with it.
 | MASTER PARAMETER EDIT (3.5, 4.3) | **Master parameter panel** — receive-PC mapping (with preview of what triggers which Setup), SysEx unit ID |
 | MIDI LIST EDIT (3.5, 4.4) | **List editor UI** — hex byte grid with channel-1-form status helpers + modifier; preview of the recall stream the device will send |
 | Arp note-list capture (3.6, 4.5) | **Arp list editor** — enter/generate ≤16 notes + velocity nibbles, or record from a connected MIDI input device, into the 27-parameter record; flag-99 guard (the on-device capture flow runs from the MIDIBoard's own keyboard, which a remote app cannot drive) |
-| Bin banks (3.7) | **Bin bank recall grid** — three banks of ten one-press buttons; a press sends the bin's stored Setup number as a Program Change on the unit's receive-Program-Change channel (MP1), or the user-selected channel when MP1 = 99; reads the current image, writes no memory, session-only |
-| Immediate Access (3.8, 5.6) | Optional **Program Change tool** — sends per-channel PCs over WebMIDI with session-only semantics, mirroring the hardware |
+| Bin banks (3.7) | **Bin editor** — three banks of ten Setup pickers (1–99); per-bin Select on unit sends that Setup as a Program Change (data byte `setup − 1`) on the unit's receive-Program-Change channel (MP1), or channel 1 when MP1 = 99, session-only; Save bins writes all 30 bins in one guarded, full-image-verified write; Refresh re-derives the pickers from the last full read; Select is locked when MP1 = 0, the unit is not ready, or the app is busy |
+| Immediate Access (3.8, 5.6) | No web equivalent — per-channel Immediate Access is session-only program state on the hardware; sending a Program Change is covered by the bin editor's Select on unit |
 | Validation rules (7) | **Validation engine** — one place encoding all ranges/conditions; runs in every editor UI and before any device write |
 | SysEx formats (6.4) | **SysEx I/O** — the app's core transport: WebMIDI Read/Write/Acknowledge live sync (MERGE on), bulk dump encode/decode + checksum, nybble packing; file backup/restore |
 | MIDIscope (8) | **Live monitor** — WebMIDI in/out inspector of the device's traffic, 100-event ring buffer, SysEx window |

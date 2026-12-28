@@ -106,6 +106,10 @@ export class DraftRegistry<T> {
     this.drafts.delete(id);
   }
 
+  clear(): void {
+    this.drafts.clear();
+  }
+
   get(id: string): DraftState<T> | undefined {
     const draft = this.drafts.get(id);
     return draft ? {

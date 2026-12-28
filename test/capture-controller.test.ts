@@ -12,12 +12,18 @@ import type { CaptureControllerOptions } from '../src/ui/diagnostics/capture';
 import { hexToBytes, parseSessionLog, ReplayTransport, TransportStateError } from '../src/transport';
 import type { MidiPortInfo, MidiTransportState } from '../src/transport';
 import { PROBES } from '../src/verification/catalog';
-import { decodeDeviceMemory } from '../src/codec/memory';
+import { decodeDeviceMemory, memoryRecordRange } from '../src/codec/memory';
+import { VERIFICATION_READ_CHUNK_SIZE } from '../src/sync/read-all';
+import type { ArpNoteList, MidiList } from '../src/model/models';
+import { formatHexView } from '../src/ui/diagnostics/capture/view-model';
 import {
+  buildRead,
   CHECKSUM_COVERED,
   CHECKSUM_OFFSET,
+  MSG_READ,
   MSG_WRITE,
   computeNvrsumRange,
+  REGION_START,
 } from '../src/sysex';
 import { NVRAM_SIZE } from '../src/sysex/checksum';
 
@@ -41,6 +47,12 @@ function validSetupImage(): Uint8Array {
   image[CHECKSUM_OFFSET] = checksum & 0xff;
   image[CHECKSUM_OFFSET + 1] = (checksum >> 8) & 0xff;
   return image;
+}
+
+function updateChecksum(image: Uint8Array): void {
+  const checksum = computeNvrsumRange(image, 0, CHECKSUM_COVERED);
+  image[CHECKSUM_OFFSET] = checksum & 0xff;
+  image[CHECKSUM_OFFSET + 1] = (checksum >> 8) & 0xff;
 }
 
 function connectController(
@@ -134,6 +146,31 @@ describe('CaptureController (scaffold)', () => {
     controller.close();
   });
 
+  it('blocks master recovery while editor changes are staged', async () => {
+    const board = new MockBoardTransport({ allowWrites: true });
+    const initial = validSetupImage();
+    const recoveryTarget = Uint8Array.from(initial);
+    recoveryTarget[30] = 16;
+    const checksum = computeNvrsumRange(recoveryTarget, 0, CHECKSUM_COVERED);
+    recoveryTarget[CHECKSUM_OFFSET] = checksum & 0xff;
+    recoveryTarget[CHECKSUM_OFFSET + 1] = (checksum >> 8) & 0xff;
+    (board as unknown as { region: Uint8Array }).region = Uint8Array.from(initial);
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+    controller.setWriteImmediately(false);
+
+    expect(await controller.saveMaster({ params: { MP1: 8, MP2: MOCK_UNIT_ID } })).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(true);
+    await controller.recoverMasterSettings(recoveryTarget, true);
+
+    expect(board.sent.some((message) => message[4] === MSG_WRITE)).toBe(false);
+    expect((board as unknown as { region: Uint8Array }).region).toEqual(initial);
+    expect(controller.snapshot.hasPendingChanges).toBe(true);
+    expect(controller.snapshot.verificationStatus).toContain('staged changes');
+    controller.close();
+  });
+
   it('starts disconnected, with no ports and nothing selectable', () => {
     const { controller } = connectController();
     const snapshot = controller.snapshot;
@@ -223,6 +260,106 @@ describe('CaptureController (scaffold)', () => {
 });
 
 describe('CaptureController (read all)', () => {
+  it('opens a saved image in a separate offline workspace', async () => {
+    const { board, controller } = connectController();
+    await controller.connect();
+    const sentBeforeOpen = board.sent.length;
+    const backup = validSetupImage();
+    const originalBackup = Uint8Array.from(backup);
+    expect(controller.openEditorImage(backup, 'saved-backup.bin')).toBe(true);
+
+    expect(controller.snapshot.workspaceMode).toBe('offline');
+    expect(controller.snapshot.workspaceName).toBe('saved-backup.bin');
+    expect(controller.snapshot.raw).toEqual(backup);
+    expect(controller.snapshot.canRead).toBe(false);
+    await controller.readAll();
+    expect(controller.snapshot.error).toBe('Close the offline image before reading device memory.');
+    const master = decodeDeviceMemory(backup).master;
+    expect(await controller.saveMaster({ params: { ...master.params, MP1: 8 } })).toBe(true);
+
+    expect(backup).toEqual(originalBackup);
+    expect(board.sent).toHaveLength(sentBeforeOpen);
+    controller.close();
+  });
+
+  it('creates and edits every record type offline without sending device writes', async () => {
+    const { board, controller } = connectController();
+    expect(controller.createNewEditorImage()).toBe(true);
+    expect(controller.snapshot.workspaceMode).toBe('offline');
+    expect(controller.snapshot.rawCurrent).toBe(false);
+
+    const original = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(await controller.saveMaster({ params: { MP1: 8, MP2: 0 } })).toBe(true);
+    expect(await controller.saveSetup({
+      ...original.setups[0]!,
+      params: { ...original.setups[0]!.params, P26: 48 },
+    })).toBe(true);
+    expect(await controller.saveInstrument({
+      ...original.instruments[0]!,
+      params: { ...original.instruments[0]!.params, P2: 5 },
+    })).toBe(true);
+    const midi = original.lists[0] as MidiList;
+    expect(await controller.saveMidiList({
+      ...midi,
+      params: { ...midi.params, P1: 1, P3: 0x90 },
+    })).toBe(true);
+
+    const arpParams: ArpNoteList['params'] = {
+      P1: 0, P2: 99, P3: 0, P4: 0, P5: 0, P6: 0, P7: 0, P8: 0, P9: 0,
+      P10: 0, P11: 0, P12: 0, P13: 0, P14: 0, P15: 0, P16: 0, P17: 0, P18: 0,
+      P19: 0,
+      'P20.high': 0, 'P20.low': 0, 'P21.high': 0, 'P21.low': 0,
+      'P22.high': 0, 'P22.low': 0, 'P23.high': 0, 'P23.low': 0,
+      'P24.high': 0, 'P24.low': 0, 'P25.high': 0, 'P25.low': 0,
+      'P26.high': 0, 'P26.low': 0, 'P27.high': 0, 'P27.low': 0,
+    };
+    expect(await controller.saveArpList({
+      kind: 'arp', bank: 'aux', number: 90, params: arpParams,
+    })).toBe(true);
+    expect(await controller.saveBinBanks(original.binBanks.map(bank => ({
+      ...bank,
+      setups: [99, ...bank.setups.slice(1)],
+    })))).toBe(true);
+
+    const edited = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(edited.master.params.MP1).toBe(8);
+    expect(edited.setups[0]?.params.P26).toBe(48);
+    expect(edited.instruments[0]?.params.P2).toBe(5);
+    expect((edited.lists.find(list => list.bank === 'main' && list.number === 90) as MidiList).params.P3)
+      .toBe(0x90);
+    expect(edited.lists.find(list => list.bank === 'aux' && list.number === 90)?.kind).toBe('arp');
+    expect(edited.binBanks[0]?.setups[0]).toBe(99);
+    expect(controller.snapshot.offlineChanged).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(false);
+    expect(await controller.undo()).toBe(true);
+    const afterUndo = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(afterUndo.binBanks[0]?.setups[0]).toBe(original.binBanks[0]?.setups[0]);
+    expect(afterUndo.master.params.MP1).toBe(8);
+    expect(board.sent).toEqual([]);
+    expect(controller.closeEditorImage()).toBe(false);
+    expect(controller.closeEditorImage(true)).toBe(true);
+    controller.close();
+  });
+
+  it('keeps offline edit history isolated from hardware verification preparation', async () => {
+    const { board, controller } = connectController();
+    expect(controller.createNewEditorImage()).toBe(true);
+    const initialImage = Uint8Array.from(controller.snapshot.raw!);
+    const memory = decodeDeviceMemory(initialImage);
+    expect(await controller.saveMaster({
+      params: { ...memory.master.params, MP1: 8 },
+    })).toBe(true);
+
+    await controller.prepareVerification();
+
+    expect(controller.snapshot.verificationStatus)
+      .toBe('Close the offline image before preparing hardware verification.');
+    expect(await controller.undo()).toBe(true);
+    expect(controller.snapshot.raw).toEqual(initialImage);
+    expect(board.sent).toEqual([]);
+    controller.close();
+  });
+
   it('reads the full 8192-byte region into raw and the hex view', async () => {
     const { controller } = connectController();
     expect(controller.snapshot.canRead).toBe(false); // Not connected yet.
@@ -296,6 +433,107 @@ describe('CaptureController (read all)', () => {
     expect(snapshot.error).toBeNull();
   });
 
+  it('takes the required initial full snapshot before a record refresh', async () => {
+    const { board, controller } = connectController();
+    await controller.connect();
+    board.sent.splice(0);
+
+    await controller.refreshRecord('setup', 1);
+
+    const reads = board.sent.filter(message => message[4] === MSG_READ);
+    expect(reads).toHaveLength(NVRAM_SIZE / 512);
+    expect(reads[0]).toEqual(buildRead(REGION_START, 512, MOCK_UNIT_ID));
+    expect(controller.snapshot.raw).toEqual(createMockBoardRegion());
+    controller.close();
+  });
+
+  it('refreshes only selected record ranges after the initial full read', async () => {
+    const board = new MockBoardTransport();
+    const initial = validSetupImage();
+    const arpOffset = memoryRecordRange('list', 90).offset;
+    initial[arpOffset + 1] = 99;
+    const checksum = computeNvrsumRange(initial, 0, CHECKSUM_COVERED);
+    initial[CHECKSUM_OFFSET] = checksum & 0xff;
+    initial[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    (board as unknown as { region: Uint8Array }).region = initial;
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+
+    const targets = [
+      { kind: 'setup', number: 2, bank: 'main' },
+      { kind: 'instrument', number: 1, bank: 'main' },
+      { kind: 'instrument', number: 1, bank: 'aux' },
+      { kind: 'list', number: 90, bank: 'main' },
+      { kind: 'list', number: 90, bank: 'aux' },
+    ] as const;
+    for (const target of targets) {
+      board.sent.splice(0);
+      await controller.refreshRecord(target.kind, target.number, target.bank);
+      const { offset, length } = memoryRecordRange(target.kind, target.number, target.bank);
+      expect(board.sent.filter(message => message[4] === MSG_READ)).toEqual([
+        buildRead(REGION_START + offset, length, MOCK_UNIT_ID),
+      ]);
+    }
+
+    board.sent.splice(0);
+    await controller.refreshMaster();
+    const reads = board.sent.filter(message => message[4] === MSG_READ);
+    expect(reads).toEqual([
+      buildRead(0x201f, 1, 0),
+      buildRead(REGION_START + 30, 2, MOCK_UNIT_ID),
+    ]);
+    expect(controller.snapshot.sessionState).toBe('ready');
+    controller.close();
+  });
+
+  it('does a full read when Master refresh probes a different unit', async () => {
+    const board = new MockBoardTransport();
+    const unitB = validSetupImage();
+    const unitBId = 0x21;
+    unitB[0] ^= 1;
+    unitB[31] = unitBId;
+    updateChecksum(unitB);
+    (board as unknown as { region: Uint8Array }).region = validSetupImage();
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+
+    const device = board as unknown as { region: Uint8Array; activeUnitId: number };
+    device.region = unitB;
+    device.activeUnitId = unitBId;
+    board.sent.splice(0);
+    await controller.refreshMaster();
+
+    const reads = board.sent.filter(message => message[4] === MSG_READ);
+    expect(reads).toHaveLength(NVRAM_SIZE / 512 + 1);
+    expect(reads).toContainEqual(buildRead(REGION_START, 512, unitBId));
+    expect(controller.snapshot.raw).toEqual(unitB);
+    expect(controller.snapshot.error).toBeNull();
+    controller.close();
+  });
+
+  it('merges a refreshed record into the cached image and recalculates its checksum', async () => {
+    const board = new MockBoardTransport();
+    const image = validSetupImage();
+    (board as unknown as { region: Uint8Array }).region = image;
+    const controller = new CaptureController(board, { isMock: true });
+    await controller.connect();
+    await controller.readAll();
+
+    const setup2Offset = memoryRecordRange('setup', 2).offset;
+    image[setup2Offset + 15] = 120;
+    const checksum = computeNvrsumRange(image, 0, CHECKSUM_COVERED);
+    image[CHECKSUM_OFFSET] = checksum & 0xff;
+    image[CHECKSUM_OFFSET + 1] = checksum >> 8;
+    await controller.refreshRecord('setup', 2);
+
+    expect(decodeDeviceMemory(controller.snapshot.raw!).setups[1]?.params.P26).toBe(180);
+    expect(controller.snapshot.raw?.[CHECKSUM_OFFSET]).toBe(image[CHECKSUM_OFFSET]);
+    expect(controller.snapshot.raw?.[CHECKSUM_OFFSET + 1]).toBe(image[CHECKSUM_OFFSET + 1]);
+    controller.close();
+  });
+
   it('saves an edited Setup through the ordinary-save write gate', async () => {
     vi.stubGlobal('localStorage', undefined);
     try {
@@ -313,6 +551,111 @@ describe('CaptureController (read all)', () => {
       expect(await controller.saveSetup(edited)).toBe(true);
       expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0]?.params.P26).toBe(120);
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('undoes and redoes only the saved Setup when another record changed on-device', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    const board = new MockBoardTransport({ allowWrites: true });
+    const initial = validSetupImage();
+    (board as unknown as { region: Uint8Array }).region = Uint8Array.from(initial);
+    const controller = new CaptureController(board, { isMock: true });
+    try {
+      await controller.connect();
+      await controller.readAll();
+      const setup = decodeDeviceMemory(initial).setups[0]!;
+      const edited = { ...setup, params: { ...setup.params, P26: 120 } };
+      expect(await controller.saveSetup(edited)).toBe(true);
+
+      const otherOffset = memoryRecordRange('setup', 2).offset + 15;
+      const deviceImage = (board as unknown as { region: Uint8Array }).region;
+      deviceImage[otherOffset] = deviceImage[otherOffset]! ^ 1;
+      const otherRecordValue = deviceImage[otherOffset];
+      updateChecksum(deviceImage);
+      board.sent.splice(0);
+
+      expect(await controller.undo()).toBe(true);
+      expect(deviceImage[otherOffset]).toBe(otherRecordValue);
+      expect(board.sent.filter(message => message[4] === MSG_READ))
+        .toContainEqual(buildRead(
+          REGION_START + memoryRecordRange('setup', 1).offset,
+          memoryRecordRange('setup', 1).length,
+          MOCK_UNIT_ID,
+        ));
+      expect(board.sent.filter(message => message[4] === MSG_READ))
+        .not.toContainEqual(buildRead(REGION_START, 512, MOCK_UNIT_ID));
+
+      expect(await controller.redo()).toBe(true);
+      expect(deviceImage[otherOffset]).toBe(otherRecordValue);
+      expect(decodeDeviceMemory(deviceImage).setups[0]?.params.P26).toBe(120);
+    } finally {
+      controller.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refuses immediate undo when the saved record changed on-device', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    const board = new MockBoardTransport({ allowWrites: true });
+    (board as unknown as { region: Uint8Array }).region = validSetupImage();
+    const controller = new CaptureController(board, { isMock: true });
+    try {
+      await controller.connect();
+      await controller.readAll();
+      const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0]!;
+      expect(await controller.saveSetup({
+        ...setup,
+        params: { ...setup.params, P26: 120 },
+      })).toBe(true);
+
+      const deviceImage = (board as unknown as { region: Uint8Array }).region;
+      const setupOffset = memoryRecordRange('setup', 1).offset + 15;
+      deviceImage[setupOffset] = deviceImage[setupOffset]! ^ 1;
+      updateChecksum(deviceImage);
+      board.sent.splice(0);
+
+      expect(await controller.undo()).toBe(false);
+      expect(controller.snapshot.error).toContain('live record differs');
+      expect(board.sent.filter(message => message[4] === MSG_WRITE)).toHaveLength(0);
+    } finally {
+      controller.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('uses a full write when immediate edits include previously staged records', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    const board = new MockBoardTransport({ allowWrites: true });
+    (board as unknown as { region: Uint8Array }).region = validSetupImage();
+    const controller = new CaptureController(board, { isMock: true });
+    try {
+      await controller.connect();
+      await controller.readAll();
+      const memory = decodeDeviceMemory(controller.snapshot.raw!);
+      const setup1 = memory.setups[0]!;
+      const instrument = memory.instruments[0]!;
+      const editedP2 = instrument.params.P2 === 64 ? 63 : 64;
+      controller.setWriteImmediately(false);
+      expect(await controller.saveSetup({
+        ...setup1,
+        params: { ...setup1.params, P26: 120 },
+      })).toBe(true);
+      controller.setWriteImmediately(true);
+      board.sent.splice(0);
+      expect(await controller.saveInstrument({
+        ...instrument,
+        params: { ...instrument.params, P2: editedP2 },
+      }), controller.snapshot.error ?? 'no error').toBe(true);
+
+      expect(board.sent.filter(message => message[4] === MSG_READ))
+        .toContainEqual(buildRead(REGION_START, VERIFICATION_READ_CHUNK_SIZE, MOCK_UNIT_ID));
+      const written = (board as unknown as { region: Uint8Array }).region;
+      const decoded = decodeDeviceMemory(written);
+      expect(decoded.setups[0]?.params.P26).toBe(120);
+      expect(decoded.instruments[0]?.params.P2).toBe(editedP2);
+    } finally {
+      controller.close();
       vi.unstubAllGlobals();
     }
   });
@@ -381,6 +724,30 @@ describe('CaptureController (read all)', () => {
 });
 
 describe('CaptureController (image freshness)', () => {
+  it('keeps diagnostics hex and downloads on the device image during offline editing', async () => {
+    const board = new MockBoardTransport();
+    (board as unknown as { region: Uint8Array }).region = validSetupImage();
+    const controller = new CaptureController(board, { isMock: true });
+    try {
+      await controller.connect();
+      await controller.readAll();
+      const deviceImage = Uint8Array.from(controller.snapshot.raw!);
+      const offlineImage = Uint8Array.from(deviceImage);
+      offlineImage[0] = 1;
+      const checksum = computeNvrsumRange(offlineImage, 0, CHECKSUM_COVERED);
+      offlineImage[CHECKSUM_OFFSET] = checksum & 0xff;
+      offlineImage[CHECKSUM_OFFSET + 1] = (checksum >> 8) & 0xff;
+      expect(controller.openEditorImage(offlineImage, 'different-offline.bin')).toBe(true);
+
+      expect(controller.snapshot.raw).toEqual(offlineImage);
+      expect(controller.snapshot.hexView).toBe(formatHexView(deviceImage));
+      expect(controller.downloadFiles('device-read').find(file => file.name.endsWith('.bin'))?.data)
+        .toEqual(deviceImage);
+    } finally {
+      controller.close();
+    }
+  });
+
   /**
    * A mock board with a pluggable connection: a test can fire `device-lost`
    * (unit unplugged) and re-plug it, which the mock board cannot express on
@@ -509,6 +876,49 @@ describe('CaptureController (saved-image restore)', () => {
     }
   });
 
+  it('invalidates the device image after restoring while an offline image is open', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    let controller: CaptureController | null = null;
+    try {
+      const board = new MockBoardTransport({ allowWrites: true });
+      (board as unknown as { region: Uint8Array }).region = validSetupImage();
+      controller = new CaptureController(board, { isMock: true });
+      await controller.connect();
+      await controller.readAll();
+      await controller.prepareVerification();
+      expect(controller.snapshot.verificationReady).toBe(true);
+
+      const deviceImage = Uint8Array.from(controller.snapshot.raw!);
+      expect(controller.openEditorImage(deviceImage, 'offline-copy.bin')).toBe(true);
+      const master = decodeDeviceMemory(controller.snapshot.raw!).master;
+      expect(await controller.saveMaster({
+        params: { ...master.params, MP1: 8 },
+      })).toBe(true);
+
+      const target = Uint8Array.from(deviceImage);
+      target[30] = 5;
+      const checksum = computeNvrsumRange(target, 0, CHECKSUM_COVERED);
+      target[CHECKSUM_OFFSET] = checksum & 0xff;
+      target[CHECKSUM_OFFSET + 1] = (checksum >> 8) & 0xff;
+      controller.importImage(target, 'target.bin');
+      await controller.prepareRestore();
+      expect(controller.snapshot.preRestoreReady).toBe(true);
+      expect(await controller.restoreSavedImage(true)).toContain('verified byte-for-byte');
+      expect(controller.snapshot.verificationReady).toBe(false);
+
+      expect(controller.closeEditorImage(true)).toBe(true);
+      expect(controller.snapshot.rawCurrent).toBe(false);
+      const staleMaster = decodeDeviceMemory(controller.snapshot.raw!).master;
+      expect(await controller.saveMaster({
+        params: { ...staleMaster.params, MP1: 7 },
+      })).toBe(false);
+      expect(controller.snapshot.error).toContain('Refresh the selected unit');
+    } finally {
+      controller?.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('refuses restore without preparation or saved-backup confirmation', async () => {
     vi.stubGlobal('localStorage', undefined);
     try {
@@ -620,6 +1030,58 @@ describe('CaptureController (saved-image restore)', () => {
       }
     },
   );
+
+  it('invalidates the device image and verification backup after offline recovery', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    vi.useFakeTimers();
+    let controller: CaptureController | null = null;
+    try {
+      const board = new MockBoardTransport({ allowWrites: true });
+      controller = new CaptureController(board, { isMock: true });
+      await controller.connect();
+      await controller.readAll();
+      await controller.prepareVerification();
+      expect(controller.snapshot.verificationReady).toBe(true);
+
+      const target = validTarget();
+      controller.importImage(target, 'target.json');
+      await controller.prepareRestore();
+      const backupFile = controller.preRestoreFile();
+      if (!(backupFile?.data instanceof Uint8Array)) throw new Error('Expected pre-restore backup');
+      const backup = Uint8Array.from(backupFile.data);
+
+      const send = board.send.bind(board);
+      let dropped = false;
+      board.send = (bytes) => {
+        if (!dropped && bytes[4] === MSG_WRITE) {
+          dropped = true;
+          return;
+        }
+        send(bytes);
+      };
+      const failedRestore = controller.restoreSavedImage(true);
+      await vi.runAllTimersAsync();
+      expect(await failedRestore).toContain('Restore not completed');
+
+      await controller.prepareRestore();
+      expect(controller.openEditorImage(validSetupImage(), 'offline-copy.bin')).toBe(true);
+      const recovery = controller.recoverRestore(backup, target, 'rollback', true);
+      await vi.runAllTimersAsync();
+      expect(await recovery).toContain('rolled back');
+      expect(controller.snapshot.verificationReady).toBe(false);
+
+      expect(controller.closeEditorImage(true)).toBe(true);
+      expect(controller.snapshot.rawCurrent).toBe(false);
+      expect(await controller.saveMaster({
+        params: { MP1: 8, MP2: MOCK_UNIT_ID },
+      })).toBe(false);
+      expect(controller.snapshot.error).toContain('Refresh the selected unit');
+    } finally {
+      controller?.close();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('CaptureController (read ×3)', () => {

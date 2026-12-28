@@ -37,7 +37,7 @@ export function transportStatusText(
     case 'unsupported':
       return 'This browser does not support the Web MIDI API — use a Chromium-based browser or Firefox.';
     case 'awaiting-ports':
-      return 'MIDI access granted. Choose the unit’s input and output ports.';
+      return 'MIDI access granted. Choose the input and output ports and the SysEx Unit ID. Any unit sends the $00 wildcard, so a board configured as $00 cannot be uniquely selected.';
     case 'probing':
       return 'Probing the selected unit…';
     case 'ready':

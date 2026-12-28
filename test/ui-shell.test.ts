@@ -10,6 +10,7 @@ describe('UI shell navigation', () => {
   it('uses predictable routes and keyboard-friendly anchor labels', () => {
     expect(SHELL_NAVIGATION.map((item) => item.route)).toEqual([
       'editor',
+      'import-export',
       'backup',
       'diagnostics',
     ]);
@@ -20,6 +21,7 @@ describe('UI shell navigation', () => {
     expect(shellRouteFromHash('#/')).toBe('editor');
     expect(shellRouteFromHash('#/unknown')).toBe('editor');
     expect(shellRouteFromHash('#/backup')).toBe('backup');
+    expect(shellRouteFromHash('#/import-export')).toBe('import-export');
     expect(shellRouteFromHash('#/diagnostics')).toBe('diagnostics');
   });
 

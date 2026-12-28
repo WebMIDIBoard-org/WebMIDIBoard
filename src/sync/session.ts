@@ -11,6 +11,16 @@ import type { DeviceMemory } from '../model/models';
 import { decodeDeviceMemory } from '../codec/memory';
 import type { MidiTransport, MidiTransportState } from '../transport';
 import {
+  CHECKSUM_COVERED,
+  CHECKSUM_OFFSET,
+  computeNvrsumRange,
+  nvrsumMatches,
+  REGION_LIMIT,
+  REGION_SIZE,
+  REGION_START,
+} from '../sysex';
+import {
+  SyncChecksumError,
   SyncDisconnectError,
   SyncError,
   SyncTimeoutError,
@@ -19,6 +29,7 @@ import {
   DEFAULT_READ_CHUNK_SIZE,
   DEFAULT_READ_TIMEOUT_MS,
   readAll,
+  readRange,
 } from './read-all';
 
 /** Lifecycle state of a {@link DeviceSession}. */
@@ -221,6 +232,65 @@ export class DeviceSession {
     this.error = null;
     try {
       return await this.performRead();
+    } catch (err) {
+      const normalized = err instanceof Error ? err : new Error(String(err));
+      this.error = normalized;
+      this.setState(
+        normalized instanceof SyncDisconnectError ? 'disconnected' : 'error',
+      );
+      throw normalized;
+    }
+  }
+
+  /**
+   * Refresh one bounded range and merge it into the current full-memory snapshot.
+   * A full snapshot is required first; the returned image's checksum is
+   * recalculated locally because the device checksum covers the whole region.
+   */
+  async refreshRange(
+    address: number,
+    count: number,
+    baseline?: Uint8Array,
+  ): Promise<Uint8Array> {
+    if (this.current === 'connecting' || this.current === 'syncing') {
+      throw new SyncError('state', `cannot refresh while "${this.current}"`);
+    }
+    if (this.transport.state !== 'ready') {
+      const err = new SyncDisconnectError(
+        `cannot refresh while transport is "${this.transport.state}"`,
+      );
+      this.error = err;
+      this.setState('disconnected');
+      throw err;
+    }
+    if (!Number.isInteger(address) || !Number.isInteger(count) || count < 1 ||
+        address < REGION_START || address + count > REGION_LIMIT) {
+      throw new RangeError('Read range must be inside Setup memory.');
+    }
+    const currentImage = baseline ?? this.rawData;
+    if (!currentImage || currentImage.length !== REGION_SIZE) {
+      throw new SyncError('state', 'read the full Setup memory before refreshing a range');
+    }
+    if (!nvrsumMatches(currentImage)) {
+      throw new SyncChecksumError();
+    }
+
+    this.error = null;
+    this.setState('syncing');
+    try {
+      const mp2 = this.options.mp2 ?? this.transport.mp2 ?? 0x00;
+      const record = await readRange(this.transport, address, count, {
+        timeoutMs: this.options.timeoutMs ?? DEFAULT_READ_TIMEOUT_MS,
+        mp2,
+      });
+      const updated = Uint8Array.from(currentImage);
+      updated.set(record, address - REGION_START);
+      const checksum = computeNvrsumRange(updated, 0, CHECKSUM_COVERED);
+      updated[CHECKSUM_OFFSET] = checksum & 0xff;
+      updated[CHECKSUM_OFFSET + 1] = checksum >> 8;
+      this.rawData = updated;
+      this.setState('ready');
+      return updated;
     } catch (err) {
       const normalized = err instanceof Error ? err : new Error(String(err));
       this.error = normalized;

@@ -91,6 +91,7 @@ export interface InstrumentEditorController {
   readonly snapshot: import('./diagnostics/capture/controller').CaptureSnapshot;
   onChange(callback: (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot) => void): () => void;
   readAll(): Promise<void>;
+  refreshRecord(kind: 'instrument', number: number, bank: Bank): Promise<void>;
   saveInstrument(instrument: Instrument): Promise<boolean>;
 }
 
@@ -120,6 +121,7 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
   const registry = new DraftRegistry<Instrument>();
   let base: Instrument | null = null;
   let draft: Instrument | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const renderPicker = (): void => {
     numberSelect.replaceChildren();
@@ -129,6 +131,12 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
   };
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      registry.clear();
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const bank = bankSelect.value as Bank;
     const number = Number(numberSelect.value);
@@ -148,7 +156,8 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     if (registered) draft = cloneInstrument(registered.current);
     base = registered ? cloneInstrument(registered.original) : null;
 
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     discard.disabled = !draft || !instrumentDraftIsDirty(base, draft);
     saveAsNew.disabled = snapshot.busy || !draft || instrumentParameterErrors(draft).length > 0;
     saveOver.disabled = snapshot.busy || !draft || !instrumentDraftIsDirty(base, draft) ||
@@ -156,7 +165,7 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
     groups.replaceChildren();
     if (!memory || !draft) {
-      groups.textContent = 'No Instrument memory loaded.';
+      groups.textContent = 'No Instrument image loaded.';
       return;
     }
 
@@ -245,7 +254,9 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     if (await controller.saveInstrument(saved)) {
       base = cloneInstrument(saved); draft = cloneInstrument(saved); numberSelect.value = String(target);
       registry.register(instrumentDraftKey(saved.bank, target), `${saved.bank} ${target}`, saved);
-      status.textContent = `Saved as ${saved.bank === 'main' ? 'Main' : 'Aux'} ${target}.`;
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? `Staged as ${saved.bank === 'main' ? 'Main' : 'Aux'} ${target}. Press Write changes to apply it to the device.`
+        : `Saved as ${saved.bank === 'main' ? 'Main' : 'Aux'} ${target}.`;
       render(controller.snapshot);
     } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
   });
@@ -258,10 +269,16 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
       const key = instrumentDraftKey(draft.bank, draft.number);
       registry.commit(key, draft);
       base = cloneInstrument(draft);
-      status.textContent = affected.length ? `Saved. Affected Setups: ${affected.join(', ')}.` : 'Instrument saved.';
+      status.textContent = controller.snapshot.hasPendingChanges
+        ? `Instrument staged${affected.length ? `. Affected Setups: ${affected.join(', ')}` : ''}. Press Write changes to apply it to the device.`
+        : affected.length ? `Saved. Affected Setups: ${affected.join(', ')}.` : 'Instrument saved.';
     } else status.textContent = controller.snapshot.error ?? 'Instrument save failed or was blocked.';
   });
-  refresh.addEventListener('click', () => void controller.readAll());
+  refresh.addEventListener('click', () => void controller.refreshRecord(
+    'instrument',
+    Number(numberSelect.value),
+    bankSelect.value as Bank,
+  ));
 
   renderPicker();
   numberSelect.value = '1';
