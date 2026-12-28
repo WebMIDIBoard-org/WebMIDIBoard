@@ -50,12 +50,17 @@ export function createEditControls(controller: EditControlsController): HTMLElem
 
   const render = (snapshot: CaptureSnapshot): void => {
     toggle.checked = snapshot.writeImmediately;
-    toggle.disabled = snapshot.busy;
+    toggle.disabled = snapshot.busy || snapshot.workspaceMode === 'offline';
     undo.disabled = !snapshot.canUndo;
     redo.disabled = !snapshot.canRedo;
-    write.disabled = !snapshot.canWriteChanges;
-    discard.disabled = snapshot.busy || !snapshot.hasPendingChanges;
-    status.textContent = snapshot.hasPendingChanges
+    write.disabled = snapshot.workspaceMode === 'offline' || !snapshot.canWriteChanges;
+    discard.disabled = snapshot.workspaceMode === 'offline' || snapshot.busy || !snapshot.hasPendingChanges;
+    toggleLabel.hidden = snapshot.workspaceMode === 'offline';
+    write.hidden = snapshot.workspaceMode === 'offline';
+    discard.hidden = snapshot.workspaceMode === 'offline';
+    status.textContent = snapshot.workspaceMode === 'offline'
+      ? `Offline image edits are local only. Export ${snapshot.workspaceName ?? 'the image'} to keep changes.`
+      : snapshot.hasPendingChanges
       ? snapshot.canWriteChanges
         ? 'Changes are staged in this session and have not been written to the device.'
         : 'Staged changes belong to a different or disconnected MIDI device; reconnect to the original device to write them.'

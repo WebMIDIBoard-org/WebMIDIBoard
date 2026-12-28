@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { decodeDeviceMemory } from '../src/codec/memory';
 import { CaptureController, MOCK_UNIT_ID, MockBoardTransport } from '../src/ui/diagnostics/capture';
 import { exportRecordSysex } from '../src/import-export';
 import { createImportExportPage } from '../src/ui/import-export';
@@ -24,6 +25,35 @@ function validImage(): Uint8Array {
 }
 
 describe('Import / export page', () => {
+  it('applies imported records to an offline image without connecting', async () => {
+    const board = new MockBoardTransport();
+    const controller = new CaptureController(board);
+    expect(controller.createNewEditorImage()).toBe(true);
+    const data = exportRecordSysex(validImage(), [{ category: 'master', number: 1 }], 'master').data;
+    const page = createImportExportPage(controller, () => undefined);
+    const input = page.querySelector<HTMLInputElement>('[aria-label="Import SysEx or MIDI file"]')!;
+    const prepare = Array.from(page.querySelectorAll('button'))
+      .find(button => button.textContent === 'Apply import to offline image')!;
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [{ name: 'master.syx', arrayBuffer: async () => data }],
+    });
+
+    input.dispatchEvent(new Event('change'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    prepare.click();
+
+    expect(decodeDeviceMemory(controller.snapshot.raw!).master.params.MP2).toBe(MOCK_UNIT_ID);
+    expect(controller.snapshot.offlineChanged).toBe(true);
+    expect(controller.snapshot.workspaceMode).toBe('offline');
+    expect(board.sent).toEqual([]);
+    expect(page.querySelectorAll('[role="status"]')[1]?.textContent)
+      .toContain('applied to the offline image');
+    confirm.mockRestore();
+    controller.close();
+  });
+
   it('offers full backup formats and multi-record Setup export controls', () => {
     const controller = new CaptureController(new MockBoardTransport());
     const page = createImportExportPage(controller, () => undefined);

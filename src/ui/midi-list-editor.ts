@@ -178,7 +178,7 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
   const section = document.createElement('section');
   section.className = 'capture';
   section.insertAdjacentHTML('afterbegin',
-    '<h2>MIDI List Editor</h2><p>Edit up to 28 hex bytes and channel-1 status modifiers; save explicitly to the unit.</p>');
+    '<h2>MIDI List Editor</h2><p>Edit up to 28 hex bytes and channel-1 status modifiers in the open image; offline edits stay local.</p>');
 
   const bankSelect = document.createElement('select');
   bankSelect.setAttribute('aria-label', 'MIDI list bank');
@@ -191,6 +191,9 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
   discard.textContent = 'Discard draft';
   const save = document.createElement('button');
   save.textContent = 'Save MIDI list';
+  const createMidiList = document.createElement('button');
+  createMidiList.textContent = 'Create empty MIDI list in this slot';
+  createMidiList.hidden = true;
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const body = document.createElement('div');
@@ -199,6 +202,7 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
   let base: MidiList | null = null;
   let draft: MidiList | null = null;
   let selectedByteIndex = 0;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const renderPicker = (): void => {
     numberSelect.replaceChildren();
@@ -208,6 +212,13 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
   };
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      registry.clear();
+      base = null;
+      draft = null;
+      selectedByteIndex = 0;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const bank = bankSelect.value as Bank;
     const number = Number(numberSelect.value);
@@ -215,6 +226,8 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
     const stored = memory?.lists.find(list => list.bank === bank && list.number === number) ?? null;
     const isArp = stored?.kind === 'arp';
     const deviceList = stored?.kind === 'midi' ? stored : null;
+    createMidiList.hidden = !isArp || snapshot.workspaceMode !== 'offline';
+    createMidiList.disabled = snapshot.busy;
 
     if (deviceList) {
       const existing = registry.get(key);
@@ -234,7 +247,8 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
     // page then displays (the save handler commits the snapshot it sent).
     bankSelect.disabled = snapshot.busy;
     numberSelect.disabled = snapshot.busy;
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     discard.disabled = snapshot.busy || !draft || !midiListDraftIsDirty(base, draft);
     save.disabled = snapshot.busy || !draft || !midiListDraftIsDirty(base, draft) ||
       midiListParameterErrors(draft).length > 0;
@@ -242,11 +256,15 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
     body.replaceChildren();
 
     if (!memory) {
-      body.textContent = 'No MIDI list memory loaded.';
+      body.textContent = 'No MIDI list image loaded.';
       return;
     }
     if (isArp) {
-      body.textContent = `${bank === 'main' ? 'Main' : 'Aux'} ${number} is an Arpeggiator Note List (P2 = 99). Edit it in the Arpeggiator List editor.`;
+      body.replaceChildren(
+        document.createTextNode(`${bank === 'main' ? 'Main' : 'Aux'} ${number} is an Arpeggiator Note List (P2 = 99). Edit it in the Arpeggiator List editor.`),
+        document.createElement('br'),
+        createMidiList,
+      );
       return;
     }
     if (!draft) {
@@ -463,6 +481,21 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
         : 'MIDI list saved.';
     } else {
       status.textContent = controller.snapshot.error ?? 'MIDI list save failed or was blocked.';
+    }
+  });
+
+  createMidiList.addEventListener('click', async () => {
+    if (controller.snapshot.workspaceMode !== 'offline') return;
+    const list: MidiList = {
+      bank: bankSelect.value as Bank,
+      number: Number(numberSelect.value),
+      kind: 'midi',
+      params: Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`P${index + 1}`, 0])) as MidiList['params'],
+    };
+    if (await controller.saveMidiList(list)) {
+      status.textContent = 'Empty MIDI list created in the offline image.';
+    } else {
+      status.textContent = controller.snapshot.error ?? 'Could not create the MIDI list.';
     }
   });
 

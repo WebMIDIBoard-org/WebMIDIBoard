@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { decodeDeviceMemory, encodeDeviceMemory } from '../../src/codec/memory';
+import {
+  createNewDeviceMemoryImage,
+  decodeDeviceMemory,
+  encodeDeviceMemory,
+  replaceDeviceMemoryList,
+} from '../../src/codec/memory';
 import type { DeviceMemory } from '../../src/model/models';
 import { CHECKSUM_OFFSET, NVRAM_SIZE, nvrsumMatches } from '../../src/sysex/checksum';
 
@@ -23,6 +28,41 @@ function imageVector(): Uint8Array {
 }
 
 describe('full memory codec', () => {
+  it('creates a checksum-valid starter image with editable empty list slots', () => {
+    const image = createNewDeviceMemoryImage();
+    const memory = decodeDeviceMemory(image);
+
+    expect(nvrsumMatches(image)).toBe(true);
+    expect(Array.from(image.subarray(8110, 8114))).toEqual([0x4b, 0x4d, 0x53, 0x49]);
+    expect(memory.setups).toHaveLength(99);
+    expect(memory.instruments).toHaveLength(178);
+    expect(memory.lists).toHaveLength(20);
+    expect(memory.setups[0]?.items[0]).toEqual({
+      kind: 'instrument',
+      bank: 'main',
+      number: 1,
+    });
+    expect(memory.lists.every(list => list.kind === 'midi')).toBe(true);
+
+    const arp = replaceDeviceMemoryList(image, {
+      kind: 'arp',
+      bank: 'main',
+      number: 90,
+      params: {
+        P1: 0, P2: 99, P3: 0, P4: 0, P5: 0, P6: 0, P7: 0, P8: 0, P9: 0,
+        P10: 0, P11: 0, P12: 0, P13: 0, P14: 0, P15: 0, P16: 0, P17: 0, P18: 0,
+        P19: 0,
+        'P20.high': 0, 'P20.low': 0, 'P21.high': 0, 'P21.low': 0,
+        'P22.high': 0, 'P22.low': 0, 'P23.high': 0, 'P23.low': 0,
+        'P24.high': 0, 'P24.low': 0, 'P25.high': 0, 'P25.low': 0,
+        'P26.high': 0, 'P26.low': 0, 'P27.high': 0, 'P27.low': 0,
+      },
+    });
+    expect(decodeDeviceMemory(arp).lists[0]?.kind).toBe('arp');
+    expect(nvrsumMatches(arp)).toBe(true);
+    expect(image).not.toEqual(arp);
+  });
+
   it('decodes an independent image vector and round-trips untouched bytes', () => {
     const image = imageVector();
     const before = new Uint8Array(image);

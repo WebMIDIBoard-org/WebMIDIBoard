@@ -10,6 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Note List records with bounded reads; record saves preflight and verify the
   selected record while writing only changed bytes. Master saves that change
   the unit ID retain full-image preflight and verification.
+- Add offline memory editing: open a saved image or create a starter image,
+  edit Master, Setup, Instrument, MIDI List, Arpeggiator Note List and bin
+  records without a connected device, and export the edited image. Offline
+  record imports update the local image; applying one to hardware still uses
+  the guarded restore flow with a fresh backup and explicit confirmation.
+  Image switches discard editor drafts; unsaved offline changes warn before
+  leaving, and a restore attempt invalidates the device image until refreshed.
 - Add editor write controls: saves write immediately by default, with an option
   to stage changes for one explicit guarded write. Undo and redo track successful
   editor saves for the session and use the saved record range for immediate

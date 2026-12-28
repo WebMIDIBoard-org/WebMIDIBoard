@@ -224,7 +224,7 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
   section.insertAdjacentHTML('afterbegin',
     '<h2>Arpeggiator Note List Editor</h2>' +
     '<p>Edit the 16 captured note entries and their 4-bit velocities; unused entries stay 00H and the 99 marker is fixed. ' +
-    'The engine only plays stored notes 21–108. Save explicitly to the unit.</p>');
+    'The engine only plays stored notes 21–108. Save to the open image; offline edits stay local.</p>');
 
   const bankSelect = document.createElement('select');
   bankSelect.setAttribute('aria-label', 'Arpeggiator list bank');
@@ -237,6 +237,9 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
   discard.textContent = 'Discard draft';
   const save = document.createElement('button');
   save.textContent = 'Save arp list';
+  const createArpList = document.createElement('button');
+  createArpList.textContent = 'Create empty Arpeggiator Note List in this slot';
+  createArpList.hidden = true;
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const body = document.createElement('div');
@@ -244,6 +247,7 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
   const registry = new DraftRegistry<ArpNoteList>();
   let base: ArpNoteList | null = null;
   let draft: ArpNoteList | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const renderPicker = (): void => {
     numberSelect.replaceChildren();
@@ -253,12 +257,20 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
   };
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      registry.clear();
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const bank = bankSelect.value as Bank;
     const number = Number(numberSelect.value);
     const key = arpListDraftKey(bank, number);
     const stored = memory?.lists.find(list => list.bank === bank && list.number === number) ?? null;
     const deviceList = stored?.kind === 'arp' ? stored : null;
+    createArpList.hidden = stored?.kind !== 'midi' || snapshot.workspaceMode !== 'offline';
+    createArpList.disabled = snapshot.busy;
 
     if (deviceList) {
       const existing = registry.get(key);
@@ -278,7 +290,8 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
     // page then displays (the save handler commits the snapshot it sent).
     bankSelect.disabled = snapshot.busy;
     numberSelect.disabled = snapshot.busy;
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     discard.disabled = snapshot.busy || !draft || !arpListDraftIsDirty(base, draft);
     save.disabled = snapshot.busy || !draft || !arpListDraftIsDirty(base, draft) ||
       arpListParameterErrors(draft).length > 0;
@@ -286,11 +299,15 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
     body.replaceChildren();
 
     if (!memory) {
-      body.textContent = 'No list memory loaded.';
+      body.textContent = 'No list image loaded.';
       return;
     }
     if (stored && stored.kind === 'midi') {
-      body.textContent = `${bank === 'main' ? 'Main' : 'Aux'} ${number} is a plain MIDI list (P2 ≠ 99). Edit it in the MIDI List editor.`;
+      body.replaceChildren(
+        document.createTextNode(`${bank === 'main' ? 'Main' : 'Aux'} ${number} is a plain MIDI list (P2 ≠ 99). Edit it in the MIDI List editor.`),
+        document.createElement('br'),
+        createArpList,
+      );
       return;
     }
     if (!stored || !draft) {
@@ -500,6 +517,27 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
         : 'Arp list saved.';
     } else {
       status.textContent = controller.snapshot.error ?? 'Arp list save failed or was blocked.';
+    }
+  });
+
+  createArpList.addEventListener('click', async () => {
+    if (controller.snapshot.workspaceMode !== 'offline') return;
+    const params: Record<string, number> = { P1: 0, P2: 99, P19: 0 };
+    for (let note = 3; note <= 18; note++) params[`P${note}`] = 0;
+    for (let pair = 20; pair <= 27; pair++) {
+      params[`P${pair}.high`] = 0;
+      params[`P${pair}.low`] = 0;
+    }
+    const list: ArpNoteList = {
+      bank: bankSelect.value as Bank,
+      number: Number(numberSelect.value),
+      kind: 'arp',
+      params: params as ArpNoteList['params'],
+    };
+    if (await controller.saveArpList(list)) {
+      status.textContent = 'Empty Arpeggiator Note List created in the offline image.';
+    } else {
+      status.textContent = controller.snapshot.error ?? 'Could not create the Arpeggiator Note List.';
     }
   });
 

@@ -121,6 +121,7 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
   const registry = new DraftRegistry<Instrument>();
   let base: Instrument | null = null;
   let draft: Instrument | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const renderPicker = (): void => {
     numberSelect.replaceChildren();
@@ -130,6 +131,12 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
   };
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      registry.clear();
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const bank = bankSelect.value as Bank;
     const number = Number(numberSelect.value);
@@ -149,7 +156,8 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     if (registered) draft = cloneInstrument(registered.current);
     base = registered ? cloneInstrument(registered.original) : null;
 
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     discard.disabled = !draft || !instrumentDraftIsDirty(base, draft);
     saveAsNew.disabled = snapshot.busy || !draft || instrumentParameterErrors(draft).length > 0;
     saveOver.disabled = snapshot.busy || !draft || !instrumentDraftIsDirty(base, draft) ||
@@ -157,7 +165,7 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
     groups.replaceChildren();
     if (!memory || !draft) {
-      groups.textContent = 'No Instrument memory loaded.';
+      groups.textContent = 'No Instrument image loaded.';
       return;
     }
 

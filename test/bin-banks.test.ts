@@ -79,6 +79,7 @@ describe('selectChannel', () => {
 describe('binEditorStatusText', () => {
   const baseInput = {
     busy: false,
+    offline: false,
     ready: true,
     hasBins: true,
     mp1: 99,
@@ -95,6 +96,13 @@ describe('binEditorStatusText', () => {
 
   it('asks for a connection when the unit is not ready', () => {
     expect(binEditorStatusText({ ...baseInput, ready: false })).toContain('Connect to the unit');
+  });
+
+  it('describes offline editing without asking for a device connection', () => {
+    const text = binEditorStatusText({ ...baseInput, offline: true, ready: false });
+    expect(text).toContain('offline image');
+    expect(text).toContain('Select on unit is disabled');
+    expect(text).not.toContain('Connect to the unit');
   });
 
   it('asks for a read without a decodable snapshot', () => {
@@ -227,7 +235,7 @@ describe('saveBinBanks', () => {
     controller.close();
   });
 
-  it('refuses to save before a read', async () => {
+  it('refuses to save without an active image', async () => {
     const board = boardWithImage(true);
     const controller = new CaptureController(board, { isMock: true });
     const bins = decodeDeviceMemory(validImage()).binBanks.map((bank) => ({
@@ -235,7 +243,8 @@ describe('saveBinBanks', () => {
       setups: [...bank.setups],
     }));
     expect(await controller.saveBinBanks(bins)).toBe(false);
-    expect(controller.snapshot.error).toBe('Read the device before saving.');
+    expect(controller.snapshot.error)
+      .toBe('Open a saved image or create a memory image before editing.');
     controller.close();
   });
 
@@ -263,6 +272,8 @@ describe('saveBinBanks', () => {
  */
 class FakeBinController {
   private state: {
+    workspaceId: number;
+    workspaceMode: 'device' | 'offline';
     transportState: MidiTransportState;
     busy: boolean;
     raw: Uint8Array | null;
@@ -275,7 +286,15 @@ class FakeBinController {
   saveSucceeds = true;
 
   constructor(transportState: MidiTransportState, raw: Uint8Array | null = null) {
-    this.state = { transportState, busy: false, raw, rawCurrent: raw !== null, error: null };
+    this.state = {
+      workspaceId: 0,
+      workspaceMode: 'device',
+      transportState,
+      busy: false,
+      raw,
+      rawCurrent: raw !== null,
+      error: null,
+    };
   }
 
   get snapshot(): CaptureSnapshot {
@@ -367,6 +386,34 @@ function statusOf(section: HTMLElement): Element {
 }
 
 describe('bin editor page', () => {
+  it('edits bins in a disconnected offline image without sending device messages', async () => {
+    const board = new MockBoardTransport();
+    const controller = new CaptureController(board);
+    expect(controller.openEditorImage(validImage(), 'offline.bin')).toBe(true);
+    const section = createBinEditorPage(controller);
+    const picker = pickersOf(section)[0]!;
+    const select = buttonsWithText(section, 'Select')[0]!;
+    const save = buttonsWithText(section, 'Save bins')[0]!;
+    const refresh = buttonsWithText(section, 'Refresh')[0]!;
+
+    expect(picker.disabled).toBe(false);
+    expect(save.disabled).toBe(false);
+    expect(select.disabled).toBe(true);
+    expect(refresh.disabled).toBe(true);
+    expect(statusOf(section).textContent).not.toContain('Connect to the unit');
+
+    picker.value = '42';
+    picker.dispatchEvent(new Event('change'));
+    select.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    save.click();
+    await vi.waitFor(() =>
+      expect(statusOf(section).textContent).toContain('updated in the offline image'));
+
+    expect(decodeDeviceMemory(controller.snapshot.raw!).binBanks[0]?.setups[0]).toBe(42);
+    expect(board.sent).toEqual([]);
+    controller.close();
+  });
+
   it('renders three banks of ten bins with pickers, selects, one save, and one refresh', () => {
     const controller = new FakeBinController('ready', validImage());
     const section = createBinEditorPage(controller);
