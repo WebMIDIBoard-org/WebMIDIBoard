@@ -30,8 +30,13 @@ import type {
 import { recordTransport, TransportStateError } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
 import { writeRegionImage } from '../../../sync/write-region';
-import { decodeDeviceMemory, encodeDeviceMemory } from '../../../codec/memory';
-import { prepareArpListSave } from '../../arp-list-editor';
+import {
+  createNewDeviceMemoryImage,
+  decodeDeviceMemory,
+  encodeDeviceMemory,
+  replaceDeviceMemoryList,
+} from '../../../codec/memory';
+import { arpListParameterErrors, prepareArpListSave } from '../../arp-list-editor';
 import type { ArpNoteList, BinBank, Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
@@ -83,6 +88,10 @@ function activeDeviceKey(transport: CaptureTransport): string | null {
     : JSON.stringify([transport.selectedInputId, transport.selectedOutputId, unitId]);
 }
 
+function sameImage(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index]);
+}
+
 /** Everything the view needs to render, in one plain object. */
 export interface CaptureSnapshot {
   /** `true` when running against the dev mock board (`?mock`). */
@@ -122,6 +131,10 @@ export interface CaptureSnapshot {
   readonly progress: CaptureProgress | null;
   /** The most recent full read — `null` until a read has succeeded. */
   readonly raw: Uint8Array | null;
+  readonly workspaceId: number;
+  readonly workspaceMode: 'device' | 'offline';
+  readonly workspaceName: string | null;
+  readonly offlineChanged: boolean;
   /** Whether editor saves write immediately or stay staged in this session. */
   readonly writeImmediately: boolean;
   /** Whether the staged editor image differs from the last verified device image. */
@@ -138,7 +151,7 @@ export interface CaptureSnapshot {
    * downloads and the other editors keep showing it.
    */
   readonly rawCurrent: boolean;
-  /** The hex view of `raw` (formatted rows); `null` with no read yet. */
+  /** Hex view of the current device/staged image, excluding an offline workspace. */
   readonly hexView: string | null;
   /** The last Read ×3 comparison, or `null` until one has completed. */
   readonly comparison: ReadComparison | null;
@@ -186,6 +199,10 @@ export class CaptureController {
   private hexText: string | null = null;
   private image: Uint8Array | null = null;
   private imageStale = false;
+  private offlineImage: Uint8Array | null = null;
+  private offlineBaseImage: Uint8Array | null = null;
+  private offlineName: string | null = null;
+  private workspaceId = 0;
   private writeImmediately = true;
   private pendingImage: Uint8Array | null = null;
   private pendingDeviceKey: string | null = null;
@@ -195,7 +212,7 @@ export class CaptureController {
   private historyMasterIdChangeConfirmed = false;
   private pendingMasterIdChangeConfirmed = false;
   private get workingImage(): Uint8Array | null {
-    return this.pendingImage ?? this.lastRaw;
+    return this.offlineImage ?? this.pendingImage ?? this.lastRaw;
   }
   private get lastRaw(): Uint8Array | null {
     return this.image;
@@ -244,20 +261,82 @@ export class CaptureController {
     );
   }
 
+  /** Open a validated backup as a local editing workspace, without a device connection. */
+  openEditorImage(image: Uint8Array, name: string): boolean {
+    if (this.busy || this.pendingImage) {
+      this.lastError = 'Write or discard staged device changes before opening an offline image.';
+      this.emit();
+      return false;
+    }
+    if (this.offlineImage !== null) {
+      this.lastError = 'Close the current offline image before opening another image.';
+      this.emit();
+      return false;
+    }
+    const copy = Uint8Array.from(image);
+    decodeDeviceMemory(copy);
+    this.offlineImage = copy;
+    this.offlineBaseImage = Uint8Array.from(copy);
+    this.offlineName = name;
+    this.workspaceId += 1;
+    this.lastError = null;
+    this.resetEditHistory(copy);
+    this.emit();
+    return true;
+  }
+
+  /** Start a local editing workspace with a validated starter memory image. */
+  createNewEditorImage(): boolean {
+    return this.openEditorImage(createNewDeviceMemoryImage(), 'new-memory');
+  }
+
+  /** Apply a reviewed record import to the current offline image as one undoable edit. */
+  applyOfflineImage(image: Uint8Array): boolean {
+    if (this.busy || this.offlineImage === null) return false;
+    const copy = Uint8Array.from(image);
+    decodeDeviceMemory(copy);
+    if (sameImage(copy, this.offlineImage)) return true;
+    this.offlineImage = copy;
+    this.lastError = null;
+    this.recordEdit(copy, false);
+    this.emit();
+    return true;
+  }
+
+  /** Close the local workspace; changed images require explicit discard confirmation. */
+  closeEditorImage(discardChanges = false): boolean {
+    if (this.busy || this.offlineImage === null) return false;
+    if (this.snapshot.offlineChanged && !discardChanges) {
+      this.lastError = 'Export the changed offline image or confirm discarding it before closing.';
+      this.emit();
+      return false;
+    }
+    this.offlineImage = null;
+    this.offlineBaseImage = null;
+    this.offlineName = null;
+    this.workspaceId += 1;
+    this.lastError = null;
+    this.resetEditHistory(this.imageStale ? null : this.lastRaw);
+    this.emit();
+    return true;
+  }
+
   get snapshot(): CaptureSnapshot {
     const state = this.transport.state;
-    const historyAvailable = this.historyDeviceKey !== null &&
-      this.historyDeviceKey === activeDeviceKey(this.transport) &&
-      (!this.imageStale || this.pendingImage !== null);
+    const historyAvailable = this.offlineImage !== null ||
+      (this.historyDeviceKey !== null &&
+        this.historyDeviceKey === activeDeviceKey(this.transport) &&
+        (!this.imageStale || this.pendingImage !== null));
     const sessionActive =
       state === 'awaiting-ports' ||
       state === 'probing' ||
       state === 'ready' ||
       state === 'device-lost';
     const workingImage = this.workingImage;
-    if (this.hexRaw !== workingImage) {
-      this.hexRaw = workingImage;
-      this.hexText = workingImage ? formatHexView(workingImage) : null;
+    const hexImage = this.pendingImage ?? this.lastRaw;
+    if (this.hexRaw !== hexImage) {
+      this.hexRaw = hexImage;
+      this.hexText = hexImage ? formatHexView(hexImage) : null;
     }
     return {
       isMock: this.isMock,
@@ -281,7 +360,7 @@ export class CaptureController {
         state === 'ready' ||
         state === 'device-lost'
       ),
-      canRead: !this.busy && state === 'ready',
+      canRead: this.offlineImage === null && !this.busy && state === 'ready',
       canDownload: this.lastRaw !== null && !this.busy,
       verificationReady: this.verificationBackup !== null && state === 'ready' && !this.busy,
       restoreTarget: this.restoreTarget,
@@ -298,14 +377,19 @@ export class CaptureController {
       error: this.lastError,
       progress: this.progress,
       raw: workingImage,
-      rawCurrent: !this.imageStale,
+      workspaceId: this.workspaceId,
+      workspaceMode: this.offlineImage === null ? 'device' : 'offline',
+      workspaceName: this.offlineName,
+      offlineChanged: this.offlineImage !== null && this.offlineBaseImage !== null &&
+        !sameImage(this.offlineImage, this.offlineBaseImage),
+      rawCurrent: this.offlineImage === null && !this.imageStale,
       writeImmediately: this.writeImmediately,
       hasPendingChanges: this.pendingImage !== null,
       canWriteChanges: this.canWritePendingImage(),
       canUndo: historyAvailable && this.historyIndex > 0 &&
-        (!this.writeImmediately || state === 'ready') && !this.busy,
+        (this.offlineImage !== null || !this.writeImmediately || state === 'ready') && !this.busy,
       canRedo: this.historyIndex >= 0 && this.historyIndex < this.historyImages.length - 1 &&
-        historyAvailable && (!this.writeImmediately || state === 'ready') && !this.busy,
+        historyAvailable && (this.offlineImage !== null || !this.writeImmediately || state === 'ready') && !this.busy,
       hexView: this.hexText,
       comparison: this.comparison,
       comparisonText: this.comparison ? comparisonReport(this.lastReads) : '',
@@ -313,7 +397,7 @@ export class CaptureController {
   }
 
   setWriteImmediately(enabled: boolean): void {
-    if (this.busy || this.writeImmediately === enabled) return;
+    if (this.busy || this.offlineImage !== null || this.writeImmediately === enabled) return;
     this.writeImmediately = enabled;
     this.emit();
   }
@@ -412,6 +496,11 @@ export class CaptureController {
    */
   async readAll(): Promise<void> {
     if (this.busy) return;
+    if (this.offlineImage !== null) {
+      this.lastError = 'Close the offline image before reading device memory.';
+      this.emit();
+      return;
+    }
     if (this.pendingImage) {
       this.lastError = 'Write or discard staged changes before refreshing the device.';
       this.emit();
@@ -451,6 +540,11 @@ export class CaptureController {
    */
   async readAllThree(): Promise<void> {
     if (this.busy) return;
+    if (this.offlineImage !== null) {
+      this.lastError = 'Close the offline image before reading device memory.';
+      this.emit();
+      return;
+    }
     if (this.pendingImage) {
       this.lastError = 'Write or discard staged changes before reading the device again.';
       this.emit();
@@ -507,6 +601,11 @@ export class CaptureController {
 
   /** Read two matching images before enabling the write test. */
   async prepareVerification(): Promise<void> {
+    if (this.offlineImage !== null) {
+      this.verificationStatus = 'Close the offline image before preparing hardware verification.';
+      this.emit();
+      return;
+    }
     if (this.pendingImage) {
       this.verificationStatus = 'Write or discard staged changes before preparing verification.';
       this.emit();
@@ -542,13 +641,8 @@ export class CaptureController {
   /** Save one Setup through the ordinary-save gated write path. */
   async saveSetup(setup: Setup): Promise<boolean> {
     if (this.busy) return false;
-    if (this.workingImage === null) {
-      this.lastError = 'Read the device before saving.';
-      this.emit();
-      return false;
-    }
-    if (this.transport.state !== 'ready') {
-      this.lastError = 'Connect to the unit before saving.';
+    if (!this.editorSaveAvailable()) {
+      this.lastError = this.editorSaveUnavailableMessage();
       this.emit();
       return false;
     }
@@ -578,13 +672,8 @@ export class CaptureController {
   /** Save one Instrument through the ordinary-save gated and verified path. */
   async saveInstrument(instrument: Instrument): Promise<boolean> {
     if (this.busy) return false;
-    if (this.workingImage === null) {
-      this.lastError = 'Read the device before saving.';
-      this.emit();
-      return false;
-    }
-    if (this.transport.state !== 'ready') {
-      this.lastError = 'Connect to the unit before saving.';
+    if (!this.editorSaveAvailable()) {
+      this.lastError = this.editorSaveUnavailableMessage();
       this.emit();
       return false;
     }
@@ -617,13 +706,8 @@ export class CaptureController {
   /** Save all 30 bins through the ordinary-save gated and verified path. */
   async saveBinBanks(binBanks: readonly BinBank[]): Promise<boolean> {
     if (this.busy) return false;
-    if (this.workingImage === null) {
-      this.lastError = 'Read the device before saving.';
-      this.emit();
-      return false;
-    }
-    if (this.transport.state !== 'ready') {
-      this.lastError = 'Connect to the unit before saving.';
+    if (!this.editorSaveAvailable()) {
+      this.lastError = this.editorSaveUnavailableMessage();
       this.emit();
       return false;
     }
@@ -652,13 +736,8 @@ export class CaptureController {
   /** Save one MIDI list through the ordinary-save gated and verified path. */
   async saveMidiList(list: MidiList): Promise<boolean> {
     if (this.busy) return false;
-    if (this.workingImage === null) {
-      this.lastError = 'Read the device before saving.';
-      this.emit();
-      return false;
-    }
-    if (this.transport.state !== 'ready') {
-      this.lastError = 'Connect to the unit before saving.';
+    if (!this.editorSaveAvailable()) {
+      this.lastError = this.editorSaveUnavailableMessage();
       this.emit();
       return false;
     }
@@ -675,11 +754,13 @@ export class CaptureController {
       if (target.kind === 'arp') {
         throw new RangeError('Selected slot is an Arpeggiator Note List (P2 = 99) and cannot be saved as a MIDI list.');
       }
-      const next = encodeDeviceMemory({
-        ...memory,
-        lists: memory.lists.map(candidate =>
-          candidate.bank === list.bank && candidate.number === list.number ? list : candidate),
-      }, original);
+      const next = this.offlineImage !== null && target.kind !== 'midi'
+        ? replaceDeviceMemoryList(original, list)
+        : encodeDeviceMemory({
+          ...memory,
+          lists: memory.lists.map(candidate =>
+            candidate.bank === list.bank && candidate.number === list.number ? list : candidate),
+        }, original);
       await this.commitEditedImage(next);
       return true;
     } catch (error) {
@@ -694,13 +775,8 @@ export class CaptureController {
   /** Save one arpeggiator note list through the ordinary-save gated and verified path. */
   async saveArpList(list: ArpNoteList): Promise<boolean> {
     if (this.busy) return false;
-    if (this.workingImage === null) {
-      this.lastError = 'Read the device before saving.';
-      this.emit();
-      return false;
-    }
-    if (this.transport.state !== 'ready') {
-      this.lastError = 'Connect to the unit before saving.';
+    if (!this.editorSaveAvailable()) {
+      this.lastError = this.editorSaveUnavailableMessage();
       this.emit();
       return false;
     }
@@ -710,7 +786,14 @@ export class CaptureController {
     try {
       this.assertEditDevice();
       const original = Uint8Array.from(this.workingImage!);
-      const next = prepareArpListSave(original, list);
+      const target = decodeDeviceMemory(original).lists.find(candidate =>
+        candidate.bank === list.bank && candidate.number === list.number);
+      if (!target) throw new RangeError('The target arpeggiator list number is unavailable.');
+      const errors = arpListParameterErrors(list);
+      if (errors.length) throw new RangeError(errors.join('; '));
+      const next = this.offlineImage !== null && target.kind !== 'arp'
+        ? replaceDeviceMemoryList(original, list)
+        : prepareArpListSave(original, list);
       await this.commitEditedImage(next);
       return true;
     } catch (error) {
@@ -725,12 +808,14 @@ export class CaptureController {
   /** Save global Master parameters with a full-image check; ID changes are re-probed. */
   async saveMaster(master: Master, confirmedIdChange = false): Promise<boolean> {
     if (this.busy) return false;
-    if (this.workingImage === null || this.transport.state !== 'ready') {
-      this.lastError = 'Connect and read the device before saving Master parameters.';
+    const workingImage = this.workingImage;
+    if (workingImage === null ||
+        (this.offlineImage === null && this.transport.state !== 'ready')) {
+      this.lastError = this.editorSaveUnavailableMessage();
       this.emit();
       return false;
     }
-    const original = Uint8Array.from(this.workingImage);
+    const original = Uint8Array.from(workingImage);
     try {
       this.assertEditDevice();
     } catch (error) {
@@ -740,7 +825,7 @@ export class CaptureController {
     }
     const memory = decodeDeviceMemory(original);
     const changesId = master.params.MP2 !== memory.master.params.MP2;
-    if (changesId && !confirmedIdChange) {
+    if (changesId && !confirmedIdChange && this.offlineImage === null) {
       this.lastError = 'Confirm the SysEx unit ID change before saving.';
       this.emit();
       return false;
@@ -771,6 +856,11 @@ export class CaptureController {
   /** Re-probe the unit ID and read full Setup memory (for Master Refresh). */
   async refreshMaster(): Promise<void> {
     if (this.busy) return;
+    if (this.offlineImage !== null) {
+      this.lastError = 'Close the offline image before refreshing Master settings from the device.';
+      this.emit();
+      return;
+    }
     if (this.pendingImage) {
       this.lastError = 'Write or discard staged changes before refreshing Master settings.';
       this.emit();
@@ -887,6 +977,11 @@ export class CaptureController {
     const deviceKey = writeDeviceKey(this.transport, this.preRestore);
     try {
       this.writeGate.reviewBackup(deviceKey, 'saved-image-restore', this.preRestore, confirmed);
+      if (this.offlineImage !== null) {
+        this.imageStale = true;
+        this.verificationBackup = null;
+        this.verificationBackupName = null;
+      }
       await restoreSavedImage(this.recorder, this.restoreTarget, mp2, {
         confirmed,
         gate: this.writeGate,
@@ -902,7 +997,7 @@ export class CaptureController {
         },
       });
       this.busy = false;
-      await this.readAll();
+      if (this.offlineImage === null) await this.readAll();
       const message = 'Saved image restored and verified byte-for-byte.';
       this.backupStatus = message;
       return message;
@@ -936,6 +1031,11 @@ export class CaptureController {
     this.emit();
     const deviceKey = writeDeviceKey(this.transport, backup);
     try {
+      if (this.offlineImage !== null) {
+        this.imageStale = true;
+        this.verificationBackup = null;
+        this.verificationBackupName = null;
+      }
       await recoverSavedImage(this.recorder, backup, target, id, {
         confirmed,
         gate: this.writeGate,
@@ -943,7 +1043,7 @@ export class CaptureController {
         direction,
       });
       this.busy = false;
-      await this.readAll();
+      if (this.offlineImage === null) await this.readAll();
       const message = direction === 'rollback'
         ? 'Interrupted restore rolled back and the pre-restore backup is verified.'
         : 'Interrupted restore retried and the target image is verified.';
@@ -1142,7 +1242,18 @@ export class CaptureController {
       this.pendingDeviceKey === activeDeviceKey(this.transport);
   }
 
+  private editorSaveAvailable(): boolean {
+    return this.offlineImage !== null ||
+      (this.lastRaw !== null && this.transport.state === 'ready');
+  }
+
+  private editorSaveUnavailableMessage(): string {
+    if (this.lastRaw === null) return 'Open a saved image or create a memory image before editing.';
+    return 'Connect to the unit before saving.';
+  }
+
   private assertEditDevice(): void {
+    if (this.offlineImage !== null) return;
     if (this.lastRaw === null) throw new RangeError('Read the device before saving.');
     if (this.imageStale && !this.pendingImage) {
       throw new RangeError('Refresh the selected unit before editing or saving.');
@@ -1158,11 +1269,17 @@ export class CaptureController {
   }
 
   private async commitEditedImage(next: Uint8Array, confirmedIdChange = false): Promise<void> {
-    this.assertEditDevice();
     const original = this.workingImage;
     if (original === null) throw new RangeError('Read the device before saving.');
     if (original.every((byte, index) => byte === next[index])) return;
 
+    if (this.offlineImage !== null) {
+      this.offlineImage = Uint8Array.from(next);
+      this.recordEdit(next, confirmedIdChange);
+      return;
+    }
+
+    this.assertEditDevice();
     const originalMasterId = decodeDeviceMemory(this.lastRaw!).master.params.MP2;
     const nextMasterId = decodeDeviceMemory(next).master.params.MP2;
     const hasConfirmedIdChange = confirmedIdChange || this.historyMasterIdChangeConfirmed ||
@@ -1260,6 +1377,13 @@ export class CaptureController {
     const nextIndex = this.historyIndex + direction;
     const target = this.historyImages[nextIndex];
     if (!target || nextIndex < 0) return false;
+    if (this.offlineImage !== null) {
+      this.offlineImage = Uint8Array.from(target);
+      this.historyIndex = nextIndex;
+      this.lastError = null;
+      this.emit();
+      return true;
+    }
     try {
       this.assertEditDevice();
       if (this.writeImmediately) {

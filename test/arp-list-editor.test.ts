@@ -295,4 +295,24 @@ describe('Arp list editor', () => {
     }
     controller.close();
   }, 20000);
+
+  it('creates an Arpeggiator Note List in an offline MIDI-list slot', async () => {
+    const board = new MockBoardTransport();
+    const controller = new CaptureController(board);
+    expect(controller.createNewEditorImage()).toBe(true);
+    const page = createArpListEditorPage(controller);
+    controller.refresh();
+
+    const create = Array.from(page.querySelectorAll('button'))
+      .find(button => button.textContent === 'Create empty Arpeggiator Note List in this slot')!;
+    expect(create.hidden).toBe(false);
+    create.click();
+
+    await vi.waitFor(() => {
+      expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0]?.kind).toBe('arp');
+      expect(page.querySelector('input[aria-label="Arp note 1"]')).not.toBeNull();
+    });
+    expect(board.sent).toEqual([]);
+    controller.close();
+  });
 });

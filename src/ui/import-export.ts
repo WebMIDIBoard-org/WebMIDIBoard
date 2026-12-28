@@ -24,6 +24,7 @@ export interface ImportExportController {
   readonly snapshot: CaptureSnapshot;
   onChange(callback: (snapshot: CaptureSnapshot) => void): () => void;
   importImage(image: Uint8Array, name: string): boolean;
+  applyOfflineImage(image: Uint8Array): boolean;
 }
 
 type ExportKind = 'full-memory' | TransferCategory;
@@ -213,7 +214,7 @@ export function createImportExportPage(
   const title = document.createElement('h1');
   title.textContent = 'Import / export';
   const intro = document.createElement('p');
-  intro.textContent = 'Export full memory or individual records as SysEx files. Import record files into a reviewed image, then use Backup & restore to save a fresh backup and confirm any device writes.';
+  intro.textContent = 'Export full memory or individual records as SysEx files. Import records into an open offline image, or prepare them for the guarded device-restore flow.';
 
   const exportKind = document.createElement('select');
   exportKind.setAttribute('aria-label', 'Export type');
@@ -394,14 +395,17 @@ export function createImportExportPage(
   exportButton.addEventListener('click', () => {
     const snapshot = controller.snapshot;
     if (!snapshot.raw) {
-      status.textContent = 'Read the device before exporting individual records.';
+      status.textContent = 'Read the device or open an image before exporting records.';
       return;
     }
     try {
       const kind = exportKind.value as ExportKind;
       let file: { name: string; mime: string; data: Uint8Array | string };
+      const exportUnitId = snapshot.workspaceMode === 'offline'
+        ? decodeDeviceMemory(snapshot.raw).master.params.MP2
+        : snapshot.unitId ?? 0;
       if (kind === 'full-memory') {
-        file = exportFullMemory(snapshot.raw, format.value as 'syx' | 'bin' | 'json', exportName.value, snapshot.unitId ?? 0);
+        file = exportFullMemory(snapshot.raw, format.value as 'syx' | 'bin' | 'json', exportName.value, exportUnitId);
       } else if (kind === 'arp-list' && format.value === 'mid') {
         const chosen = selectedNumbers(number);
         if (chosen.length !== 1) throw new RangeError('Choose exactly one Arpeggiator Note List for MIDI export.');
@@ -437,7 +441,7 @@ export function createImportExportPage(
           selected.sort((left, right) => left.category === 'instrument' && right.category === 'setup' ? -1 :
             left.category === 'setup' && right.category === 'instrument' ? 1 : 0);
         }
-        file = exportRecordSysex(snapshot.raw, selected, exportName.value, snapshot.unitId ?? 0);
+        file = exportRecordSysex(snapshot.raw, selected, exportName.value, exportUnitId);
       }
       triggerDownload(file);
       status.textContent = `Exported ${file.name}.`;
@@ -474,11 +478,12 @@ export function createImportExportPage(
           pendingName = file.name;
           if (controller.snapshot.raw) renderMappings([]);
           midiDestination.hidden = false;
-          const current = controller.snapshot.rawCurrent && controller.snapshot.transportState === 'ready';
+          const current = controller.snapshot.workspaceMode === 'offline' ||
+            (controller.snapshot.rawCurrent && controller.snapshot.transportState === 'ready');
           prepareButton.disabled = !current;
           importStatus.textContent = current
             ? `${notes.length} Arpeggiator MIDI note${notes.length === 1 ? '' : 's'} ready to map.`
-            : 'Connect and read the current device memory before mapping an Arpeggiator MIDI import.';
+            : 'Connect and read the current device memory, or open an offline image, before mapping an Arpeggiator MIDI import.';
           return;
         }
         const parsed = parseSysexTransfer(bytes);
@@ -504,13 +509,16 @@ export function createImportExportPage(
         pendingRecords = records;
         pendingName = file.name;
         renderMappings(records);
-        if (!controller.snapshot.rawCurrent || controller.snapshot.transportState !== 'ready') {
-          importStatus.textContent = 'Connect and read the current device memory before mapping record imports.';
+        if (controller.snapshot.workspaceMode !== 'offline' &&
+            (!controller.snapshot.rawCurrent || controller.snapshot.transportState !== 'ready')) {
+          importStatus.textContent = 'Connect and read the current device memory, or open an offline image, before mapping record imports.';
           prepareButton.disabled = true;
           return;
         }
         prepareButton.disabled = false;
-        importStatus.textContent = `${records.length} record${records.length === 1 ? '' : 's'} ready. Review each destination before preparing the guarded restore.`;
+        importStatus.textContent = controller.snapshot.workspaceMode === 'offline'
+          ? `${records.length} record${records.length === 1 ? '' : 's'} ready. Review each destination before applying to the offline image.`
+          : `${records.length} record${records.length === 1 ? '' : 's'} ready. Review each destination before preparing the guarded restore.`;
       } catch (error) {
         importStatus.textContent = error instanceof Error ? error.message : 'Could not read the import file.';
       }
@@ -519,8 +527,9 @@ export function createImportExportPage(
 
   prepareButton.addEventListener('click', () => {
     const snapshot = controller.snapshot;
-    if (!snapshot.raw || !snapshot.rawCurrent || snapshot.transportState !== 'ready') {
-      status.textContent = 'Connect and read current device memory before preparing a record import.';
+    const offline = snapshot.workspaceMode === 'offline';
+    if (!snapshot.raw || (!offline && (!snapshot.rawCurrent || snapshot.transportState !== 'ready'))) {
+      status.textContent = 'Connect and read current device memory, or open an offline image, before preparing a record import.';
       return;
     }
     try {
@@ -534,11 +543,19 @@ export function createImportExportPage(
         throw new RangeError('Choose an import file first.');
       }
       const modified = pendingRecords?.length ?? 1;
-      if (!window.confirm(`Prepare ${modified} imported record${modified === 1 ? '' : 's'} in the saved image? Existing destination records may be replaced. No device write occurs until you continue through Backup & restore.`)) return;
-      const name = sanitizeExportName(pendingName, 'imported-records');
-      if (!controller.importImage(image, name)) throw new Error('Another operation is in progress.');
-      status.textContent = 'Validated import image prepared. Continue on Backup & restore to save a fresh backup and confirm the guarded restore.';
-      onPrepared();
+      const question = offline
+        ? `Apply ${modified} imported record${modified === 1 ? '' : 's'} to the offline image? Existing destination records may be replaced. No device write will occur.`
+        : `Prepare ${modified} imported record${modified === 1 ? '' : 's'} in the saved image? Existing destination records may be replaced. No device write occurs until you continue through Backup & restore.`;
+      if (!window.confirm(question)) return;
+      if (offline) {
+        if (!controller.applyOfflineImage(image)) throw new Error('Could not update the offline image.');
+        status.textContent = 'Imported records applied to the offline image. Export it to keep the changes.';
+      } else {
+        const name = sanitizeExportName(pendingName, 'imported-records');
+        if (!controller.importImage(image, name)) throw new Error('Another operation is in progress.');
+        status.textContent = 'Validated import image prepared. Continue on Backup & restore to save a fresh backup and confirm the guarded restore.';
+        onPrepared();
+      }
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'Could not prepare the import.';
     }
@@ -550,7 +567,11 @@ export function createImportExportPage(
     }
     previousRaw = snapshot.raw;
     exportButton.disabled = snapshot.raw === null || snapshot.busy;
-    prepareButton.disabled = !snapshot.raw || !snapshot.rawCurrent || snapshot.transportState !== 'ready' ||
+    prepareButton.textContent = snapshot.workspaceMode === 'offline'
+      ? 'Apply import to offline image'
+      : 'Prepare import for guarded restore';
+    prepareButton.disabled = !snapshot.raw ||
+      (snapshot.workspaceMode !== 'offline' && (!snapshot.rawCurrent || snapshot.transportState !== 'ready')) ||
       (pendingRecords === null && pendingMidiNotes === null);
   };
   controller.onChange(updateControls);

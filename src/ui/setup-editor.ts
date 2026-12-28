@@ -116,7 +116,7 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
   const section = document.createElement('section');
   section.className = 'capture';
   section.insertAdjacentHTML('afterbegin',
-    '<h1>Setup Editor</h1><p>Refresh from the device before editing.</p>');
+    '<h1>Setup Editor</h1><p>Open a saved image, create a memory image, or refresh from a connected device before editing.</p>');
 
   const numberSelect = document.createElement('select');
   numberSelect.setAttribute('aria-label', 'Setup number');
@@ -137,8 +137,14 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
 
   let base: Setup | null = null;
   let draft: Setup | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const number = Number(numberSelect.value);
     const deviceSetup = memory?.setups.find(candidate => candidate.number === number) ?? null;
@@ -151,14 +157,15 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       draft = cloneSetup(deviceSetup);
     }
 
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     save.disabled = snapshot.busy || !draft || !isDirty(base, draft);
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
 
     slots.replaceChildren();
     parameters.replaceChildren();
     if (!draft || !memory) {
-      slots.textContent = 'No Setup memory loaded.';
+      slots.textContent = 'No Setup image loaded.';
       return;
     }
 
@@ -305,8 +312,9 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
     }
   });
 
-  controller.onChange(render);
   section.append(numberSelect, refresh, status, slots, parameters, save);
+  render(controller.snapshot);
+  controller.onChange(render);
   return section;
 }
 

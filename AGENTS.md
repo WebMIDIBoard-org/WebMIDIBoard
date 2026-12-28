@@ -49,17 +49,17 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.ts` | Entry: shared MIDI connection, editor write-mode and undo/redo controls, backup and restore route, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
+| `src/main.ts` | Entry: shared MIDI connection, editor write-mode and undo/redo controls, offline image open/create/export and guarded backup/restore routes, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
 | `src/ui/shell.ts` | Hash-route and connection-status helpers for the shared application shell. |
 | `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |
-| `src/ui/import-export.ts` | Import/export controls; record imports are staged into the guarded Backup & restore flow. |
+| `src/ui/import-export.ts` | Import/export controls; record imports update an open offline image or are staged into the guarded Backup & restore flow. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/backup-formats.ts` | Validated import/export for raw binary, SysEx and versioned JSON full-memory backups. |
 | `src/transport/` | WebMIDI access (`WebMidiTransport`) with selectable SysEx Unit ID, scripted `MockTransport`, session log + wire tap + replay, per-browser port and unit-ID memory. |
 | `src/verification/` | Source-derived record probes, guarded master checks and recovery, backup preparation, acknowledged writes, and report runner. |
 | `src/sync/` | Read-only Setup memory sync: chunked `readAll()` and `DeviceSession` (`connect`/`refresh`/`close`, raw 8192 bytes and decoded memory view). |
 | `src/model/` | Typed device-memory models and schema-based range validation. |
-| `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes and validate Setup relationships. |
+| `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes, create a synthetic starter image, and validate Setup relationships. |
 | `src/validation/` | Cross-field Setup validation and contextual edit checks. |
 | `src/schema/` | Shared parameter descriptors and Setup, Instrument, Master and list fields, and logical destination conversions. |
 | `src/ui/diagnostics/capture/` | Shared controller and hardware capture/verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, guarded editor writes with optional session staging and undo/redo, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
@@ -97,6 +97,8 @@ Only mark observations from a real unit as `hw`.
 Do not assume access to a MIDIBOARD unit — the maintainer has one, agents generally do not. When a unit is attached and being exercised:
 
 - never write to the device without first taking a full backup and validating it;
+- offline editor saves must update only the local image; the generated starter image is synthetic and is not hardware-verified;
+- discard editor drafts whenever opening or closing an offline workspace; never carry drafts between images or the device;
 - restrict test writes to selected scratch records and the guarded master test or recovery flow;
 - stop and report on any unexpected device reply — do not retry blindly;
 - finish a pending device recovery on the site where it started — recovery state is saved per site, so the test site and the production site do not share it;
