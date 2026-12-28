@@ -8,11 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Refresh individual Setup, Instrument, Master, MIDI List, and Arpeggiator
   Note List records with bounded reads; record saves preflight and verify the
-  selected record while writing only changed bytes.
+  selected record while writing only changed bytes. Master saves that change
+  the unit ID retain full-image preflight and verification.
 - Add editor write controls: saves write immediately by default, with an option
   to stage changes for one explicit guarded write. Undo and redo track successful
-  editor saves for the session; staged changes can be written or explicitly
-  discarded and are protected from refresh/restore/verification overwrites.
+  editor saves for the session and use the saved record range for immediate
+  undo/redo when possible; staged changes can be written or explicitly discarded
+  and are protected from refresh/restore/verification overwrites.
 - Add an Import / export screen for full-memory `.bin`/`.syx`/`.json` backups,
   Master, Setup, Instrument, MIDI List and Arpeggiator Note List SysEx records,
   plus Standard MIDI Arpeggiator exports/imports. Setup exports may include

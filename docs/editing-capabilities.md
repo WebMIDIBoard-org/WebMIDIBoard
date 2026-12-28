@@ -713,7 +713,12 @@ Setup, Instrument, Master, MIDI List and Arpeggiator Note List editors can refre
 their selected record with one bounded read after the initial full read. Immediate
 record saves preflight that record, write only its changed bytes, and read back the
 written spans; the device regenerates the region checksum after each Setup-memory
-write. Image-wide operations keep full-image preflight and verification. The
+write. Master saves that change the unit ID and image-wide operations use
+full-image preflight and verification. If a unit-ID preflight finds changed
+memory, refresh the full image with **Refresh from device** on Backup & restore;
+Master Refresh reads only the Master record. Immediate undo and redo use the
+saved edit's record range when the transition is confined to that record, with
+full-image verification as the fallback. The
 bulk dump binary (8192-byte memory → 16384-nibble SysEx,
 embedded checksum) is the file import/export format: downloadable backup after a
 session, uploadable restore (including a stored factory dump for "factory reset").

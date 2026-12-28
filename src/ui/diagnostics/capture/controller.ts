@@ -29,14 +29,14 @@ import type {
 } from '../../../transport';
 import { recordTransport, TransportStateError } from '../../../transport';
 import { recoverSavedImage, restoreSavedImage } from '../../../sync/restore';
-import { writeRegionImage } from '../../../sync/write-region';
+import { RegionWriteError, writeRegionImage } from '../../../sync/write-region';
 import {
   decodeDeviceMemory,
   encodeDeviceMemory,
   memoryRecordRange,
   type MemoryRecordKind,
 } from '../../../codec/memory';
-import { REGION_START } from '../../../sysex';
+import { CHECKSUM_OFFSET, REGION_START } from '../../../sysex';
 import { prepareArpListSave } from '../../arp-list-editor';
 import type { ArpNoteList, BinBank, Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
@@ -91,6 +91,23 @@ function activeDeviceKey(transport: CaptureTransport): string | null {
   return unitId === null
     ? null
     : JSON.stringify([transport.selectedInputId, transport.selectedOutputId, unitId]);
+}
+
+type TargetRange = { address: number; length: number };
+
+function hasChangesOutsideTargetRange(
+  before: Uint8Array,
+  after: Uint8Array,
+  targetRange: TargetRange,
+): boolean {
+  const start = targetRange.address - REGION_START;
+  const end = start + targetRange.length;
+  for (let index = 0; index < before.length; index++) {
+    if (index >= start && index < end) continue;
+    if (index >= CHECKSUM_OFFSET && index < CHECKSUM_OFFSET + 2) continue;
+    if (before[index] !== after[index]) return true;
+  }
+  return false;
 }
 
 /** Everything the view needs to render, in one plain object. */
@@ -201,6 +218,7 @@ export class CaptureController {
   private pendingImage: Uint8Array | null = null;
   private pendingDeviceKey: string | null = null;
   private historyImages: Uint8Array[] = [];
+  private historyRanges: Array<TargetRange | undefined> = [];
   private historyIndex = -1;
   private historyDeviceKey: string | null = null;
   private historyMasterIdChangeConfirmed = false;
@@ -808,12 +826,17 @@ export class CaptureController {
       await this.commitEditedImage(
         next,
         confirmedIdChange,
-        this.targetRange('master', 1),
+        changesId ? undefined : this.targetRange('master', 1),
       );
       this.historyMasterIdChangeConfirmed ||= changesId && confirmedIdChange;
       return true;
     } catch (error) {
-      this.lastError = error instanceof Error ? error.message : String(error);
+      const message = error instanceof Error ? error.message : String(error);
+      this.lastError = changesId && error instanceof RegionWriteError &&
+          error.code === 'mismatch' &&
+          error.message === 'The live memory differs from the validated original image. No writes were sent.'
+        ? `${message} Run "Refresh from device" on Backup & restore before retrying. Refresh on the Master page reads only the Master record.`
+        : message;
       return false;
     } finally {
       this.busy = false;
@@ -843,15 +866,15 @@ export class CaptureController {
     this.lastError = null;
     this.progress = null;
     this.emit();
-    const canReadMasterOnly = this.lastRaw !== null &&
-      this.imagePortsKey === devicePortsKey(this.transport) &&
-      (!this.imageStale || this.masterIdPendingFlag);
+    const imageKey = this.historyDeviceKey;
+    const canReadMasterOnly = this.lastRaw !== null && !this.imageStale &&
+      this.imagePortsKey === devicePortsKey(this.transport) && imageKey !== null;
     try {
       const probed = await this.reprobeAndWait();
       if (!probed || this.transport.state !== 'ready') {
         throw new Error('Could not reach the unit during re-probe. Check MIDI ports and MIDI IN (merge).');
       }
-      if (canReadMasterOnly) {
+      if (canReadMasterOnly && activeDeviceKey(this.transport) === imageKey) {
         await this.readAndMergeRecord(memoryRecordRange('master', 1));
       } else {
         const bytes =
@@ -1226,7 +1249,7 @@ export class CaptureController {
   private async commitEditedImage(
     next: Uint8Array,
     confirmedIdChange = false,
-    targetRange?: { address: number; length: number },
+    targetRange?: TargetRange,
   ): Promise<void> {
     this.assertEditDevice();
     const original = this.workingImage;
@@ -1251,13 +1274,13 @@ export class CaptureController {
       this.pendingImage = Uint8Array.from(next);
       this.pendingMasterIdChangeConfirmed ||= hasConfirmedIdChange;
     }
-    this.recordEdit(next, confirmedIdChange);
+    this.recordEdit(next, confirmedIdChange, targetRange);
   }
 
   private async writeEditedImage(
     next: Uint8Array,
     confirmedIdChange: boolean,
-    targetRange?: { address: number; length: number },
+    targetRange?: TargetRange,
   ): Promise<void> {
     this.assertEditDevice();
     const original = Uint8Array.from(this.lastRaw!);
@@ -1273,14 +1296,18 @@ export class CaptureController {
     this.masterIdPendingFlag = false;
     this.writeGate.reviewBackup(deviceKey, 'ordinary-save', original, true);
     const requestMp2 = changesId ? 0 : unitId;
+    const effectiveTargetRange = targetRange &&
+        !hasChangesOutsideTargetRange(original, next, targetRange)
+      ? targetRange
+      : undefined;
     try {
       await writeRegionImage(this.transport, original, next, requestMp2, {
         gate: this.writeGate,
         deviceKey,
         scope: 'ordinary-save',
         mp2: requestMp2,
-        verifyImage: targetRange === undefined,
-        ...(targetRange ? { targetRange } : {}),
+        verifyImage: effectiveTargetRange === undefined,
+        ...(effectiveTargetRange ? { targetRange: effectiveTargetRange } : {}),
         ...(changesId ? { allowedReplyIds: [unitId, nextMasterId] } : {}),
       });
       this.lastRaw = Uint8Array.from(next);
@@ -1312,7 +1339,7 @@ export class CaptureController {
     kind: MemoryRecordKind,
     number: number,
     bank: 'main' | 'aux' = 'main',
-  ): { address: number; length: number } {
+  ): TargetRange {
     const range = memoryRecordRange(kind, number, bank);
     return { address: REGION_START + range.offset, length: range.length };
   }
@@ -1329,14 +1356,21 @@ export class CaptureController {
     this.resetEditHistory(updated);
   }
 
-  private recordEdit(image: Uint8Array, confirmedIdChange: boolean): void {
+  private recordEdit(
+    image: Uint8Array,
+    confirmedIdChange: boolean,
+    targetRange?: TargetRange,
+  ): void {
     if (this.historyIndex < 0 && this.lastRaw !== null) {
       this.historyImages = [Uint8Array.from(this.lastRaw)];
+      this.historyRanges = [undefined];
       this.historyIndex = 0;
       this.historyDeviceKey = activeDeviceKey(this.transport);
     }
     this.historyImages = this.historyImages.slice(0, this.historyIndex + 1);
+    this.historyRanges = this.historyRanges.slice(0, this.historyIndex + 1);
     this.historyImages.push(Uint8Array.from(image));
+    this.historyRanges.push(targetRange);
     this.historyIndex = this.historyImages.length - 1;
     this.historyMasterIdChangeConfirmed ||= confirmedIdChange;
   }
@@ -1346,6 +1380,7 @@ export class CaptureController {
     this.pendingDeviceKey = null;
     this.pendingMasterIdChangeConfirmed = false;
     this.historyImages = image ? [Uint8Array.from(image)] : [];
+    this.historyRanges = image ? [undefined] : [];
     this.historyIndex = image ? 0 : -1;
     this.historyDeviceKey = image ? activeDeviceKey(this.transport) : null;
     this.historyMasterIdChangeConfirmed = false;
@@ -1356,6 +1391,7 @@ export class CaptureController {
     const nextIndex = this.historyIndex + direction;
     const target = this.historyImages[nextIndex];
     if (!target || nextIndex < 0) return false;
+    const targetRange = this.historyRanges[direction < 0 ? this.historyIndex : nextIndex];
     try {
       this.assertEditDevice();
       if (this.writeImmediately) {
@@ -1365,6 +1401,7 @@ export class CaptureController {
         await this.writeEditedImage(
           target,
           this.historyMasterIdChangeConfirmed || this.pendingMasterIdChangeConfirmed,
+          targetRange,
         );
         this.pendingImage = null;
         this.pendingDeviceKey = null;
