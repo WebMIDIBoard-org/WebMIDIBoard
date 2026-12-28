@@ -18,10 +18,10 @@
 //     channel 1 when MP1 = 99 (all channels). This is session-only: no
 //     memory write, no browser storage.
 //
-// Editing and saving work whenever a snapshot has been read and the unit is
-// connected; MP1 only gates Select on unit (MP1 = 0 disables remote Setup
-// change entirely). If MP1 was saved or restored from this app, the user
-// must power-cycle the unit and turn MIDI IN (merge) on before selecting.
+// Editing and saving work on an offline image or when a device snapshot is
+// current and connected; MP1 only gates Select on unit (MP1 = 0 disables
+// remote Setup change entirely). If MP1 was saved or restored from this app,
+// the user must power-cycle the unit and turn MIDI IN (merge) on before selecting.
 // Unsaved picker edits survive failed saves and controller updates; they are
 // also discarded when the snapshot stops being current (a port change, device
 // loss, or re-probe), because they may then target a different unit. Refresh
@@ -96,6 +96,8 @@ export function selectChannel(mp1: number): number | null {
 export interface BinEditorStatusInput {
   /** `true` while the app has an operation in flight. */
   readonly busy: boolean;
+  /** `true` when the selected image is local and has no associated device. */
+  readonly offline: boolean;
   /** `true` once the probe has confirmed the unit. */
   readonly ready: boolean;
   /** `true` when a snapshot exists and decodes to the 30 bins. */
@@ -123,6 +125,21 @@ const undecodableText =
 /** The one-line status text for the editor; the pure core of the panel. */
 export function binEditorStatusText(input: BinEditorStatusInput): string {
   if (input.busy) return busyText;
+  if (input.offline) {
+    if (!input.hasBins || input.mp1 === null) {
+      return 'The offline image could not be decoded, so bins cannot be edited.';
+    }
+    if (input.error !== null) {
+      return (
+        `Last operation failed — ${input.error} Offline bin edits are kept; try again, ` +
+        'or press Refresh to discard them.'
+      );
+    }
+    let text = 'Editing the offline image. Select on unit is disabled.';
+    if (input.unsaved) text += ' Unsaved bin edits are kept until you Save bins.';
+    if (input.lastSent !== null) text += ` ${input.lastSent}`;
+    return text;
+  }
   if (!input.ready) return disconnectedText;
   if (!input.hasBins || input.mp1 === null) return noSnapshotText;
   if (input.error !== null) {
@@ -182,9 +199,11 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
     'afterbegin',
     '<h2>Bin Banks</h2>' +
       '<p>Each bin stores a Setup number (1–99). Edit the Setup in any bins, then <strong>Save bins</strong> ' +
-      'writes all 30 bins to the unit in one guarded, verified write. <strong>Select on unit</strong> sends a bin’s ' +
+      'updates all 30 bins in the open image; for a current device image this uses one guarded, verified write. ' +
+      '<strong>Select on unit</strong> sends a bin’s ' +
       'Setup (as Program Change <code>setup − 1</code>) into the unit’s MIDI IN on the channel its receive-Program-Change ' +
-      'setting (MP1) maps — channel 1 when MP1 is 99 (all channels) — without writing any memory. ' +
+      'setting (MP1) maps — channel 1 when MP1 is 99 (all channels) — without writing any memory, and is disabled ' +
+      'for an offline image. ' +
       'The app saves nothing in your browser.</p>' +
       '<p>If MP1 was saved or restored from this app, power-cycle the unit and turn MIDI IN (merge) on ' +
       'before using Select on unit.</p>',
@@ -254,10 +273,11 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
   status.setAttribute('role', 'status');
   status.id = 'bin-bank-status';
 
-  /** The 30 bins last seen in the device image; `null` until a read decodes. */
+  /** The 30 bins from the active image; `null` until an image decodes. */
   let base: readonly BinBank[] | null = null;
   let lastSent: string | null = null;
   let errorNote: string | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const pickerValues = (): number[] =>
     pickers.map((picker) => Number(picker.value));
@@ -296,9 +316,16 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
 
   const render = (): void => {
     const snapshot = controller.snapshot;
+    const offline = snapshot.workspaceMode === 'offline';
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      base = null;
+      lastSent = null;
+      errorNote = null;
+    }
     const ready = isSendableTransportState(snapshot.transportState);
-    const view = binViewFromRaw(snapshot.rawCurrent ? snapshot.raw : null);
-    if (!snapshot.rawCurrent) {
+    const view = binViewFromRaw(offline || snapshot.rawCurrent ? snapshot.raw : null);
+    if (!offline && !snapshot.rawCurrent) {
       // The snapshot no longer belongs to the unit the ports connect to, so
       // the pickers and any select confirmation may target a different unit:
       // drop both so the next current read overwrites every picker. A failed
@@ -312,11 +339,11 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
       applyBins(base);
     }
     const channel = selectChannel(view.mp1 ?? 0);
-    const editable = view.bins !== null && ready && !snapshot.busy;
-    const selectable = editable && channel !== null;
+    const editable = view.bins !== null && !snapshot.busy && (offline || ready);
+    const selectable = !offline && editable && channel !== null;
     for (const picker of pickers) picker.disabled = !editable;
     saveButton.disabled = !editable;
-    refreshButton.disabled = snapshot.busy;
+    refreshButton.disabled = snapshot.busy || offline;
     selectButtons.forEach((button) => {
       button.disabled = !selectable;
     });
@@ -328,6 +355,7 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
         ? undecodableText
         : binEditorStatusText({
             busy: snapshot.busy,
+            offline,
             ready,
             hasBins: view.bins !== null,
             mp1: view.mp1,
@@ -339,7 +367,8 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
 
   function selectCell(index: number): void {
     const snapshot = controller.snapshot;
-    if (snapshot.busy || !isSendableTransportState(snapshot.transportState)) return;
+    if (snapshot.workspaceMode === 'offline' || snapshot.busy ||
+        !isSendableTransportState(snapshot.transportState)) return;
     const view = binViewFromRaw(snapshot.rawCurrent ? snapshot.raw : null);
     const channel = selectChannel(view.mp1 ?? 0);
     const setup = Number(pickers[index]!.value);
@@ -380,13 +409,16 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
     const saved = await controller.saveBinBanks(currentBins());
     if (saved) {
       lastSent = null;
-      status.textContent = controller.snapshot.hasPendingChanges
-        ? 'Bin edits staged. Press Write changes to apply them to the device.'
-        : 'Bins saved and verified.';
+      status.textContent = controller.snapshot.workspaceMode === 'offline'
+        ? 'Bins updated in the offline image. Export it to keep the changes.'
+        : controller.snapshot.hasPendingChanges
+          ? 'Bin edits staged. Press Write changes to apply them to the device.'
+          : 'Bins saved and verified.';
     } else {
-      errorNote =
-        `Save failed — ${controller.snapshot.error ?? 'the write was blocked.'} ` +
-        'Unsaved bin edits are kept; try again, or press Refresh to discard them.';
+      errorNote = controller.snapshot.workspaceMode === 'offline'
+        ? `Save failed — ${controller.snapshot.error ?? 'the save was blocked.'} Offline bin edits are kept; try again.`
+        : `Save failed — ${controller.snapshot.error ?? 'the write was blocked.'} ` +
+          'Unsaved bin edits are kept; try again, or press Refresh to discard them.';
       render(); // the pickers keep their edits
     }
   }
@@ -394,7 +426,10 @@ export function createBinEditorPage(controller: BinEditorController): HTMLElemen
   function refreshClicked(): void {
     lastSent = null;
     errorNote = null;
-    const view = binViewFromRaw(controller.snapshot.rawCurrent ? controller.snapshot.raw : null);
+    const snapshot = controller.snapshot;
+    const view = binViewFromRaw(snapshot.workspaceMode === 'offline' || snapshot.rawCurrent
+      ? snapshot.raw
+      : null);
     if (view.bins !== null) {
       base = view.bins;
       applyBins(base);

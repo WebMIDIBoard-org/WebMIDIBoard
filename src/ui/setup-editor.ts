@@ -137,8 +137,14 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
 
   let base: Setup | null = null;
   let draft: Setup | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const number = Number(numberSelect.value);
     const deviceSetup = memory?.setups.find(candidate => candidate.number === number) ?? null;
@@ -306,8 +312,9 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
     }
   });
 
-  controller.onChange(render);
   section.append(numberSelect, refresh, status, slots, parameters, save);
+  render(controller.snapshot);
+  controller.onChange(render);
   return section;
 }
 

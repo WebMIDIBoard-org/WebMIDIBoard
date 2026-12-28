@@ -201,6 +201,7 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
   let base: MidiList | null = null;
   let draft: MidiList | null = null;
   let selectedByteIndex = 0;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const renderPicker = (): void => {
     numberSelect.replaceChildren();
@@ -210,6 +211,13 @@ export function createMidiListEditorPage(controller: MidiListEditorController): 
   };
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      registry.clear();
+      base = null;
+      draft = null;
+      selectedByteIndex = 0;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const bank = bankSelect.value as Bank;
     const number = Number(numberSelect.value);

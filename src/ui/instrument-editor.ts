@@ -120,6 +120,7 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
   const registry = new DraftRegistry<Instrument>();
   let base: Instrument | null = null;
   let draft: Instrument | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const renderPicker = (): void => {
     numberSelect.replaceChildren();
@@ -129,6 +130,12 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
   };
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      registry.clear();
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const bank = bankSelect.value as Bank;
     const number = Number(numberSelect.value);

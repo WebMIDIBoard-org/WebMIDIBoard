@@ -131,6 +131,7 @@ export interface CaptureSnapshot {
   readonly progress: CaptureProgress | null;
   /** The most recent full read — `null` until a read has succeeded. */
   readonly raw: Uint8Array | null;
+  readonly workspaceId: number;
   readonly workspaceMode: 'device' | 'offline';
   readonly workspaceName: string | null;
   readonly offlineChanged: boolean;
@@ -150,7 +151,7 @@ export interface CaptureSnapshot {
    * downloads and the other editors keep showing it.
    */
   readonly rawCurrent: boolean;
-  /** The hex view of `raw` (formatted rows); `null` with no read yet. */
+  /** Hex view of the current device/staged image, excluding an offline workspace. */
   readonly hexView: string | null;
   /** The last Read ×3 comparison, or `null` until one has completed. */
   readonly comparison: ReadComparison | null;
@@ -201,6 +202,7 @@ export class CaptureController {
   private offlineImage: Uint8Array | null = null;
   private offlineBaseImage: Uint8Array | null = null;
   private offlineName: string | null = null;
+  private workspaceId = 0;
   private writeImmediately = true;
   private pendingImage: Uint8Array | null = null;
   private pendingDeviceKey: string | null = null;
@@ -276,6 +278,7 @@ export class CaptureController {
     this.offlineImage = copy;
     this.offlineBaseImage = Uint8Array.from(copy);
     this.offlineName = name;
+    this.workspaceId += 1;
     this.lastError = null;
     this.resetEditHistory(copy);
     this.emit();
@@ -311,6 +314,7 @@ export class CaptureController {
     this.offlineImage = null;
     this.offlineBaseImage = null;
     this.offlineName = null;
+    this.workspaceId += 1;
     this.lastError = null;
     this.resetEditHistory(this.imageStale ? null : this.lastRaw);
     this.emit();
@@ -329,9 +333,10 @@ export class CaptureController {
       state === 'ready' ||
       state === 'device-lost';
     const workingImage = this.workingImage;
-    if (this.hexRaw !== workingImage) {
-      this.hexRaw = workingImage;
-      this.hexText = workingImage ? formatHexView(workingImage) : null;
+    const hexImage = this.pendingImage ?? this.lastRaw;
+    if (this.hexRaw !== hexImage) {
+      this.hexRaw = hexImage;
+      this.hexText = hexImage ? formatHexView(hexImage) : null;
     }
     return {
       isMock: this.isMock,
@@ -372,6 +377,7 @@ export class CaptureController {
       error: this.lastError,
       progress: this.progress,
       raw: workingImage,
+      workspaceId: this.workspaceId,
       workspaceMode: this.offlineImage === null ? 'device' : 'offline',
       workspaceName: this.offlineName,
       offlineChanged: this.offlineImage !== null && this.offlineBaseImage !== null &&
@@ -971,6 +977,11 @@ export class CaptureController {
     const deviceKey = writeDeviceKey(this.transport, this.preRestore);
     try {
       this.writeGate.reviewBackup(deviceKey, 'saved-image-restore', this.preRestore, confirmed);
+      if (this.offlineImage !== null) {
+        this.imageStale = true;
+        this.verificationBackup = null;
+        this.verificationBackupName = null;
+      }
       await restoreSavedImage(this.recorder, this.restoreTarget, mp2, {
         confirmed,
         gate: this.writeGate,
@@ -1020,6 +1031,11 @@ export class CaptureController {
     this.emit();
     const deviceKey = writeDeviceKey(this.transport, backup);
     try {
+      if (this.offlineImage !== null) {
+        this.imageStale = true;
+        this.verificationBackup = null;
+        this.verificationBackupName = null;
+      }
       await recoverSavedImage(this.recorder, backup, target, id, {
         confirmed,
         gate: this.writeGate,

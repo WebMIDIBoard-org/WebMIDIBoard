@@ -246,6 +246,7 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
   const registry = new DraftRegistry<ArpNoteList>();
   let base: ArpNoteList | null = null;
   let draft: ArpNoteList | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
 
   const renderPicker = (): void => {
     numberSelect.replaceChildren();
@@ -255,6 +256,12 @@ export function createArpListEditorPage(controller: ArpListEditorController): HT
   };
 
   const render = (snapshot: import('./diagnostics/capture/controller').CaptureSnapshot): void => {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      registry.clear();
+      base = null;
+      draft = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     const bank = bankSelect.value as Bank;
     const number = Number(numberSelect.value);

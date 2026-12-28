@@ -14,6 +14,13 @@ import { createBinEditorPage } from './ui/bin-banks';
 import { createEditControls } from './ui/edit-controls';
 import { createImportExportPage } from './ui/import-export';
 
+export function shouldPreventUnload(snapshot: {
+  readonly busy: boolean;
+  readonly offlineChanged: boolean;
+}): boolean {
+  return snapshot.busy || snapshot.offlineChanged;
+}
+
 const app = document.getElementById('app');
 if (app) {
   const useMock = import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock');
@@ -74,7 +81,7 @@ if (app) {
   controller.onChange(navigate);
   window.addEventListener('hashchange', navigate);
   window.addEventListener('beforeunload', (event) => {
-    if (controller.snapshot.busy) { event.preventDefault(); event.returnValue = ''; }
+    if (shouldPreventUnload(controller.snapshot)) { event.preventDefault(); event.returnValue = ''; }
   });
   app.replaceChildren(nav, connectionStatus, home, importExport, backup, diagnostics, footer);
   controller.refresh();
@@ -127,7 +134,7 @@ function triggerDownload(file: { name: string; mime: string; data: Uint8Array | 
   URL.revokeObjectURL(url);
 }
 
-function createBackupPage(controller: CaptureController): HTMLElement {
+export function createBackupPage(controller: CaptureController): HTMLElement {
   const section = document.createElement('section');
   section.className = 'capture';
   const title = document.createElement('h1');
@@ -265,6 +272,11 @@ function createBackupPage(controller: CaptureController): HTMLElement {
     const snapshot = controller.snapshot;
     const image = snapshot.restoreTarget;
     if (!image) return;
+    if (!window.confirm('Opening an image discards unsaved editor drafts and any unexported offline changes. Continue?')) return;
+    if (snapshot.workspaceMode === 'offline' && !controller.closeEditorImage(true)) {
+      status.textContent = controller.snapshot.error ?? 'Could not close the current offline image.';
+      return;
+    }
     try {
       if (controller.openEditorImage(image, snapshot.restoreTargetName ?? 'imported-image')) {
         status.textContent = 'Imported image opened in the offline editor. Device memory was not changed.';
@@ -276,6 +288,11 @@ function createBackupPage(controller: CaptureController): HTMLElement {
     }
   });
   createEditorButton.addEventListener('click', () => {
+    if (!window.confirm('Creating a new image discards unsaved editor drafts and any unexported offline changes. Continue?')) return;
+    if (controller.snapshot.workspaceMode === 'offline' && !controller.closeEditorImage(true)) {
+      status.textContent = controller.snapshot.error ?? 'Could not close the current offline image.';
+      return;
+    }
     try {
       if (controller.createNewEditorImage()) {
         status.textContent = 'New starter memory image created for offline editing. Device memory was not changed.';

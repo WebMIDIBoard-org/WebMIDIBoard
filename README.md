@@ -63,7 +63,9 @@ offline list editors can create Arpeggiator Note Lists in other slots. Offline
 saves and undo/redo change only the in-memory editor image. Export the current
 editor image to keep it. To restore it to a unit, choose **Use current editor
 image for restore** and follow the same fresh-backup and confirmation steps.
-The generated starter is synthetic and has not been verified on hardware.
+The generated starter is synthetic, has SysEx unit ID 0 (Master MP2), and has
+not been verified on hardware. Set its Master unit ID to match the target unit
+before restoring.
 
 ## Privacy
 

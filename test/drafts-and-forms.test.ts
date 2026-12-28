@@ -56,6 +56,17 @@ describe('draft registry', () => {
     });
   });
 
+  it('clears drafts when the editor switches workspaces', () => {
+    const registry = new DraftRegistry<{ P1: number }>();
+    registry.register('setup:1', 'Setup 1', { P1: 48 });
+    registry.update('setup:1', { P1: 60 });
+
+    registry.clear();
+
+    expect(registry.get('setup:1')).toBeUndefined();
+    expect(registry.dirtyDrafts()).toEqual([]);
+  });
+
   it('clones and compares nested draft values', () => {
     const original = cloneDraftValue({ params: { P1: 48 }, bytes: new Uint8Array([1, 2]) });
     expect(draftValuesEqual(original, { params: { P1: 48 }, bytes: new Uint8Array([1, 2]) })).toBe(true);

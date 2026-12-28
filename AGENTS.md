@@ -98,6 +98,7 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 
 - never write to the device without first taking a full backup and validating it;
 - offline editor saves must update only the local image; the generated starter image is synthetic and is not hardware-verified;
+- discard editor drafts whenever opening or closing an offline workspace; never carry drafts between images or the device;
 - restrict test writes to selected scratch records and the guarded master test or recovery flow;
 - stop and report on any unexpected device reply — do not retry blindly;
 - finish a pending device recovery on the site where it started — recovery state is saved per site, so the test site and the production site do not share it;

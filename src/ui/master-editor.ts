@@ -50,6 +50,7 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
   const save = document.createElement('button'); save.textContent = 'Save Master settings';
   const refresh = document.createElement('button'); refresh.textContent = 'Refresh';
   let base: Master | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
   let recoveryBackup: Uint8Array | null = null;
   let recoveryUrl: string | null = null;
   function updateRecoveryLink(): void {
@@ -77,6 +78,10 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     recovery.replaceChildren(link);
   }
   function update(snapshot: MasterEditorController['snapshot']): void {
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      base = null;
+    }
     const memory = snapshot.raw ? decodeDeviceMemory(snapshot.raw) : null;
     if (memory && (!base ||
         memory.master.params.MP1 !== base.params.MP1 ||
