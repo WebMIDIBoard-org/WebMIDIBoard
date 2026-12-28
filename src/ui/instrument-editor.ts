@@ -148,7 +148,8 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     if (registered) draft = cloneInstrument(registered.current);
     base = registered ? cloneInstrument(registered.original) : null;
 
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     discard.disabled = !draft || !instrumentDraftIsDirty(base, draft);
     saveAsNew.disabled = snapshot.busy || !draft || instrumentParameterErrors(draft).length > 0;
     saveOver.disabled = snapshot.busy || !draft || !instrumentDraftIsDirty(base, draft) ||
@@ -156,7 +157,7 @@ export function createInstrumentEditorPage(controller: InstrumentEditorControlle
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
     groups.replaceChildren();
     if (!memory || !draft) {
-      groups.textContent = 'No Instrument memory loaded.';
+      groups.textContent = 'No Instrument image loaded.';
       return;
     }
 

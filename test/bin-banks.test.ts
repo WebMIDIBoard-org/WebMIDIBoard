@@ -227,7 +227,7 @@ describe('saveBinBanks', () => {
     controller.close();
   });
 
-  it('refuses to save before a read', async () => {
+  it('refuses to save without an active image', async () => {
     const board = boardWithImage(true);
     const controller = new CaptureController(board, { isMock: true });
     const bins = decodeDeviceMemory(validImage()).binBanks.map((bank) => ({
@@ -235,7 +235,8 @@ describe('saveBinBanks', () => {
       setups: [...bank.setups],
     }));
     expect(await controller.saveBinBanks(bins)).toBe(false);
-    expect(controller.snapshot.error).toBe('Read the device before saving.');
+    expect(controller.snapshot.error)
+      .toBe('Open a saved image or create a memory image before editing.');
     controller.close();
   });
 

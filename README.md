@@ -55,6 +55,16 @@ Interrupted restores can be recovered by rollback or retry from the saved
 pre-restore backup and restore target; live hardware writes remain separate
 from automated mock/fake tests.
 
+To edit without a connected MIDIBoard, import a saved `.bin`, `.syx` or `.json`
+image and choose **Open imported image in editor**, or choose **Create new
+memory image** for a starter template. The template gives every Setup a
+reference to Main Instrument 1 and starts all list slots as empty MIDI lists;
+offline list editors can create Arpeggiator Note Lists in other slots. Offline
+saves and undo/redo change only the in-memory editor image. Export the current
+editor image to keep it. To restore it to a unit, choose **Use current editor
+image for restore** and follow the same fresh-backup and confirmation steps.
+The generated starter is synthetic and has not been verified on hardware.
+
 ## Privacy
 
 Everything runs locally in your browser. The page makes no network requests of its own and sends no data anywhere — your unit's settings travel only over the MIDI cable, between your browser and the MIDIBoard. The production build enforces this with a strict Content Security Policy that forbids the page from connecting to any network origin.
@@ -62,7 +72,8 @@ Everything runs locally in your browser. The page makes no network requests of i
 ## Status
 
 WebMIDIBoard is in early development. The current site provides memory capture
-and a [Hardware verification page](https://webmidiboard-org.github.io/WebMIDIBoard/#/diagnostics).
+and offline editing for saved or newly created memory images, along with a
+[Hardware verification page](https://webmidiboard-org.github.io/WebMIDIBoard/#/diagnostics).
 The diagnostic tests sampled record and global master values, including the
 SysEx unit ID, and downloads a per-test report. It requires a saved backup
 and provides guarded master recovery after an interruption. Each report and
@@ -71,8 +82,7 @@ recovery receipt has a unique filename. See the
 Verification reads the full image in 256-byte chunks to reduce exposure to short replies.
 Pending recovery is isolated to the selected MIDI port pair and saved unit ID;
 use that same connection and backup to complete recovery.
-The full editor remains under construction. Physical
-verification is pending.
+Physical verification of the full editor is pending.
 The editor defines Setup, Instrument, Master and list models with schema-based range validation. Setup validation also checks item relationships and split ordering.
 Editor saves write immediately by default. Turn off **Write changes immediately**
 to stage saved edits in the current session, then press **Write changes** to apply
@@ -95,7 +105,7 @@ be exported with their assigned Instruments. Record imports offer original or
 recommended destinations (Setups with no assigned items and Instruments not
 referenced by any Setup), with per-record destination controls. Oversized MIDI
 Lists and Arpeggiator lists can be truncated, edited in a dialog, or rejected.
-Imported records are merged into the latest full-memory read and handed to
+Imported records can be merged into an open offline image or prepared for
 Backup & restore, which still requires a fresh pre-restore backup and explicit
 confirmation before any hardware write.
 

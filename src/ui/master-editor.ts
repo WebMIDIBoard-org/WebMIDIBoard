@@ -92,10 +92,15 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
       ? receiveProgramChangePreview(mp1, pg)
       : 'Enter a Program Change number 0–98 to preview Setup selection.';
     note.textContent = 'This channel setting controls which incoming Program Changes trigger Setup selection. Program 0–98 selects Setup 1–99.';
-    save.disabled = !memory || snapshot.busy || snapshot.transportState !== 'ready' ||
+    save.disabled = !memory || snapshot.busy ||
+      (snapshot.workspaceMode === 'device' && snapshot.transportState !== 'ready') ||
       validateMaster({ params: { MP1: mp1, MP2: mp2 } }).length > 0;
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     status.textContent = snapshot.error ??
-      (snapshot.hasPendingChanges
+      (snapshot.workspaceMode === 'offline'
+        ? `Editing ${snapshot.workspaceName ?? 'offline image'}; Master settings are saved locally.`
+        : snapshot.hasPendingChanges
         ? 'Master settings staged. Press Write changes to apply them to the device.'
         : controller.masterIdPending()
           ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
@@ -113,12 +118,15 @@ export function createMasterEditorPage(controller: MasterEditorController): HTML
     if (!base) return;
     const master: Master = { params: { MP1: Number(mapping.value), MP2: Number(id.value) } };
     const idChanged = master.params.MP2 !== base.params.MP2;
-    if (idChanged && !window.confirm(`Change SysEx unit ID from ${base.params.MP2} to ${master.params.MP2}? The device must be re-probed. The current image will be retained for recovery if reconnection fails.`)) return;
+    if (idChanged && controller.snapshot.workspaceMode === 'device' &&
+        !window.confirm(`Change SysEx unit ID from ${base.params.MP2} to ${master.params.MP2}? The device must be re-probed. The current image will be retained for recovery if reconnection fails.`)) return;
     const saved = await controller.saveMaster(master, idChanged);
     update(controller.snapshot);
     if (saved) {
       base = master;
-      if (controller.snapshot.hasPendingChanges) {
+      if (controller.snapshot.workspaceMode === 'offline') {
+        status.textContent = 'Master settings saved to the offline image. Export it to keep the change.';
+      } else if (controller.snapshot.hasPendingChanges) {
         status.textContent = 'Master settings staged. Press Write changes to apply them to the device.';
       } else if (controller.masterIdPending()) {
         status.textContent = 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.';

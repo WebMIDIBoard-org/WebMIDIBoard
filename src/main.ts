@@ -140,6 +140,17 @@ function createBackupPage(controller: CaptureController): HTMLElement {
   importInput.setAttribute('aria-label', 'Saved image file');
   const importButton = document.createElement('button');
   importButton.textContent = 'Import';
+  const openEditorButton = document.createElement('button');
+  openEditorButton.textContent = 'Open imported image in editor';
+  const createEditorButton = document.createElement('button');
+  createEditorButton.textContent = 'Create new memory image';
+  const closeEditorButton = document.createElement('button');
+  closeEditorButton.textContent = 'Close offline image';
+  closeEditorButton.hidden = true;
+  const setRestoreTargetButton = document.createElement('button');
+  setRestoreTargetButton.textContent = 'Use current editor image for restore';
+  const editorImageStatus = document.createElement('p');
+  editorImageStatus.setAttribute('role', 'status');
 
   const prepareButton = document.createElement('button');
   prepareButton.textContent = 'Read pre-restore backup';
@@ -158,7 +169,7 @@ function createBackupPage(controller: CaptureController): HTMLElement {
   const importedExportButton = document.createElement('button');
   importedExportButton.textContent = 'Export imported image .json';
   const deviceExportButton = document.createElement('button');
-  deviceExportButton.textContent = 'Export device read .json';
+  deviceExportButton.textContent = 'Export current editor image .json';
   const refreshButton = document.createElement('button');
   refreshButton.textContent = 'Refresh from device';
 
@@ -196,6 +207,17 @@ function createBackupPage(controller: CaptureController): HTMLElement {
       lastTarget = snapshot.restoreTarget;
       lastPreRestoreReady = snapshot.preRestoreReady;
     }
+    openEditorButton.disabled = snapshot.busy || snapshot.restoreTarget === null;
+    createEditorButton.disabled = snapshot.busy;
+    closeEditorButton.hidden = snapshot.workspaceMode !== 'offline';
+    closeEditorButton.disabled = snapshot.busy;
+    setRestoreTargetButton.hidden = snapshot.workspaceMode !== 'offline';
+    setRestoreTargetButton.disabled = snapshot.busy || snapshot.raw === null;
+    editorImageStatus.textContent = snapshot.workspaceMode === 'offline'
+      ? `Editing ${snapshot.workspaceName ?? 'offline image'} locally. ${
+        snapshot.offlineChanged ? 'Export changes to keep them.' : 'No saved editor changes yet.'
+      }`
+      : 'Open a backup or create a memory image to edit without a connected device.';
     importButton.disabled = snapshot.busy;
     prepareButton.disabled = snapshot.busy || snapshot.restoreTarget === null || snapshot.transportState !== 'ready';
     preRestoreButton.disabled = snapshot.busy || snapshot.preRestoreReady === false;
@@ -203,7 +225,8 @@ function createBackupPage(controller: CaptureController): HTMLElement {
     restoreButton.disabled = snapshot.busy || !confirm.checked || !snapshot.preRestoreReady;
     importedExportButton.disabled = snapshot.restoreTarget === null;
     deviceExportButton.disabled = snapshot.raw === null;
-    refreshButton.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refreshButton.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     recoveryButton.disabled = snapshot.busy ||
       !recoveryConfirm.checked ||
       !recoveryBackupInput.files?.length ||
@@ -238,6 +261,49 @@ function createBackupPage(controller: CaptureController): HTMLElement {
       status.textContent = error instanceof Error ? error.message : 'Could not import the saved image.';
     }
   });
+  openEditorButton.addEventListener('click', () => {
+    const snapshot = controller.snapshot;
+    const image = snapshot.restoreTarget;
+    if (!image) return;
+    try {
+      if (controller.openEditorImage(image, snapshot.restoreTargetName ?? 'imported-image')) {
+        status.textContent = 'Imported image opened in the offline editor. Device memory was not changed.';
+      } else {
+        status.textContent = controller.snapshot.error ?? 'Could not open the imported image in the editor.';
+      }
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : 'Could not open the imported image in the editor.';
+    }
+  });
+  createEditorButton.addEventListener('click', () => {
+    try {
+      if (controller.createNewEditorImage()) {
+        status.textContent = 'New starter memory image created for offline editing. Device memory was not changed.';
+      } else {
+        status.textContent = controller.snapshot.error ?? 'Could not create a new memory image.';
+      }
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : 'Could not create a new memory image.';
+    }
+  });
+  closeEditorButton.addEventListener('click', () => {
+    const snapshot = controller.snapshot;
+    if (!window.confirm('Close the offline image and discard any editor drafts or changes not exported?')) return;
+    if (controller.closeEditorImage(true)) {
+      status.textContent = 'Offline image closed.';
+    } else if (controller.snapshot.error) {
+      status.textContent = controller.snapshot.error;
+    }
+  });
+  setRestoreTargetButton.addEventListener('click', () => {
+    const snapshot = controller.snapshot;
+    if (!snapshot.raw) return;
+    if (controller.importImage(snapshot.raw, snapshot.workspaceName ?? 'offline-image')) {
+      status.textContent = 'Offline editor image is ready for the guarded restore flow.';
+    } else {
+      status.textContent = controller.snapshot.error ?? 'Could not prepare the editor image for restore.';
+    }
+  });
   importInput.addEventListener('change', () => {
     controller.clearRestoreTarget();
     confirm.checked = false;
@@ -258,9 +324,9 @@ function createBackupPage(controller: CaptureController): HTMLElement {
     );
   });
   deviceExportButton.addEventListener('click', () => {
-    const file = controller.downloadFiles('saved-image').find((item) => item.name.endsWith('.json'));
-    if (!file) return;
-    triggerBackupDownload(file);
+    const image = controller.snapshot.raw;
+    if (!image) return;
+    triggerTextDownload('editor-image.json', 'application/json', encodeBackupJson(image));
   });
   confirm.addEventListener('change', () => controller.refresh());
   restoreButton.addEventListener('click', () => {
@@ -294,6 +360,7 @@ function createBackupPage(controller: CaptureController): HTMLElement {
   section.append(
     title,
     labelFor('Saved image', 'restore-import'), importInput, importButton,
+    openEditorButton, createEditorButton, closeEditorButton, setRestoreTargetButton, editorImageStatus,
     prepareButton, preRestoreButton,
     confirm, confirmLabel, restoreButton,
     importedExportButton, deviceExportButton, refreshButton,

@@ -62,6 +62,10 @@ WebMIDI transport tests cover wildcard and selected-unit probes, while port
 memory tests verify the selected unit ID persists alongside the port pair.
 Record and full-memory codec tests cover record lengths, stored bytes, round
 trips, bin-bank assignments, checksum handling and unchanged-byte preservation.
+Offline editor tests create a checksummed starter image, save each editor model
+without a MIDI connection, verify no device writes are sent, and cover offline
+record imports and list-type creation. The generated starter is synthetic and
+has not been verified on hardware.
 Backup format tests cover raw binary, SysEx and versioned JSON round trips,
 including malformed, truncated, checksum-invalid and unsupported v2 input.
 Import/export tests cover record-addressed SysEx, destination remapping,

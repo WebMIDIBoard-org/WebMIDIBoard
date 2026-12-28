@@ -13,6 +13,7 @@ import { hexToBytes, parseSessionLog, ReplayTransport, TransportStateError } fro
 import type { MidiPortInfo, MidiTransportState } from '../src/transport';
 import { PROBES } from '../src/verification/catalog';
 import { decodeDeviceMemory } from '../src/codec/memory';
+import type { ArpNoteList, MidiList } from '../src/model/models';
 import {
   CHECKSUM_COVERED,
   CHECKSUM_OFFSET,
@@ -248,6 +249,106 @@ describe('CaptureController (scaffold)', () => {
 });
 
 describe('CaptureController (read all)', () => {
+  it('opens a saved image in a separate offline workspace', async () => {
+    const { board, controller } = connectController();
+    await controller.connect();
+    const sentBeforeOpen = board.sent.length;
+    const backup = validSetupImage();
+    const originalBackup = Uint8Array.from(backup);
+    expect(controller.openEditorImage(backup, 'saved-backup.bin')).toBe(true);
+
+    expect(controller.snapshot.workspaceMode).toBe('offline');
+    expect(controller.snapshot.workspaceName).toBe('saved-backup.bin');
+    expect(controller.snapshot.raw).toEqual(backup);
+    expect(controller.snapshot.canRead).toBe(false);
+    await controller.readAll();
+    expect(controller.snapshot.error).toBe('Close the offline image before reading device memory.');
+    const master = decodeDeviceMemory(backup).master;
+    expect(await controller.saveMaster({ params: { ...master.params, MP1: 8 } })).toBe(true);
+
+    expect(backup).toEqual(originalBackup);
+    expect(board.sent).toHaveLength(sentBeforeOpen);
+    controller.close();
+  });
+
+  it('creates and edits every record type offline without sending device writes', async () => {
+    const { board, controller } = connectController();
+    expect(controller.createNewEditorImage()).toBe(true);
+    expect(controller.snapshot.workspaceMode).toBe('offline');
+    expect(controller.snapshot.rawCurrent).toBe(false);
+
+    const original = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(await controller.saveMaster({ params: { MP1: 8, MP2: 0 } })).toBe(true);
+    expect(await controller.saveSetup({
+      ...original.setups[0]!,
+      params: { ...original.setups[0]!.params, P26: 48 },
+    })).toBe(true);
+    expect(await controller.saveInstrument({
+      ...original.instruments[0]!,
+      params: { ...original.instruments[0]!.params, P2: 5 },
+    })).toBe(true);
+    const midi = original.lists[0] as MidiList;
+    expect(await controller.saveMidiList({
+      ...midi,
+      params: { ...midi.params, P1: 1, P3: 0x90 },
+    })).toBe(true);
+
+    const arpParams: ArpNoteList['params'] = {
+      P1: 0, P2: 99, P3: 0, P4: 0, P5: 0, P6: 0, P7: 0, P8: 0, P9: 0,
+      P10: 0, P11: 0, P12: 0, P13: 0, P14: 0, P15: 0, P16: 0, P17: 0, P18: 0,
+      P19: 0,
+      'P20.high': 0, 'P20.low': 0, 'P21.high': 0, 'P21.low': 0,
+      'P22.high': 0, 'P22.low': 0, 'P23.high': 0, 'P23.low': 0,
+      'P24.high': 0, 'P24.low': 0, 'P25.high': 0, 'P25.low': 0,
+      'P26.high': 0, 'P26.low': 0, 'P27.high': 0, 'P27.low': 0,
+    };
+    expect(await controller.saveArpList({
+      kind: 'arp', bank: 'aux', number: 90, params: arpParams,
+    })).toBe(true);
+    expect(await controller.saveBinBanks(original.binBanks.map(bank => ({
+      ...bank,
+      setups: [99, ...bank.setups.slice(1)],
+    })))).toBe(true);
+
+    const edited = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(edited.master.params.MP1).toBe(8);
+    expect(edited.setups[0]?.params.P26).toBe(48);
+    expect(edited.instruments[0]?.params.P2).toBe(5);
+    expect((edited.lists.find(list => list.bank === 'main' && list.number === 90) as MidiList).params.P3)
+      .toBe(0x90);
+    expect(edited.lists.find(list => list.bank === 'aux' && list.number === 90)?.kind).toBe('arp');
+    expect(edited.binBanks[0]?.setups[0]).toBe(99);
+    expect(controller.snapshot.offlineChanged).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(false);
+    expect(await controller.undo()).toBe(true);
+    const afterUndo = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(afterUndo.binBanks[0]?.setups[0]).toBe(original.binBanks[0]?.setups[0]);
+    expect(afterUndo.master.params.MP1).toBe(8);
+    expect(board.sent).toEqual([]);
+    expect(controller.closeEditorImage()).toBe(false);
+    expect(controller.closeEditorImage(true)).toBe(true);
+    controller.close();
+  });
+
+  it('keeps offline edit history isolated from hardware verification preparation', async () => {
+    const { board, controller } = connectController();
+    expect(controller.createNewEditorImage()).toBe(true);
+    const initialImage = Uint8Array.from(controller.snapshot.raw!);
+    const memory = decodeDeviceMemory(initialImage);
+    expect(await controller.saveMaster({
+      params: { ...memory.master.params, MP1: 8 },
+    })).toBe(true);
+
+    await controller.prepareVerification();
+
+    expect(controller.snapshot.verificationStatus)
+      .toBe('Close the offline image before preparing hardware verification.');
+    expect(await controller.undo()).toBe(true);
+    expect(controller.snapshot.raw).toEqual(initialImage);
+    expect(board.sent).toEqual([]);
+    controller.close();
+  });
+
   it('reads the full 8192-byte region into raw and the hex view', async () => {
     const { controller } = connectController();
     expect(controller.snapshot.canRead).toBe(false); // Not connected yet.

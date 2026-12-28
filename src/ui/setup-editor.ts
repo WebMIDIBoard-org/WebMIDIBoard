@@ -116,7 +116,7 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
   const section = document.createElement('section');
   section.className = 'capture';
   section.insertAdjacentHTML('afterbegin',
-    '<h1>Setup Editor</h1><p>Refresh from the device before editing.</p>');
+    '<h1>Setup Editor</h1><p>Open a saved image, create a memory image, or refresh from a connected device before editing.</p>');
 
   const numberSelect = document.createElement('select');
   numberSelect.setAttribute('aria-label', 'Setup number');
@@ -151,14 +151,15 @@ export function createSetupEditorPage(controller: SetupEditorController): HTMLEl
       draft = cloneSetup(deviceSetup);
     }
 
-    refresh.disabled = snapshot.busy || snapshot.transportState !== 'ready';
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' ||
+      snapshot.transportState !== 'ready';
     save.disabled = snapshot.busy || !draft || !isDirty(base, draft);
     status.textContent = snapshot.error ?? snapshot.sessionStatus;
 
     slots.replaceChildren();
     parameters.replaceChildren();
     if (!draft || !memory) {
-      slots.textContent = 'No Setup memory loaded.';
+      slots.textContent = 'No Setup image loaded.';
       return;
     }
 
