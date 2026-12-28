@@ -23,7 +23,7 @@ The repository today contains the distribution infrastructure (toolchain, GitHub
 WebMIDI SysEx does not work from `localhost` or `file://` — only from a secure HTTPS origin. So:
 
 - all MIDI behavior is tested in-repo against the `FakeTransport` (intended `src/transport` module) and captured replay logs — never against a real device in unit tests or CI;
-- `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on a deployed site — team members use the test site at <https://webmidiboard-org.github.io/WebMIDIBoard-dev/>, built from the current `dev` tip by the **Deploy dev preview** workflow in `WebMIDIBoard-org/WebMIDIBoard-dev`; it is the live editor and writes to real hardware, so back up the device before testing there;
+- `npm run dev` on localhost is for UI development without MIDI; live SysEx behavior is verified only on a deployed site — team members use the test site at <https://webmidiboard-org.github.io/WebMIDIBoard-dev/>, automatically updated from each `dev` commit by the **Update dev site** workflow and built by the **Deploy dev preview** workflow in `WebMIDIBoard-org/WebMIDIBoard-dev`; it is the live editor and writes to real hardware, so back up the device before testing there;
 
 ## Commands
 
@@ -105,7 +105,7 @@ Do not assume access to a MIDIBOARD unit — the maintainer has one, agents gene
 ## Workflow
 
 - Work from `dev` on a `work/...` branch and open a pull request into `dev`, which is squash-merged; never commit or push directly to `main` or `dev`.
-- `main` is release-only: a release is a `dev` → `main` pull request opened and merged by the release team with a merge commit, never squash. Update the version and `CHANGELOG.md` in `dev` first, then tag after the site deploys. Urgent fixes also go through `dev`.
+- `main` is release-only: a release is a `dev` → `main` pull request opened and merged by the release team with a merge commit, never squash. For releases, open the dev to main PR and stop. A release team member merges it. Never use --admin. Update the version and `CHANGELOG.md` in `dev` first, then tag after the site deploys. Urgent fixes also go through `dev`.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, ...) with one purpose per commit, kept small and reviewable; content, doc fixes, and `CHANGELOG.md` updates go in separate commits.
 - Update `README.md`, `CONTRIBUTING.md`, this file, and `CHANGELOG.md` (`[Unreleased]`) together whenever commands or behavior change.
 - Done = the checks pass: `npm run typecheck`, `npm test`, `npx markdownlint-cli2 "**/*.md"` (and `actionlint` if workflow files were touched); PR bodies use plain Markdown — no raw angle-bracket tags.
