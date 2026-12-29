@@ -48,7 +48,7 @@ For read checks, backup instructions, and automated hardware verification, see t
 [hardware capture guide](docs/hardware-validation.md).
 The capture page can save a raw `.bin`, SysEx `.syx`, or versioned `.json`
 memory backup; `.bin` remains the format used by guarded diagnostic recovery.
-The Backup & restore route keeps an imported image separate from the live
+The Full device backup and restore section of Import/Export keeps an imported image separate from the live
 device read. Before a restore, the app reads and validates the unit twice,
 requires the pre-restore `.bin` to be saved, and requires explicit confirmation.
 Interrupted restores can be recovered by rollback or retry from the saved
@@ -86,7 +86,7 @@ Pending recovery is isolated to the selected MIDI port pair and saved unit ID;
 use that same connection and backup to complete recovery.
 Physical verification of the full editor is pending.
 The editor defines Setup, Instrument, Master and list models with schema-based range validation. Setup validation also checks item relationships and split ordering.
-Editor saves write immediately by default. Turn off **Write changes immediately**
+Editor saves write immediately by default. Turn off **Write immediately**
 to stage saved edits in the current session, then press **Write changes** to apply
 them together. **Undo** and **Redo** step through editor saves; immediate undo and
 redo use the guarded write path. Staged changes must be written or explicitly
@@ -100,9 +100,9 @@ unit ID through the guarded write path. Changing the unit ID requires confirmati
 and a full-image preflight and verification before re-probing (a deferred ID
 change takes effect after a power-cycle, turning MIDI IN merge on, and refreshing).
 If the preflight detects other live-memory changes, use **Refresh from device**
-on Backup & restore; Master Refresh reads only the Master record. If an ID-change
+on Full device backup and restore; Master Refresh reads only the Master record. If an ID-change
 write fails, a pre-change recovery image is retained for download.
-The Import / export screen downloads full-memory `.bin`, `.syx` and `.json`
+The Import/Export page downloads full-memory `.bin`, `.syx` and `.json`
 backups; Master, Setup, Instrument, MIDI List and Arpeggiator Note List records
 as `.syx`; and Arpeggiator Note Lists as Standard MIDI `.mid` files. Setups can
 be exported with their assigned Instruments. Record imports offer original or
@@ -110,8 +110,15 @@ recommended destinations (Setups with no assigned items and Instruments not
 referenced by any Setup), with per-record destination controls. Oversized MIDI
 Lists and Arpeggiator lists can be truncated, edited in a dialog, or rejected.
 Imported records can be merged into an open offline image or prepared for
-Backup & restore, which still requires a fresh pre-restore backup and explicit
+Full device backup and restore, which still requires a fresh pre-restore backup and explicit
 confirmation before any hardware write.
+
+Setup item edits use the current stored items while retaining only parameter
+changes made in the draft. Master and bin editors warn when their stored data
+changes under a draft, and record Refresh is disabled while device changes are
+staged. In offline images, creating a different list type confirms before
+replacing the slot; Save as new number also warns if the target has unsaved
+draft edits.
 
 The bin editor shows the three banks of ten bins with Setup pickers (1–99).
 Per-bin Select on unit sends that Setup as a Program Change on the unit's

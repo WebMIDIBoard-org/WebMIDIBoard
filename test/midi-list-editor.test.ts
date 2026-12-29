@@ -14,7 +14,6 @@ import {
   midiListParameterErrors,
   midiListPickerBounds,
   midiListRecallPreview,
-  createMidiListEditorPage,
   parseHexByte,
   prepareMidiListSave,
   updateMidiListParameter,
@@ -195,65 +194,4 @@ describe('MIDI list editor', () => {
     failingController.close();
   });
 
-  it('locks the form during an in-flight save and keeps the saved draft on screen', async () => {
-    const controller = new CaptureController(boardWithImage(true), { isMock: true });
-    await controller.connect();
-    await controller.readAll();
-
-    const page = createMidiListEditorPage(controller);
-    controller.refresh();
-
-    const byte1 = page.querySelector('input[aria-label="Message byte 1"]') as HTMLInputElement;
-    byte1.value = '11H';
-    byte1.dispatchEvent(new Event('change'));
-
-    const save = Array.from(page.querySelectorAll('button'))
-      .find((button) => button.textContent === 'Save MIDI list')!;
-    save.click();
-
-    // Straight after the click the write is in flight: every byte input, the
-    // parameter inputs, both selects, and Discard, Save and the status helper
-    // buttons are all disabled.
-    const bank = page.querySelector('select[aria-label="MIDI list bank"]') as HTMLSelectElement;
-    const number = page.querySelector('select[aria-label="MIDI list number"]') as HTMLSelectElement;
-    const discard = Array.from(page.querySelectorAll('button'))
-      .find((button) => button.textContent === 'Discard draft')!;
-    expect(save.disabled).toBe(true);
-    expect(discard.disabled).toBe(true);
-    expect(bank.disabled).toBe(true);
-    expect(number.disabled).toBe(true);
-    for (const input of page.querySelectorAll('input')) {
-      expect((input as HTMLInputElement).disabled).toBe(true);
-    }
-    for (const button of page.querySelectorAll('button')) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
-
-    const status = page.querySelector('p[role="status"]') as HTMLParagraphElement;
-    await vi.waitFor(() => {
-      expect(status.textContent).toBe('MIDI list saved.');
-    });
-
-    // Device and UI agree on the byte that was written, and every control is
-    // enabled again except Save and Discard.
-    const memory = decodeDeviceMemory(controller.snapshot.raw!);
-    const saved = memory.lists.find(l => l.bank === 'main' && l.number === 90) as MidiList;
-    expect(saved.params.P3).toBe(0x11);
-    expect((page.querySelector('input[aria-label="Message byte 1"]') as HTMLInputElement).value).toBe('11H');
-    expect(save.disabled).toBe(true);
-    expect(discard.disabled).toBe(true);
-    expect(bank.disabled).toBe(false);
-    expect(number.disabled).toBe(false);
-    for (const input of page.querySelectorAll('input')) {
-      expect((input as HTMLInputElement).disabled).toBe(false);
-    }
-    for (const button of page.querySelectorAll('button')) {
-      const element = button as HTMLButtonElement;
-      const isActionControl = element.textContent === 'Save MIDI list' ||
-        element.textContent === 'Discard draft' ||
-        element.textContent === 'Refresh';
-      expect(element.disabled).toBe(isActionControl && element.textContent !== 'Refresh');
-    }
-    controller.close();
-  }, 20000);
 });

@@ -1,0 +1,163 @@
+// Application shell: toolbar, sidebar, hash routes. The static markup lives in index.html.
+import { versionFooterText } from '../version';
+import { createConfirm, openModal } from './components/dialog';
+import { h, setChoices } from './components/dom';
+import { createCapturePage } from './diagnostics/capture';
+import type { CaptureController, CaptureSnapshot, CaptureTransport } from './diagnostics/capture';
+import { createArpListsPage } from './pages/arp-lists';
+import type { Page, PageContext } from './pages/context';
+import { createImportExportPage } from './pages/import-export';
+import { createInstrumentsPage } from './pages/instruments';
+import { createMasterPage } from './pages/master';
+import { createMidiListsPage } from './pages/midi-lists';
+import { createSetupsPage } from './pages/setups';
+import { SHELL_NAVIGATION, shellConnectionStatus, shellIndicatorState, shellRouteFromHash,
+  shouldPreventUnload } from './shell';
+import type { ShellRoute } from './shell';
+
+export const REPO_URL = 'https://github.com/WebMIDIBoard-org/WebMIDIBoard';
+
+export function startApp(root: HTMLElement, transport: CaptureTransport, controller: CaptureController, isMock: boolean): void {
+  const find = <T extends Element>(selector: string): T => root.querySelector<T>(selector)!;
+  const midiIn = find<HTMLSelectElement>('#midi-in');
+  const midiOut = find<HTMLSelectElement>('#midi-out');
+  const connect = find<HTMLButtonElement>('#connect');
+  const read = find<HTMLButtonElement>('#read-unit');
+  const unit = find<HTMLSelectElement>('#unit-id');
+  const undo = find<HTMLButtonElement>('#undo');
+  const redo = find<HTMLButtonElement>('#redo');
+  const writeControls = find<HTMLElement>('#write-controls');
+  const immediately = find<HTMLButtonElement>('#write-immediately');
+  const writeChanges = find<HTMLButtonElement>('#write-changes');
+  const discardPending = find<HTMLButtonElement>('#discard-pending');
+  const editStatus = find<HTMLOutputElement>('#edit-status');
+  const status = find<HTMLElement>('#connection-status');
+  const statusText = find<HTMLElement>('#connection-status .status-text');
+  const workspace = find<HTMLElement>('#workspace');
+
+  find<HTMLAnchorElement>('#repo-link').href = REPO_URL;
+  find('#about-links').replaceChildren(
+    h('a', { href: REPO_URL }, 'Source code'),
+    h('a', { href: `${REPO_URL}/blob/main/LICENSE` }, 'GPL v3 licence'),
+    h('a', { href: 'https://github.com/yukulele/piano-roll' }, 'Piano-roll project'));
+  find('#about-open').addEventListener('click', () => openModal(find<HTMLDialogElement>('#about-dialog')));
+  find('#version-footer').replaceChildren(versionFooterText());
+
+  const links = new Map(SHELL_NAVIGATION.map(item => {
+    const link = find<HTMLAnchorElement>(`.nav-link[data-route="${item.route}"]`);
+    link.href = item.href;
+    return [item.route, link] as const;
+  }));
+
+  const confirm = createConfirm(find<HTMLDialogElement>('#confirm-dialog'));
+  setChoices(unit, [{ value: '', label: 'Any unit' }, ...Array.from({ length: 127 }, (_, i) =>
+    ({ value: i + 1, label: `$${(i + 1).toString(16).toUpperCase().padStart(2, '0')}` }))]);
+
+  const pages = new Map<ShellRoute, Page>();
+  const context: PageContext = {
+    controller,
+    confirm,
+    dirtyChanged() {
+      for (const [route, page] of pages) links.get(route)!.dataset.dirty = String(page.isDirty());
+    },
+  };
+  pages.set('master', createMasterPage(context));
+  pages.set('setups', createSetupsPage(context));
+  pages.set('instruments', createInstrumentsPage(context));
+  pages.set('midi-lists', createMidiListsPage(context));
+  pages.set('arp-lists', createArpListsPage(context));
+  pages.set('import-export', createImportExportPage(context));
+  const diagnostics = createCapturePage(transport, { isMock, controller, verification: true });
+  pages.set('diagnostics', { element: diagnostics, isDirty: () => false });
+  workspace.replaceChildren(...[...pages.values()].map(page => page.element));
+
+  let active: ShellRoute = 'master';
+  function navigate(): void {
+    const requested = shellRouteFromHash(window.location.hash);
+    if (controller.snapshot.busy && requested !== active) {
+      window.history.replaceState(null, '', SHELL_NAVIGATION.find(i => i.route === active)!.href);
+      return;
+    }
+    const changed = requested !== active;
+    active = requested;
+    root.dataset.route = requested;
+    for (const [route, page] of pages) page.element.hidden = route !== requested;
+    for (const [route, link] of links) link.setAttribute('aria-current', route === requested ? 'page' : 'false');
+    if (changed) workspace.scrollTop = 0;
+  }
+
+  function ports(select: HTMLSelectElement, list: CaptureSnapshot['inputPorts'], selected: string | null): void {
+    setChoices(select, [{ value: '', label: 'Select a device' },
+      ...list.map(port => ({ value: port.id, label: port.name ?? port.id }))]);
+    select.value = selected ?? '';
+    select.title = select.selectedOptions[0]?.textContent ?? '';
+  }
+
+  function toolbar(snapshot: CaptureSnapshot): void {
+    ports(midiIn, snapshot.inputPorts, snapshot.selectedInputId);
+    ports(midiOut, snapshot.outputPorts, snapshot.selectedOutputId);
+    midiIn.disabled = midiOut.disabled = !snapshot.canSelectPorts;
+    connect.disabled = !snapshot.canConnect || snapshot.busy;
+    read.disabled = !snapshot.canRead;
+    unit.value = snapshot.selectedUnitId === null ? '' : String(snapshot.selectedUnitId);
+    unit.disabled = !snapshot.canSelectUnitId;
+    const offline = snapshot.workspaceMode === 'offline';
+    undo.disabled = !snapshot.canUndo;
+    redo.disabled = !snapshot.canRedo;
+    writeControls.hidden = offline;
+    immediately.setAttribute('aria-checked', String(snapshot.writeImmediately));
+    immediately.disabled = snapshot.busy;
+    writeChanges.disabled = !snapshot.canWriteChanges;
+    discardPending.disabled = snapshot.busy || !snapshot.hasPendingChanges;
+    editStatus.textContent = offline
+      ? `Editing ${snapshot.workspaceName ?? 'an offline image'}. Changes stay local until you export them.`
+      : snapshot.hasPendingChanges
+        ? snapshot.canWriteChanges
+          ? 'Changes are staged and have not been written to the unit.'
+          : 'Staged changes belong to a different or disconnected unit. Reconnect it to write them.'
+        : snapshot.writeImmediately
+          ? 'Editor saves write to the unit immediately.'
+          : 'Editor saves are staged until you choose Write changes.';
+    status.dataset.state = shellIndicatorState(snapshot.transportState, snapshot.busy);
+    const text = snapshot.busy && snapshot.progress ? snapshot.progress.text
+      : shellConnectionStatus(snapshot.transportState, snapshot.unitId, snapshot.busy);
+    statusText.textContent = text;
+    status.title = text;
+  }
+
+  for (const [select, apply] of [[midiIn, (id: string) => controller.selectInput(id)],
+    [midiOut, (id: string) => controller.selectOutput(id)]] as const) {
+    select.addEventListener('change', () => {
+      if (!select.value) return;
+      try { apply(select.value); } catch { controller.refresh(); } // stale port list
+    });
+  }
+  unit.addEventListener('change', () => {
+    try { controller.selectUnitId(unit.value === '' ? null : Number(unit.value)); } catch { controller.refresh(); }
+  });
+  undo.addEventListener('click', () => void controller.undo());
+  redo.addEventListener('click', () => void controller.redo());
+  immediately.addEventListener('click', () => controller.setWriteImmediately(!controller.snapshot.writeImmediately));
+  writeChanges.addEventListener('click', () => void controller.writePendingChanges());
+  discardPending.addEventListener('click', () => void (async () => {
+    if (await confirm({ title: 'Discard all staged changes?', text: 'Nothing will be written to the unit.', ok: 'Discard changes' })) {
+      controller.discardPendingChanges();
+    }
+  })());
+  connect.addEventListener('click', () => void controller.connect());
+  read.addEventListener('click', () => void controller.readAll());
+  controller.onChange(toolbar);
+  controller.onChange(navigate);
+  window.addEventListener('hashchange', navigate);
+  window.addEventListener('beforeunload', event => {
+    if (shouldPreventUnload(controller.snapshot) || [...pages.values()].some(page => page.isDirty())) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+  controller.refresh();
+  toolbar(controller.snapshot);
+  navigate();
+  context.dirtyChanged();
+  root.setAttribute('data-app-ready', 'true');
+}

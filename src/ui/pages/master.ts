@@ -1,0 +1,219 @@
+import type { BinBank, Master } from '../../model/models';
+import { validateMaster } from '../../model/models';
+import { button, createFrame, createModule, h, selectBox, setChoices, setMessage } from '../components/dom';
+import type { Tone } from '../components/dom';
+import { selectField, sliderField } from '../components/fields';
+import { binEditorStatusText, binViewFromRaw, selectChannel } from '../bin-banks';
+import { DraftRegistry, draftValuesEqual } from '../drafts';
+import { buildProgramChangeMessage, isSendableTransportState, programChangeDescription } from '../program-change';
+import { receiveProgramChangePreview } from '../master-editor';
+import { EMPTY_TEXT, canWrite, memoryView, savedText, writeWarning } from './context';
+import type { Page, PageContext } from './context';
+
+const MASTER_KEY = 'master';
+const BINS_KEY = 'bins';
+
+export function createMasterPage(ctx: PageContext): Page {
+  const { controller } = ctx;
+  const master = new DraftRegistry<Master>();
+  const bins = new DraftRegistry<readonly BinBank[]>();
+  const frame = createFrame('Master Parameters');
+  let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
+  let lastSent: string | null = null;
+  let workspaceId = controller.snapshot.workspaceId;
+
+  const global = createModule('Global parameters');
+  const channel = selectField('master-MP1', 'Receive Program Change channel', [
+    { value: 0, label: 'Disabled' },
+    ...Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `Channel ${i + 1}` })),
+    { value: 99, label: 'All channels' },
+  ], v => edit('MP1', v));
+  const unitId = h('input', { type: 'number', class: 'input', id: 'master-MP2', min: '0', max: '127' });
+  unitId.addEventListener('change', () => edit('MP2', unitId.value.trim() === '' ? -1 : Number(unitId.value)));
+  const program = sliderField('master-preview', 'Preview Program Change', 0, 98, () => render());
+  program.set(0);
+  const preview = h('p', { class: 'hint' });
+  const saveMaster = button('Save Master settings', () => void onSaveMaster(), 'primary');
+  const discardMaster = button('Discard changes', () => void discard(master, MASTER_KEY));
+  const refresh = button('Refresh', () => void controller.refreshMaster());
+  const recovery = h('p');
+  global.body.append(channel.element,
+    h('p', { class: 'field' }, h('label', { for: 'master-MP2' }, 'SysEx unit ID'), unitId),
+    program.element, preview, h('p', { class: 'row' }, saveMaster, discardMaster, refresh), recovery);
+
+  const binModule = createModule('Bin banks', 'full');
+  const selects: HTMLSelectElement[] = [];
+  const setupChoices = Array.from({ length: 99 }, (_, i) => ({ value: i + 1, label: `Setup ${i + 1}` }));
+  const binStatus = h('p', { class: 'hint', id: 'bin-bank-status' });
+  const sends: HTMLButtonElement[] = [];
+  binModule.body.append(h('p', { class: 'hint' },
+    'Each bin on the unit recalls one Setup. Select sends that Setup to the unit as a Program Change and writes no memory.'), binStatus);
+  for (let bank = 0; bank < 3; bank++) {
+    const grid = h('section', { class: 'bin-grid' });
+    for (let bin = 0; bin < 10; bin++) {
+      const select = selectBox(`Bank ${bank + 1}, bin ${bin + 1}`, [], value => editBin(bank, bin, Number(value)));
+      select.className = 'select input';
+      setChoices(select, setupChoices);
+      selects.push(select);
+      const send = button('Select', () => selectOnUnit(Number(select.value)));
+      send.setAttribute('aria-label', `Bank ${bank + 1}, bin ${bin + 1}: Select on unit`);
+      sends.push(send);
+      grid.append(h('span', { class: 'cell bin-cell' }, `Bin ${bin + 1}`, select, send));
+    }
+    binModule.body.append(h('h3', {}, `Bank ${bank + 1}`), grid);
+  }
+  const saveBins = button('Save bin banks', () => void onSaveBins(), 'primary');
+  const discardBins = button('Refresh', () => {
+    lastSent = null;
+    if (bins.isDirty(BINS_KEY)) void discard(bins, BINS_KEY);
+    else render();
+  });
+  binModule.body.append(h('p', { class: 'row' }, saveBins, discardBins));
+  frame.body.append(global.element, binModule.element);
+
+  function selectOnUnit(setup: number): void {
+    const channel = selectChannel(binViewFromRaw(controller.snapshot.raw).mp1 ?? 0);
+    if (channel === null) return;
+    try {
+      controller.sendProgramChange(buildProgramChangeMessage(channel, setup));
+      lastSent = `Sent ${programChangeDescription(channel, setup)} to select Setup ${setup}. The unit sends no reply; check its display.`;
+      status = { text: '', tone: 'success' };
+    } catch {
+      status = {
+        text: 'The unit is not available to receive the select. Reconnect, or wait for the current operation.',
+        tone: 'danger',
+      };
+    }
+    render();
+  }
+
+  function edit(id: 'MP1' | 'MP2', value: number): void {
+    const draft = master.get(MASTER_KEY);
+    if (!draft) return;
+    master.update(MASTER_KEY, { params: { ...draft.current.params, [id]: value } });
+    status = { text: '', tone: 'success' };
+    render();
+  }
+
+  function editBin(bank: number, bin: number, setup: number): void {
+    const draft = bins.get(BINS_KEY);
+    if (!draft) return;
+    bins.update(BINS_KEY, draft.current.map((b, i) => i !== bank ? b
+      : { ...b, setups: b.setups.map((s, j) => j === bin ? setup : s) }));
+    status = { text: '', tone: 'success' };
+    render();
+  }
+
+  async function discard(registry: DraftRegistry<Master> | DraftRegistry<readonly BinBank[]>, key: string): Promise<void> {
+    if (!await ctx.confirm({ title: 'Discard unsaved changes?', text: 'The values last read from the unit will be restored.', ok: 'Discard changes' })) return;
+    registry.unregister(key);
+    render();
+  }
+
+  async function onSaveMaster(): Promise<void> {
+    const draft = master.get(MASTER_KEY);
+    if (!draft) return;
+    const changesId = draft.current.params.MP2 !== draft.original.params.MP2;
+    if (changesId && controller.snapshot.workspaceMode === 'device' && !await ctx.confirm({
+      title: 'Change the SysEx unit ID?',
+      text: `The ID changes from ${draft.original.params.MP2} to ${draft.current.params.MP2}. The unit is probed again, and the current image is kept for recovery.`,
+      ok: 'Change ID',
+    })) return;
+    if (await controller.saveMaster(draft.current, changesId)) {
+      master.commit(MASTER_KEY, draft.current);
+      status = {
+        text: controller.masterIdPending()
+          ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
+          : savedText(controller.snapshot, 'Master settings saved and verified.'),
+        tone: 'success',
+      };
+    } else status = { text: controller.snapshot.error ?? 'Master save failed or was blocked.', tone: 'danger' };
+    render();
+  }
+
+  async function onSaveBins(): Promise<void> {
+    const draft = bins.get(BINS_KEY);
+    if (!draft) return;
+    if (await controller.saveBinBanks(draft.current)) {
+      bins.commit(BINS_KEY, draft.current);
+      status = { text: savedText(controller.snapshot, 'Bin banks saved and verified.'), tone: 'success' };
+    } else status = { text: controller.snapshot.error ?? 'Bin bank save failed or was blocked.', tone: 'danger' };
+    render();
+  }
+
+  let recoveryUrl: string | null = null;
+  function renderRecovery(): void {
+    const image = controller.masterRecoveryImage();
+    if (!image) {
+      if (recoveryUrl) URL.revokeObjectURL(recoveryUrl);
+      recoveryUrl = null;
+      recovery.replaceChildren();
+      return;
+    }
+    if (recoveryUrl) return;
+    recoveryUrl = URL.createObjectURL(new Blob([Uint8Array.from(image).buffer]));
+    recovery.replaceChildren(h('a', { href: recoveryUrl, download: 'master-pre-change.bin' },
+      'Download retained pre-change recovery image'));
+  }
+
+  function render(): void {
+    const snapshot = controller.snapshot;
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      master.clear();
+      bins.clear();
+      lastSent = null;
+      status = { text: '', tone: 'success' };
+    }
+    const view = memoryView(snapshot.raw);
+    if (view.memory) {
+      master.register(MASTER_KEY, 'Master Parameters', view.memory.master);
+      bins.register(BINS_KEY, 'Bin banks', view.memory.binBanks);
+    }
+    const m = master.get(MASTER_KEY);
+    const b = bins.get(BINS_KEY);
+    renderRecovery();
+    ctx.dirtyChanged();
+    if (!view.memory || !m || !b) {
+      frame.setEmpty(view.problem ?? EMPTY_TEXT);
+      setMessage(frame.message, snapshot.error ?? '', 'danger');
+      return;
+    }
+    frame.setEmpty(null);
+    const writable = canWrite(snapshot);
+    const { MP1, MP2 } = m.current.params;
+    const invalid = validateMaster(m.current).length > 0;
+    channel.set(MP1);
+    channel.setDisabled(snapshot.busy);
+    unitId.value = MP2 < 0 ? '' : String(MP2);
+    unitId.disabled = snapshot.busy;
+    unitId.setAttribute('aria-invalid', String(invalid));
+    preview.textContent = receiveProgramChangePreview(MP1, Number((frame.element.querySelector('#master-preview') as HTMLInputElement).value));
+    saveMaster.disabled = !writable || invalid || !master.isDirty(MASTER_KEY);
+    discardMaster.disabled = snapshot.busy || !master.isDirty(MASTER_KEY);
+    const offline = snapshot.workspaceMode === 'offline';
+    refresh.disabled = snapshot.busy || offline || snapshot.transportState !== 'ready';
+    b.current.flatMap(bank => bank.setups).forEach((setup, i) => {
+      selects[i].value = String(setup);
+      selects[i].disabled = snapshot.busy;
+    });
+    saveBins.disabled = !writable || !bins.isDirty(BINS_KEY);
+    discardBins.disabled = snapshot.busy;
+    const ready = isSendableTransportState(snapshot.transportState);
+    const selectable = !offline && !snapshot.busy && ready && snapshot.rawCurrent && selectChannel(MP1) !== null;
+    for (const send of sends) send.disabled = !selectable;
+    binStatus.textContent = binEditorStatusText({ busy: snapshot.busy, offline, ready, hasBins: true,
+      mp1: MP1, error: null, unsaved: bins.isDirty(BINS_KEY), lastSent });
+    const stale = (master.isDirty(MASTER_KEY) && !draftValuesEqual(view.memory.master, m.original)) ||
+      (bins.isDirty(BINS_KEY) && !draftValuesEqual(view.memory.binBanks, b.original));
+    const warning = stale
+      ? "The unit's copy changed after you started editing. Saving overwrites it."
+      : writeWarning(snapshot);
+    setMessage(frame.message, snapshot.error ?? (invalid ? 'The SysEx unit ID must be 0–127.' : warning || status.text),
+      snapshot.error || invalid ? 'danger' : warning ? 'warning' : status.tone);
+  }
+
+  controller.onChange(render);
+  render();
+  return { element: frame.element, isDirty: () => master.isDirty(MASTER_KEY) || bins.isDirty(BINS_KEY) };
+}

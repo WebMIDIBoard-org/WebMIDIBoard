@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNewDeviceMemoryImage, decodeDeviceMemory } from '../src/codec/memory';
 import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
-import { createBackupPage, shouldPreventUnload } from '../src/main';
+import { createBackupPage } from '../src/ui/backup-restore';
+import { shouldPreventUnload } from '../src/ui/shell';
 
 describe('Backup page workspace actions', () => {
   it('confirms before opening or creating an image that discards drafts', async () => {

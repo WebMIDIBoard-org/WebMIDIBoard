@@ -182,7 +182,7 @@ describe('Master editor', () => {
     expect(await controller.saveMaster({ params: { MP1: 0, MP2: 65 } }, true)).toBe(false);
     expect(controller.snapshot.error).toMatch(/differs|mismatch/i);
     expect(controller.snapshot.error).toContain('Refresh from device');
-    expect(controller.snapshot.error).toContain('Backup & restore');
+    expect(controller.snapshot.error).toContain('Full device backup and restore');
     expect(controller.snapshot.error).toContain('Master page');
     expect(board.sent.filter(message => message[4] === MSG_WRITE)).toHaveLength(0);
     expect(controller.masterRecoveryImage()).toBeNull();

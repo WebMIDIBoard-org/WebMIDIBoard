@@ -1,0 +1,335 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { decodeDeviceMemory } from '../src/codec/memory';
+import { createDemoImage } from '../src/ui/demo-memory';
+import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
+import type { MidiList } from '../src/model/models';
+import { createArpListsPage } from '../src/ui/pages/arp-lists';
+import type { Page, PageContext } from '../src/ui/pages/context';
+import { firstUnreferencedInstrument } from '../src/ui/instrument-editor';
+import { createInstrumentsPage } from '../src/ui/pages/instruments';
+import { createMasterPage } from '../src/ui/pages/master';
+import { createMidiListsPage } from '../src/ui/pages/midi-lists';
+import { moveSetupItem } from '../src/ui/pages/setup-order';
+import { createSetupsPage } from '../src/ui/pages/setups';
+
+async function open(create: (ctx: PageContext) => Page, confirm: boolean | PageContext['confirm'] = true) {
+  const controller = new CaptureController(
+    new MockBoardTransport({ allowWrites: true, region: createDemoImage() }), { isMock: true });
+  await controller.connect();
+  await controller.readAll();
+  const confirmFn: PageContext['confirm'] = typeof confirm === 'boolean' ? async () => confirm : confirm;
+  const page = create({ controller, confirm: confirmFn, dirtyChanged: () => {} });
+  return { controller, page, root: page.element };
+}
+
+const byLabel = <T extends Element>(root: Element, label: string): T => root.querySelector<T>(`[aria-label="${label}"]`)!;
+const byText = (root: Element, text: string): HTMLButtonElement =>
+  [...root.querySelectorAll('button')].find(b => b.textContent === text)!;
+const change = (node: HTMLInputElement | HTMLSelectElement, value: string): void => {
+  node.value = value;
+  node.dispatchEvent(new Event('change'));
+};
+const status = (root: Element): string => root.querySelector('[role="status"]')!.textContent ?? '';
+
+describe('editor pages', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('saves a bin assignment', async () => {
+    const { controller, root } = await open(createMasterPage);
+    change(byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3'), '44');
+    byText(root, 'Save bin banks').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Bin banks saved and verified.'));
+    expect(decodeDeviceMemory(controller.snapshot.raw!).binBanks[1].setups[2]).toBe(44);
+    controller.close();
+  }, 20000);
+
+  it('does not change the unit ID without confirmation', async () => {
+    const { controller, root } = await open(createMasterPage, false);
+    change(root.querySelector<HTMLInputElement>('#master-MP2')!, '33');
+    byText(root, 'Save Master settings').click();
+    await Promise.resolve();
+    expect(decodeDeviceMemory(controller.snapshot.raw!).master.params.MP2).toBe(16);
+    expect(root.textContent).toContain('Program Change 0 on any channel selects Setup 1.');
+    controller.close();
+  }, 20000);
+
+  it('keeps unsaved Setup parameters when an item is added', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
+    change(byLabel<HTMLSelectElement>(root, 'Item number'), '3');
+    byText(root, 'Add item').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Item added.'));
+    const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
+    expect(setup.items[3]).toMatchObject({ kind: 'instrument', number: 3 });
+    expect(setup.params.P25).toBe(12);
+    expect(root.querySelector<HTMLInputElement>('#setup-P25')!.value).toBe('-5');
+    controller.close();
+  }, 20000);
+
+  it('moves stored Setup items after undo without restoring the undone item', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
+    change(byLabel<HTMLSelectElement>(root, 'Item number'), '3');
+    byText(root, 'Add item').click();
+    await vi.waitFor(() => expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0].items)
+      .toContainEqual({ kind: 'instrument', bank: 'main', number: 3 }));
+
+    expect(await controller.undo()).toBe(true);
+    expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0].items)
+      .not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
+    const stored = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
+    const newerTempo = stored.params.P26 === 240 ? 120 : 240;
+    expect(await controller.saveSetup({ ...stored, params: { ...stored.params, P26: newerTempo } })).toBe(true);
+    byLabel<HTMLButtonElement>(root, 'Move Instrument Main 1 down').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Items reordered. It is in the offline image; export it to keep it.'));
+
+    const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
+    expect(setup.items).not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
+    expect(setup.params.P25).toBe(12);
+    expect(setup.params.P26).toBe(newerTempo);
+    expect(root.querySelector<HTMLInputElement>('#setup-P25')!.value).toBe('-5');
+    controller.close();
+  }, 20000);
+
+  it('does not restore stale Setup items when saving parameters after undo', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    change(byLabel<HTMLSelectElement>(root, 'Item number'), '3');
+    byText(root, 'Add item').click();
+    await vi.waitFor(() => expect(status(root)).toContain('Item added.'));
+    expect(await controller.undo()).toBe(true);
+    change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
+    byText(root, 'Save Setup').click();
+    await vi.waitFor(() => expect(status(root)).toContain('Setup saved.'));
+
+    const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
+    expect(setup.items).not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
+    expect(setup.params.P25).toBe(-5);
+    controller.close();
+  }, 20000);
+
+  it('locks the MIDI list form while saving', async () => {
+    const { controller, root } = await open(createMidiListsPage);
+    change(byLabel<HTMLSelectElement>(root, 'MIDI list number'), '91');
+    change(byLabel<HTMLInputElement>(root, 'Message byte 1'), '11H');
+    byText(root, 'Save MIDI list').click();
+    expect(byLabel<HTMLInputElement>(root, 'Message byte 1').disabled).toBe(true);
+    expect(byLabel<HTMLSelectElement>(root, 'MIDI list number').disabled).toBe(true);
+    await vi.waitFor(() => expect(status(root)).toBe('MIDI list saved.'));
+    controller.close();
+  }, 20000);
+
+  it('discards a draft only after confirmation', async () => {
+    const { controller, page, root } = await open(createInstrumentsPage, false);
+    change(root.querySelector<HTMLInputElement>('#instrument-P3')!, '7');
+    expect(page.isDirty()).toBe(true);
+    byText(root, 'Discard changes').click();
+    await Promise.resolve();
+    expect(page.isDirty()).toBe(true);
+    controller.close();
+  }, 20000);
+
+  it('disables Refresh and preserves a draft while device changes are staged', async () => {
+    const confirm = vi.fn(async (_prompt: Parameters<PageContext['confirm']>[0]) => true);
+    const { controller, page, root } = await open(createInstrumentsPage, confirm);
+    change(root.querySelector<HTMLInputElement>('#instrument-P3')!, '7');
+    controller.setWriteImmediately(false);
+    const bins = decodeDeviceMemory(controller.snapshot.raw!).binBanks;
+    const changedBins = bins.map((bank, index) => index === 0
+      ? { ...bank, setups: bank.setups.map((setup, bin) => bin === 0 ? setup === 1 ? 2 : 1 : setup) }
+      : bank);
+    expect(await controller.saveBinBanks(changedBins)).toBe(true);
+    expect(controller.snapshot.hasPendingChanges).toBe(true);
+    expect(page.isDirty()).toBe(true);
+    expect(byText(root, 'Refresh').disabled).toBe(true);
+    byText(root, 'Refresh').click();
+    await Promise.resolve();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(page.isDirty()).toBe(true);
+    controller.close();
+  }, 20000);
+
+  it('keeps a draft when staged changes arrive during the Refresh confirmation', async () => {
+    let resolveConfirm!: (answer: boolean) => void;
+    const confirm = vi.fn(() => new Promise<boolean>(resolve => { resolveConfirm = resolve; }));
+    const { controller, page, root } = await open(createInstrumentsPage, confirm);
+    const refreshRecord = vi.spyOn(controller, 'refreshRecord');
+    change(root.querySelector<HTMLInputElement>('#instrument-P3')!, '7');
+    byText(root, 'Refresh').click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+
+    controller.setWriteImmediately(false);
+    const bins = decodeDeviceMemory(controller.snapshot.raw!).binBanks;
+    const changedBins = bins.map((bank, index) => index === 0
+      ? { ...bank, setups: bank.setups.map((setup, bin) => bin === 0 ? setup === 1 ? 2 : 1 : setup) }
+      : bank);
+    expect(await controller.saveBinBanks(changedBins)).toBe(true);
+    resolveConfirm(true);
+    await Promise.resolve();
+    expect(page.isDirty()).toBe(true);
+    expect(refreshRecord).not.toHaveBeenCalled();
+    controller.close();
+  }, 20000);
+
+  it('compacts arp notes and keeps the note count in step', async () => {
+    const { controller, root } = await open(createArpListsPage);
+    change(byLabel<HTMLSelectElement>(root, 'Note 1'), '0');
+    byText(root, 'Save note list').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Note list saved.'));
+    const list = decodeDeviceMemory(controller.snapshot.raw!).lists[0];
+    expect(list.params).toMatchObject({ P1: 3, P3: 52, P4: 55, P5: 59, P6: 0 });
+    controller.close();
+  }, 20000);
+
+  it('reorders Setup items and keeps focus on the moved item', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    document.body.replaceChildren(root);
+    const before = decodeDeviceMemory(controller.snapshot.raw!).setups[0].items;
+    const down = byLabel<HTMLButtonElement>(root, 'Move Instrument Main 1 down');
+    down.focus();
+    down.click();
+    await vi.waitFor(() => expect(status(root)).toBe('Items reordered.'));
+    const after = decodeDeviceMemory(controller.snapshot.raw!).setups[0].items;
+    expect(after.slice(0, 2)).toEqual([before[1], before[0]]);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Instrument Main 1 down');
+    controller.close();
+  }, 20000);
+
+  it('accepts a drag and drop between slots', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    const rows = root.querySelectorAll('.slot');
+    rows[2].dispatchEvent(new Event('dragstart'));
+    rows[0].dispatchEvent(new Event('drop'));
+    await vi.waitFor(() => expect(status(root)).toBe('Items reordered.'));
+    expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0].items[0]).toMatchObject({ kind: 'list', number: 90 });
+    controller.close();
+  }, 20000);
+
+  it('moves items without mutating and ignores no-op moves', () => {
+    const setup = decodeDeviceMemory(createDemoImage()).setups[0];
+    expect(moveSetupItem(setup, 0, 0)).toBe(setup);
+    expect(moveSetupItem(setup, 5, 0)).toBe(setup); // empty slot
+    expect(moveSetupItem(setup, 0, 8)).toBe(setup);
+    expect(moveSetupItem(setup, 0, 7).items[7]).toEqual(setup.items[0]);
+    expect(setup.items[0]).not.toBeNull();
+  });
+
+  it('drops drafts when an offline image opens, and creates a list in a slot', async () => {
+    const { controller, page, root } = await open(createArpListsPage);
+    change(byLabel<HTMLSelectElement>(root, 'Note 1'), '60');
+    expect(page.isDirty()).toBe(true);
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    expect(page.isDirty()).toBe(false);
+    change(byLabel<HTMLSelectElement>(root, 'Arp list number'), '91');
+    byText(root, 'Create empty note list in this slot').click();
+    await vi.waitFor(() => expect(decodeDeviceMemory(controller.snapshot.raw!).lists[1].kind).toBe('arp'));
+    controller.close();
+  }, 20000);
+
+  it('converts an arp list to a MIDI list only in an offline image', async () => {
+    const { controller } = await open(createMidiListsPage);
+    const list: MidiList = {
+      bank: 'main',
+      number: 90,
+      kind: 'midi',
+      params: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`P${i + 1}`, 0])) as MidiList['params'],
+    };
+    expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0].kind).toBe('arp');
+    expect(await controller.saveMidiList(list)).toBe(false);
+    expect(controller.snapshot.error).toContain('cannot be saved as a MIDI list');
+
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    expect(await controller.saveMidiList(list)).toBe(true);
+    expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0].kind).toBe('midi');
+    controller.close();
+  }, 20000);
+
+  it('confirms before replacing either list type in an offline slot', async () => {
+    const confirm = vi.fn(async (_prompt: Parameters<PageContext['confirm']>[0]) => false);
+    const { controller, root } = await open(createMidiListsPage, confirm);
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    byText(root, 'Create empty MIDI list in this slot').click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining("slot's current list"),
+    }));
+    expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0].kind).toBe('arp');
+
+    confirm.mockResolvedValue(true);
+    byText(root, 'Create empty MIDI list in this slot').click();
+    await vi.waitFor(() => expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0].kind).toBe('midi'));
+
+    const arpRoot = createArpListsPage({ controller, confirm, dirtyChanged: () => {} }).element;
+    confirm.mockResolvedValue(false);
+    byText(arpRoot, 'Create empty note list in this slot').click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
+    expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0].kind).toBe('midi');
+    confirm.mockResolvedValue(true);
+    byText(arpRoot, 'Create empty note list in this slot').click();
+    await vi.waitFor(() => expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0].kind).toBe('arp'));
+    controller.close();
+  }, 20000);
+
+  it('warns when the stored Master changed beneath a dirty draft', async () => {
+    const { controller, root } = await open(createMasterPage);
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    change(root.querySelector<HTMLSelectElement>('#master-MP1')!, '8');
+    const stored = decodeDeviceMemory(controller.snapshot.raw!).master;
+    expect(await controller.saveMaster({ ...stored, params: { ...stored.params, MP1: 9 } })).toBe(true);
+    expect(status(root)).toBe("The unit's copy changed after you started editing. Saving overwrites it.");
+    controller.close();
+  }, 20000);
+
+  it('warns when stored bin banks changed beneath a dirty draft', async () => {
+    const { controller, root } = await open(createMasterPage);
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 1'), '5');
+    const banks = decodeDeviceMemory(controller.snapshot.raw!).binBanks;
+    const changed = banks.map((bank, index) => index === 0
+      ? { ...bank, setups: bank.setups.map((setup, bin) => bin === 0 ? setup === 1 ? 2 : 1 : setup) }
+      : bank);
+    expect(await controller.saveBinBanks(changed)).toBe(true);
+    expect(status(root)).toBe("The unit's copy changed after you started editing. Saving overwrites it.");
+    controller.close();
+  }, 20000);
+
+  it('styles an invalid MIDI byte edit as a failure', async () => {
+    const { controller, root } = await open(createMidiListsPage);
+    change(byLabel<HTMLInputElement>(root, 'Message byte 1'), 'invalid');
+    expect(root.querySelector('[role="status"]')?.getAttribute('data-tone')).toBe('danger');
+    controller.close();
+  }, 20000);
+
+  it('styles a failed Program Change send as a failure', async () => {
+    const { controller, root } = await open(createMasterPage);
+    vi.spyOn(controller, 'sendProgramChange').mockImplementation(() => { throw new Error('send failed'); });
+    byLabel<HTMLButtonElement>(root, 'Bank 1, bin 2: Select on unit').click();
+    expect(root.querySelector('[role="status"]')?.getAttribute('data-tone')).toBe('danger');
+    controller.close();
+  }, 20000);
+
+  it('warns when Save as new number discards a dirty target draft', async () => {
+    const confirm = vi.fn(async (_prompt: Parameters<PageContext['confirm']>[0]) => false);
+    const { controller, root } = await open(createInstrumentsPage, confirm);
+    const memory = decodeDeviceMemory(controller.snapshot.raw!);
+    const target = firstUnreferencedInstrument(memory, 'main', 1)!;
+    change(byLabel<HTMLSelectElement>(root, 'Instrument number'), String(target));
+    change(root.querySelector<HTMLInputElement>('#instrument-P3')!, '7');
+    change(byLabel<HTMLSelectElement>(root, 'Instrument number'), '1');
+    byText(root, 'Save as new number').click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(confirm.mock.calls[0]?.[0].text).toContain(`Any unsaved edits to Instrument ${target} will be lost.`);
+    controller.close();
+  }, 20000);
+
+  it('selects a bin Setup on the unit without writing', async () => {
+    const { controller, root } = await open(createMasterPage);
+    const before = Uint8Array.from(controller.snapshot.raw!);
+    byLabel<HTMLButtonElement>(root, 'Bank 1, bin 2: Select on unit').click();
+    expect(root.querySelector('#bin-bank-status')!.textContent).toContain('to select Setup 2.');
+    expect(controller.snapshot.raw).toEqual(before);
+    controller.close();
+  }, 20000);
+});

@@ -1,6 +1,7 @@
 import type { MidiTransportState } from '../transport';
 
-export type ShellRoute = 'editor' | 'backup' | 'import-export' | 'diagnostics';
+export type ShellRoute = 'master' | 'setups' | 'instruments' | 'midi-lists' | 'arp-lists'
+  | 'import-export' | 'diagnostics';
 
 export interface ShellNavigationItem {
   readonly route: ShellRoute;
@@ -9,17 +10,26 @@ export interface ShellNavigationItem {
 }
 
 export const SHELL_NAVIGATION: readonly ShellNavigationItem[] = [
-  { route: 'editor', href: '#/', label: 'Editor' },
-  { route: 'import-export', href: '#/import-export', label: 'Import / export' },
-  { route: 'backup', href: '#/backup', label: 'Backup & restore' },
+  { route: 'master', href: '#/', label: 'Master Parameters' },
+  { route: 'setups', href: '#/setups', label: 'Setups' },
+  { route: 'instruments', href: '#/instruments', label: 'Instruments' },
+  { route: 'midi-lists', href: '#/midi-lists', label: 'MIDI Lists' },
+  { route: 'arp-lists', href: '#/arp-lists', label: 'Arp Note Lists' },
+  { route: 'import-export', href: '#/import-export', label: 'Import/Export' },
   { route: 'diagnostics', href: '#/diagnostics', label: 'Hardware verification' },
 ];
 
 export function shellRouteFromHash(hash: string): ShellRoute {
-  if (hash === '#/backup') return 'backup';
-  if (hash === '#/import-export') return 'import-export';
-  if (hash === '#/diagnostics') return 'diagnostics';
-  return 'editor';
+  if (hash === '#/backup') return 'import-export';
+  return SHELL_NAVIGATION.find(item => item.href === hash)?.route ?? 'master';
+}
+
+export type IndicatorState = 'idle' | 'loading' | 'ready' | 'error';
+
+export function shellIndicatorState(state: MidiTransportState, busy: boolean): IndicatorState {
+  if (busy || state === 'requesting' || state === 'awaiting-ports' || state === 'probing') return 'loading';
+  if (state === 'ready') return 'ready';
+  return state === 'idle' || state === 'closed' ? 'idle' : 'error';
 }
 
 export function shellConnectionStatus(
@@ -27,17 +37,15 @@ export function shellConnectionStatus(
   unitId: number | null,
   busy: boolean,
 ): string {
-  if (busy) return 'Working — controls are temporarily locked.';
-  if (state === 'ready') {
-    const unit = unitId === null ? 'unknown unit' : `$${unitId.toString(16).toUpperCase().padStart(2, '0')}`;
-    return `Connected to ${unit}.`;
-  }
-  if (state === 'awaiting-ports' || state === 'probing') return 'MIDI connection in progress.';
-  if (state === 'device-lost') return 'Device disconnected. Reconnect to continue.';
-  if (state === 'denied') return 'MIDI access denied.';
-  if (state === 'unsupported') return 'WebMIDI is not supported by this browser.';
-  if (state === 'insecure') return 'WebMIDI requires a secure HTTPS origin.';
-  return 'Not connected. Editing and backups may use a saved image.';
+  if (busy) return 'Working. Controls are locked.';
+  if (state === 'ready') return `Connected (SysEx ID: ${unitId ?? 'unknown'})`;
+  if (state === 'requesting' || state === 'awaiting-ports') return 'Select MIDI devices';
+  if (state === 'probing') return 'Looking for the MIDIBoard';
+  if (state === 'device-lost') return 'Device disconnected';
+  if (state === 'denied') return 'MIDI access denied';
+  if (state === 'unsupported') return 'WebMIDI is not supported by this browser';
+  if (state === 'insecure') return 'WebMIDI needs a secure HTTPS page';
+  return 'Not connected';
 }
 
 export interface ShellNavigationGuardDecision {
@@ -60,4 +68,12 @@ export function shellNavigationGuard(
     replaceHash: SHELL_NAVIGATION.find((item) => item.route === activeRoute)?.href,
     reason,
   };
+}
+
+export function shouldPreventUnload(snapshot: {
+  readonly busy: boolean;
+  readonly offlineChanged: boolean;
+  readonly hasPendingChanges?: boolean;
+}): boolean {
+  return snapshot.busy || snapshot.offlineChanged || snapshot.hasPendingChanges === true;
 }

@@ -1,0 +1,111 @@
+import type { ArpNoteList, Bank } from '../../model/models';
+import { ARP_NOTE_MAX, ARP_NOTE_MIN, arpListDraftKey, arpListParameterErrors,
+  arpListRecallPreview } from '../arp-list-editor';
+import { button, createModule, h, selectBox } from '../components/dom';
+import { sliderField } from '../components/fields';
+import { noteName } from '../components/labels';
+import { createNoteDialog } from '../piano-roll/dialogs';
+import { readArpSlots, toggleArpNote, writeArpSlots } from './arp-slots';
+import type { ArpSlot } from './arp-slots';
+import { savedText } from './context';
+import type { Page, PageContext } from './context';
+import { createRecordPage } from './record-page';
+
+export function createArpListsPage(ctx: PageContext): Page {
+  let bank: Bank = 'main';
+  let number = 90;
+  const bankSelect = selectBox('Arp list bank', [{ value: 'main', label: 'Main bank' }, { value: 'aux', label: 'Aux bank' }],
+    value => { bank = value as Bank; page.report(''); });
+  const numberSelect = selectBox('Arp list number', Array.from({ length: 10 }, (_, i) => ({ value: 90 + i, label: `List ${90 + i}` })),
+    value => { number = Number(value); page.report(''); });
+
+  const page = createRecordPage<ArpNoteList>(ctx, {
+    title: 'Arp Note Lists',
+    key: () => arpListDraftKey(bank, number),
+    label: () => `Arp note list ${bank === 'main' ? 'Main' : 'Aux'} ${number}`,
+    read: memory => {
+      const list = memory.lists.find(l => l.bank === bank && l.number === number);
+      return list?.kind === 'arp' ? list : null;
+    },
+    unavailable: () => 'This slot holds a MIDI list. In an offline image, use "Create empty note list in this slot" to replace it, or choose another list number.',
+    errors: draft => arpListParameterErrors(draft),
+    record: () => ({ kind: 'list', number, bank }),
+    create: {
+      label: 'Create empty note list in this slot',
+      run: () => {
+        const params: Record<string, number> = { P1: 0, P2: 99, P19: 0 };
+        for (let i = 3; i <= 18; i++) params[`P${i}`] = 0;
+        for (let i = 20; i <= 27; i++) params[`P${i}.high`] = params[`P${i}.low`] = 0;
+        return ctx.controller.saveArpList({ bank, number, kind: 'arp', params: params as ArpNoteList['params'] });
+      },
+    },
+    render(view) {
+      const slots = readArpSlots(view.draft);
+      rows.forEach((row, i) => {
+        const slot = slots[i];
+        row.note.value = String(slot?.note ?? 0);
+        row.note.disabled = view.busy || i > slots.length;
+        row.velocity.set(slot?.velocity ?? 0);
+        row.velocity.setDisabled(view.busy || !slot);
+      });
+      recall.textContent = arpListParameterErrors(view.draft).length ? '' : arpListRecallPreview(view.draft).text;
+      recent.set(view.draft.params.P19);
+      recent.setDisabled(view.busy);
+      open.disabled = view.busy;
+      clear.disabled = view.busy || slots.length === 0;
+      dialog.update(view.draft);
+      save.disabled = !view.writable || !view.dirty || arpListParameterErrors(view.draft).length > 0;
+    },
+  });
+
+  const save = button('Save note list', () => void onSave(), 'primary');
+  page.frame.actions.append(bankSelect, numberSelect, page.reload, page.discard, save);
+
+  const change = (next: (slots: ArpSlot[]) => ArpSlot[]): void =>
+    page.edit(draft => writeArpSlots(draft, next(readArpSlots(draft))));
+  const dialog = createNoteDialog(
+    (pitch, time) => change(slots => toggleArpNote(slots, pitch, time)),
+    () => change(slots => slots.slice(0, -1)));
+
+  const notes = createModule('Notes in the order played', 'full');
+  const open = button('Open piano roll', () => { dialog.open(); });
+  const clear = button('Clear all notes', () => void (async () => {
+    if (await ctx.confirm({ title: 'Clear all notes?', text: 'The list is emptied in your draft. The unit is unchanged until you save.', ok: 'Clear notes' })) change(() => []);
+  })(), 'danger');
+  notes.body.append(h('p', { class: 'row' }, open, clear));
+  const choices = [{ value: 0, label: 'Empty' }, ...Array.from({ length: ARP_NOTE_MAX - ARP_NOTE_MIN + 1 },
+    (_, i) => ({ value: ARP_NOTE_MIN + i, label: noteName(ARP_NOTE_MIN + i) }))];
+  const rows = Array.from({ length: 16 }, (_, i) => {
+    const note = selectBox(`Note ${i + 1}`, choices, value => change(slots => {
+      const pitch = Number(value);
+      if (pitch === 0) return slots.filter((_, j) => j !== i);
+      return i < slots.length ? slots.map((s, j) => j === i ? { ...s, note: pitch } : s) : [...slots, { note: pitch, velocity: 9 }];
+    }));
+    const velocity = sliderField(`arp-velocity-${i + 1}`, `Note ${i + 1} velocity`, 0, 15,
+      value => change(slots => slots.map((s, j) => j === i ? { ...s, velocity: value } : s)));
+    notes.body.append(h('section', { class: 'note-row' }, h('span', { class: 'slot-index' }, String(i + 1)), note, velocity.element));
+    return { note, velocity };
+  });
+
+  const settings = createModule('List settings');
+  const recent = sliderField('arp-P19', 'Most recent velocity', 0, 255,
+    value => page.edit(draft => ({ ...draft, params: { ...draft.params, P19: value } })));
+  const recall = h('p', { class: 'stream' });
+  settings.body.append(recent.element, recall);
+  page.frame.body.append(notes.element, settings.element);
+
+  async function onSave(): Promise<void> {
+    const view = page.view();
+    if (!view) return;
+    const key = arpListDraftKey(view.draft.bank, view.draft.number);
+    if (!await ctx.controller.saveArpList(view.draft)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Note list save failed or was blocked.', 'danger');
+    }
+    page.drafts.commit(key, view.draft);
+    page.report(savedText(ctx.controller.snapshot, 'Note list saved.'));
+  }
+
+  ctx.controller.onChange(page.refresh);
+  page.refresh();
+  return { element: page.frame.element, isDirty: page.isDirty };
+}

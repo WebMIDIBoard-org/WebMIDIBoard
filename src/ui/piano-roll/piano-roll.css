@@ -1,0 +1,143 @@
+/*
+ * CSS piano roll adapted from Piano-roll, Copyright (C) 2021 Yukulélé.
+ * https://github.com/yukulele/piano-roll commit 5a23730312123d6595d2249df03071bd1b7a3b76
+ * GPL-3.0-or-later. Modified 2026 for WebMIDIBoard: ported from Stylus to CSS, colours moved
+ * to tokens, dragging/resizing removed, notes placed on a grid. See third-party/piano-roll/.
+ */
+@layer components {
+  .pianoroll {
+    position: relative;
+    height: var(--roll-height);
+    user-select: none;
+    border: var(--line) solid var(--border-strong);
+    --zoom-x: 40; /* column width in px */
+    --zoom-y: 16; /* key height in px */
+    --x-sub: 4;
+    --key-count: 127;
+  }
+
+  .pianoroll-viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden auto;
+  }
+
+  .pianoroll-viewport:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+
+  .pianoroll-page {
+    --key-size: calc(var(--zoom-y) * 1px);
+    --octave-size: calc(var(--key-size) * 12);
+    --keyboard-height: calc(var(--key-count) * var(--key-size));
+    position: relative;
+    width: 100%;
+    height: var(--keyboard-height);
+  }
+
+  .pianoroll-keyboard {
+    --octaves-split: repeating-linear-gradient(to top, var(--roll-key-black), var(--roll-key-black) var(--line), transparent 0, transparent var(--octave-size));
+    --white-keys-split: repeating-linear-gradient(to top, var(--roll-key-line), var(--roll-key-line) var(--line), transparent 0, transparent var(--octave-size));
+    --black-keys-bg: repeating-linear-gradient(to top, var(--roll-key-black) 0, var(--roll-key-black) var(--key-size), transparent 0, transparent var(--octave-size));
+    position: relative;
+    width: var(--roll-keyboard-width);
+    height: var(--keyboard-height);
+    background-color: var(--roll-key-white);
+    background-image:
+      var(--octaves-split), var(--black-keys-bg), var(--white-keys-split), var(--black-keys-bg),
+      var(--white-keys-split), var(--white-keys-split), var(--black-keys-bg), var(--white-keys-split),
+      var(--black-keys-bg), var(--white-keys-split), var(--black-keys-bg), var(--white-keys-split);
+    background-repeat: no-repeat;
+    background-position:
+      right 0 bottom 0,
+      right var(--roll-black-inset) bottom var(--key-size),
+      right 0 bottom calc(var(--key-size) * 5 / 3),
+      right var(--roll-black-inset) bottom calc(var(--key-size) * 3),
+      right 0 bottom calc(var(--key-size) * 5 / 3 * 2),
+      right 0 bottom calc(var(--key-size) * 5),
+      right var(--roll-black-inset) bottom calc(var(--key-size) * 6),
+      right 0 bottom calc(var(--key-size) * (5 + 7 / 4)),
+      right var(--roll-black-inset) bottom calc(var(--key-size) * 8),
+      right 0 bottom calc(var(--key-size) * (5 + 7 / 4 * 2)),
+      right var(--roll-black-inset) bottom calc(var(--key-size) * 10),
+      right 0 bottom calc(var(--key-size) * (5 + 7 / 4 * 3));
+    border-right: var(--line) solid var(--roll-key-black);
+  }
+
+  .pianoroll-roll-viewport {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: var(--roll-keyboard-width);
+    overflow: auto hidden;
+  }
+
+  .pianoroll-roll-page {
+    position: relative;
+    width: calc(var(--cols) * var(--zoom-x) * 1px);
+    height: var(--keyboard-height);
+  }
+
+  .pianoroll-roll-page[data-cols='16'] { --cols: 16; }
+  .pianoroll-roll-page[data-cols='64'] { --cols: 64; }
+
+  .pianoroll[data-editable='true'] .pianoroll-roll-page {
+    cursor: pointer;
+  }
+
+  .pianoroll-roll-keys,
+  .pianoroll-roll-time {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-repeat: no-repeat;
+  }
+
+  .pianoroll-roll-keys {
+    --bg: repeating-linear-gradient(to top, var(--roll-lane-black) 0, var(--roll-lane-black) var(--key-size), transparent 0, transparent var(--octave-size));
+    --sep: repeating-linear-gradient(to top, var(--roll-lane-black), var(--roll-lane-black) var(--line), transparent 0, transparent var(--octave-size));
+    --sep-dark: repeating-linear-gradient(to top, var(--roll-octave-line), var(--roll-octave-line) var(--line), transparent 0, transparent var(--octave-size));
+    background-color: var(--roll-lane-white);
+    background-image: var(--sep-dark), var(--sep), var(--bg), var(--bg), var(--bg), var(--bg), var(--bg);
+    background-position:
+      left 0 bottom 0,
+      left 0 bottom calc(var(--key-size) * 5),
+      left 0 bottom var(--key-size),
+      left 0 bottom calc(var(--key-size) * 3),
+      left 0 bottom calc(var(--key-size) * 6),
+      left 0 bottom calc(var(--key-size) * 8),
+      left 0 bottom calc(var(--key-size) * 10);
+  }
+
+  .pianoroll-roll-time {
+    background-image:
+      repeating-linear-gradient(to right, var(--roll-bar-line), var(--roll-bar-line) var(--line), transparent 0, transparent calc(var(--zoom-x) * var(--x-sub) * 1px)),
+      repeating-linear-gradient(to right, var(--roll-beat-line), var(--roll-beat-line) var(--line), transparent 0, transparent calc(var(--zoom-x) * 1px));
+  }
+
+  .pianoroll-notes {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), calc(var(--zoom-x) * 1px));
+    grid-template-rows: repeat(var(--key-count), calc(var(--zoom-y) * 1px));
+  }
+
+  .pianoroll-note {
+    overflow: hidden;
+    border: var(--line) solid var(--roll-note-border);
+    border-radius: var(--radius-sm);
+    background: var(--roll-note);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .pianoroll-cursor {
+    grid-column: 1 / -1;
+    border: var(--focus-width) solid var(--roll-cursor);
+    pointer-events: none;
+  }
+}

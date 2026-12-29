@@ -96,6 +96,8 @@ async function resolveOversizedRecord(record: TransferRecord): Promise<TransferR
     ? Array.from(record.bytes.subarray(2, 18)).filter(note => note !== 0)
     : Array.from(record.bytes.subarray(2, 30));
   const dialog = document.createElement('dialog');
+  dialog.className = 'dialog';
+  dialog.dataset.layout = 'padded';
   const heading = document.createElement('h2');
   heading.textContent = `${CATEGORY_LABEL[category]} exceeds its limit`;
   const description = document.createElement('p');
@@ -152,6 +154,8 @@ async function resolveOversizedRecord(record: TransferRecord): Promise<TransferR
 
 async function resolveOversizedNotes(events: readonly MidiNoteEvent[]): Promise<MidiNoteEvent[] | null> {
   const dialog = document.createElement('dialog');
+  dialog.className = 'dialog';
+  dialog.dataset.layout = 'padded';
   const heading = document.createElement('h2');
   heading.textContent = 'Arpeggiator MIDI file exceeds its limit';
   const description = document.createElement('p');
@@ -210,7 +214,7 @@ export function createImportExportPage(
   onPrepared: () => void,
 ): HTMLElement {
   const section = document.createElement('section');
-  section.className = 'capture';
+  section.className = 'legacy';
   const title = document.createElement('h1');
   title.textContent = 'Import / export';
   const intro = document.createElement('p');
@@ -489,7 +493,7 @@ export function createImportExportPage(
         const parsed = parseSysexTransfer(bytes);
         if (parsed.kind === 'full-memory') {
           if (!controller.importImage(parsed.image, file.name)) throw new Error('Another operation is in progress.');
-          importStatus.textContent = `Full memory image ${file.name} is ready. Review it on Backup & restore.`;
+          importStatus.textContent = `Full memory image ${file.name} is ready. Review it under Full device backup and restore above.`;
           onPrepared();
           return;
         }
@@ -545,7 +549,7 @@ export function createImportExportPage(
       const modified = pendingRecords?.length ?? 1;
       const question = offline
         ? `Apply ${modified} imported record${modified === 1 ? '' : 's'} to the offline image? Existing destination records may be replaced. No device write will occur.`
-        : `Prepare ${modified} imported record${modified === 1 ? '' : 's'} in the saved image? Existing destination records may be replaced. No device write occurs until you continue through Backup & restore.`;
+        : `Prepare ${modified} imported record${modified === 1 ? '' : 's'} in the saved image? Existing destination records may be replaced. No device write occurs until you continue through Full device backup and restore.`;
       if (!window.confirm(question)) return;
       if (offline) {
         if (!controller.applyOfflineImage(image)) throw new Error('Could not update the offline image.');
@@ -553,7 +557,7 @@ export function createImportExportPage(
       } else {
         const name = sanitizeExportName(pendingName, 'imported-records');
         if (!controller.importImage(image, name)) throw new Error('Another operation is in progress.');
-        status.textContent = 'Validated import image prepared. Continue on Backup & restore to save a fresh backup and confirm the guarded restore.';
+        status.textContent = 'Validated import image prepared. Continue under Full device backup and restore to save a fresh backup and confirm the guarded restore.';
         onPrepared();
       }
     } catch (error) {
@@ -577,19 +581,20 @@ export function createImportExportPage(
   controller.onChange(updateControls);
 
   renderNumberPicker('full-memory');
+  const heading = (label: string): HTMLHeadingElement => {
+    const node = document.createElement('h3');
+    node.textContent = label;
+    return node;
+  };
   section.append(
-    title, intro,
-    document.createElement('h2'),
-    exportKindLabel,
-    bankLabel, numberLabel,
-    formatLabel, includeInstruments, includeInstrumentsLabel,
+    intro,
+    heading('Export records'),
+    exportKindLabel, bankLabel, numberLabel, formatLabel, includeInstruments, includeInstrumentsLabel,
     exportNameLabel, exportButton,
-    document.createElement('hr'),
-    document.createElement('h2'),
+    heading('Import records'),
     importFileLabel, importStatus, mapping, midiDestination, prepareButton, status,
   );
-  (section.querySelectorAll('h2')[0] as HTMLHeadingElement).textContent = 'Export';
-  (section.querySelectorAll('h2')[1] as HTMLHeadingElement).textContent = 'Import';
+  for (const node of section.querySelectorAll('button')) node.className = 'button';
   updateControls(controller.snapshot);
   return section;
 }
