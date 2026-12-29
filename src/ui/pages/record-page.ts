@@ -1,0 +1,137 @@
+// Shared behaviour for pages that edit one stored record at a time.
+import type { MemoryRecordKind } from '../../codec/memory';
+import type { Bank, DeviceMemory } from '../../model/models';
+import { button, createFrame, setMessage } from '../components/dom';
+import type { Frame } from '../components/dom';
+import { DraftRegistry, draftValuesEqual } from '../drafts';
+import type { CaptureSnapshot } from '../diagnostics/capture';
+import { EMPTY_TEXT, canWrite, memoryView, writeWarning } from './context';
+import type { PageContext } from './context';
+
+export interface RecordView<T> {
+  readonly draft: T;
+  readonly original: T;
+  readonly dirty: boolean;
+  readonly writable: boolean;
+  readonly busy: boolean;
+  readonly memory: DeviceMemory;
+}
+
+export interface RecordOptions<T> {
+  readonly title: string;
+  readonly key: () => string;
+  readonly label: () => string;
+  /** The stored record for the current picker selection, or null if this page cannot edit it. */
+  readonly read: (memory: DeviceMemory) => T | null;
+  /** Explains a null `read`. */
+  readonly unavailable: () => string;
+  readonly render: (view: RecordView<T>) => void;
+  readonly errors: (draft: T, memory: DeviceMemory) => readonly string[];
+  /** The record that Refresh reads again. */
+  readonly record: () => { kind: MemoryRecordKind; number: number; bank?: Bank };
+  /** Offline only: turn an unavailable slot into an empty record of this page's type. */
+  readonly create?: { readonly label: string; readonly run: () => Promise<boolean> };
+}
+
+export interface RecordPage<T> {
+  readonly frame: Frame;
+  readonly drafts: DraftRegistry<T>;
+  readonly discard: HTMLButtonElement;
+  readonly reload: HTMLButtonElement;
+  view(): RecordView<T> | null;
+  edit(change: (draft: T) => T): void;
+  report(text: string): void;
+  refresh(): void;
+  isDirty(): boolean;
+}
+
+export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>): RecordPage<T> {
+  const frame = createFrame(options.title);
+  const drafts = new DraftRegistry<T>();
+  let status = '';
+  let workspaceId = ctx.controller.snapshot.workspaceId;
+
+  const discard = button('Discard changes', () => void (async () => {
+    const key = options.key();
+    if (!await ctx.confirm({ title: 'Discard unsaved changes?', text: `Edits to ${options.label()} will be lost.`, ok: 'Discard changes' })) return;
+    drafts.unregister(key);
+    refresh();
+  })());
+
+  const reload = button('Refresh', () => void (async () => {
+    const key = options.key();
+    if (drafts.isDirty(key) && !await ctx.confirm({ title: 'Refresh from the unit?', text: `Unsaved edits to ${options.label()} will be lost.`, ok: 'Refresh' })) return;
+    drafts.unregister(key);
+    const { kind, number, bank } = options.record();
+    await ctx.controller.refreshRecord(kind, number, bank);
+  })());
+
+  if (options.create) {
+    frame.emptyAction.textContent = options.create.label;
+    frame.emptyAction.addEventListener('click', () => void (async () => {
+      if (!await options.create!.run()) status = ctx.controller.snapshot.error ?? 'Could not create the list.';
+      refresh();
+    })());
+  }
+
+  function view(snapshot: CaptureSnapshot = ctx.controller.snapshot): RecordView<T> | null {
+    const { memory } = memoryView(snapshot.raw);
+    if (!memory) return null;
+    const stored = options.read(memory);
+    if (stored === null) return null;
+    drafts.register(options.key(), options.label(), stored);
+    const draft = drafts.get(options.key())!;
+    return { draft: draft.current, original: draft.original, dirty: drafts.isDirty(options.key()),
+      writable: canWrite(snapshot), busy: snapshot.busy, memory };
+  }
+
+  function refresh(): void {
+    const snapshot = ctx.controller.snapshot;
+    // Opening or closing an offline image replaces the source of every draft.
+    if (snapshot.workspaceId !== workspaceId) {
+      workspaceId = snapshot.workspaceId;
+      drafts.clear();
+      status = '';
+    }
+    const current = view(snapshot);
+    ctx.dirtyChanged();
+    for (const select of frame.actions.querySelectorAll('select')) select.disabled = snapshot.busy;
+    discard.disabled = !current || !current.dirty || current.busy;
+    reload.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' || snapshot.transportState !== 'ready';
+    if (!current) {
+      const { memory, problem } = memoryView(snapshot.raw);
+      frame.setEmpty(problem ?? (memory ? options.unavailable() : EMPTY_TEXT));
+      setMessage(frame.message, snapshot.error ?? '', 'danger');
+      frame.emptyAction.hidden = !(options.create && memory && snapshot.workspaceMode === 'offline');
+      frame.emptyAction.disabled = snapshot.busy;
+      return;
+    }
+    frame.setEmpty(null);
+    options.render(current);
+    const errors = options.errors(current.draft, current.memory);
+    const stored = options.read(current.memory)!;
+    const stale = current.dirty && !draftValuesEqual(stored, current.original)
+      ? "The unit's copy changed after you started editing. Saving overwrites it." : '';
+    const warning = writeWarning(snapshot) || stale;
+    const problem = snapshot.error ?? errors.join('; ');
+    setMessage(frame.message, problem || warning || status, problem ? 'danger' : warning ? 'warning' : 'success');
+  }
+
+  return {
+    frame, drafts, discard, reload, refresh,
+    view: () => view(),
+    edit(change) {
+      const current = view();
+      if (!current) return;
+      try {
+        drafts.update(options.key(), change(current.draft));
+        status = '';
+      } catch (error) {
+        status = error instanceof Error ? error.message : 'Invalid value';
+      }
+      refresh();
+    },
+    report(text) { status = text; refresh(); },
+    isDirty: () => drafts.dirtyDrafts().length > 0,
+  };
+}

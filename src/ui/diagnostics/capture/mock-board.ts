@@ -74,6 +74,8 @@ export function createMockBoardRegion(): Uint8Array {
 
 /** Options for `MockBoardTransport`. */
 export interface MockBoardOptions {
+  /** Initial memory image; defaults to the scripted test pattern. */
+  readonly region?: Uint8Array;
   /**
    * A board that is alive (its probe is answered) but whose memory reads
    * hang: models a unit that stops replying mid-read, so a test can exercise
@@ -94,7 +96,7 @@ export interface MockBoardOptions {
  */
 export class MockBoardTransport implements MidiTransport {
   private current: MidiTransportState = 'idle';
-  private readonly region = createMockBoardRegion();
+  private readonly region: Uint8Array;
   private readonly respondToReads: boolean;
   private readonly allowWrites: boolean;
   private readonly masterIdBehavior: 'immediate' | 'stored-only';
@@ -114,6 +116,7 @@ export class MockBoardTransport implements MidiTransport {
   constructor(options: MockBoardOptions = {}) {
     this.respondToReads = options.respondToReads ?? true;
     this.allowWrites = options.allowWrites ?? false;
+    this.region = options.region ? Uint8Array.from(options.region) : createMockBoardRegion();
     this.masterIdBehavior = options.masterIdBehavior ?? 'stored-only';
     // Observe the probe reply this board sends in answer to its own probe
     // request, and confirm the unit from it — as the webmidi layer does.
