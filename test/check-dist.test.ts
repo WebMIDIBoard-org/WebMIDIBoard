@@ -277,3 +277,13 @@ describe('tools/check-dist.mjs', () => {
     });
   });
 });
+
+describe('allowed navigation links', () => {
+  it('permits only the two exact repository links on github.com', async () => {
+    const { findExternalHosts } = await import('../tools/check-dist.mjs');
+    expect(findExternalHosts('"https://github.com/WebMIDIBoard-org/WebMIDIBoard/blob/main/LICENSE"')).toEqual([]);
+    expect(findExternalHosts('"https://github.com/yukulele/piano-roll"')).toEqual([]);
+    expect(findExternalHosts('"https://github.com/someone/else"')).toEqual(['github.com']);
+    expect(findExternalHosts('"https://github.com/yukulele/piano-roll-evil"')).toEqual(['github.com']);
+  });
+});

@@ -38,6 +38,15 @@ export const EXPECTED_CSP =
 const ALLOWED_EXTERNAL_HOSTS = new Set(['www.w3.org']);
 
 /**
+ * Exact navigation links the app may contain. They are only followed when the
+ * user clicks them; the CSP still blocks every runtime request.
+ */
+const ALLOWED_LINK_PREFIXES = [
+  'https://github.com/WebMIDIBoard-org/WebMIDIBoard',
+  'https://github.com/yukulele/piano-roll',
+];
+
+/**
  * Normalize a base path: strip trailing slashes, guarantee a leading `/`.
  * `normalizeBase('/WebMIDIBoard')` -> `/WebMIDIBoard/`.
  */
@@ -140,7 +149,11 @@ export function checkAssetUrls(html, base = DEFAULT_BASE) {
 export function findExternalHosts(source) {
   const hosts = new Set();
   const re = /https?:\/\/([^/\s"'`<>)\\?#]+)/gi;
-  for (const match of source.matchAll(re)) {
+  const scanned = ALLOWED_LINK_PREFIXES.reduce(
+    (text, prefix) => text.replace(new RegExp(prefix.replace(/[.]/g, '\\.') + '(?![A-Za-z0-9_.-])', 'g'), ''),
+    source,
+  );
+  for (const match of scanned.matchAll(re)) {
     const host = match[1].split('@').pop().split(':')[0].toLowerCase().replace(/\.+$/, '');
     if (!ALLOWED_EXTERNAL_HOSTS.has(host)) hosts.add(host);
   }
