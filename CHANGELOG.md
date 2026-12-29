@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Replace the starter page with the production editor interface: a top bar with
+  MIDI ports, SysEx unit ID, connection status, undo, redo and immediate or
+  staged writing; and sidebar pages for Master Parameters and bin banks, Setups,
+  Instruments, MIDI Lists, Arp Note Lists and Import/Export.
+- Reorder Setup items by drag and drop or arrow buttons (#87).
+- Add an arpeggio preview and note-list piano roll, adapted from
+  [Piano-roll](https://github.com/yukulele/piano-roll) by Yukulélé (GPL v3 or
+  later).
 - Refresh individual Setup, Instrument, Master, MIDI List, and Arpeggiator
   Note List records with bounded reads; record saves preflight and verify the
   selected record while writing only changed bytes. Master saves that change

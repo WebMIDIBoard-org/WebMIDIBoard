@@ -49,10 +49,15 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.ts` | Entry: shared MIDI connection, editor write-mode and undo/redo controls, offline image open/create/export and guarded backup/restore routes, and hash navigation for capture and hardware verification; sets `data-app-ready`. |
+| `src/main.ts` | Entry: chooses the real or development mock transport and starts the app. |
+| `src/ui/app.ts`, `src/ui/shell.ts` | Top bar, sidebar, hash routes and unload guard. |
+| `src/ui/pages/`, `src/ui/components/` | One module per editor page; shared DOM, field and dialog builders. |
+| `src/ui/piano-roll/` | Piano roll (see `third-party/piano-roll/`) and arpeggio preview engine. |
+| `src/ui/backup-restore.ts` | Offline image, full backup, guarded restore and recovery controls. |
+| `src/styles/` | Design tokens and layered CSS. Component rules use tokens only; scripts never set `element.style`. |
 | `src/ui/shell.ts` | Hash-route and connection-status helpers for the shared application shell. |
 | `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |
-| `src/ui/import-export.ts` | Import/export controls; record imports update an open offline image or are staged into the guarded Backup & restore flow. |
+| `src/ui/import-export.ts` | Import/export controls; record imports update an open offline image or are staged into the guarded restore flow. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/backup-formats.ts` | Validated import/export for raw binary, SysEx and versioned JSON full-memory backups. |
 | `src/transport/` | WebMIDI access (`WebMidiTransport`) with selectable SysEx Unit ID, scripted `MockTransport`, session log + wire tap + replay, per-browser port and unit-ID memory. |
@@ -76,7 +81,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 Do not assume these modules exist:
 
-- `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor's schema-generated forms (`src/ui/diagnostics/` already contains capture and verification views).
+- `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor pages (`src/ui/diagnostics/` already contains capture and verification views).
 
 ### Root
 
