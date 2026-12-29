@@ -6,11 +6,146 @@
     <!-- Self-contained data-URI icon: the page never requests favicon.ico, so the
          deployed site (and the CI smoke test's zero-404 assertion) stays clean
          even though the site lives under the /WebMIDIBoard/ base path. -->
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f2937'/%3E%3Cpath d='M8 11l3 10h2l2-7 2 7h2l3-10h-3l-2 7-2-7h-2l-2 7-2-7z' fill='%23fff'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23113532'/%3E%3Cpath d='M8 11l3 10h2l2-7 2 7h2l3-10h-3l-2 7-2-7h-2l-2 7-2-7z' fill='%23e4fbef'/%3E%3C/svg%3E" />
     <title>WebMIDIBoard</title>
+    <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
-  <body>
-    <div id="app"></div>
+  <body id="app">
+    <header class="toolbar">
+      <section class="toolbar-row" aria-label="Connection">
+        <span class="brand">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M2 4h20v16H2zm2 2v12h3v-6h2v6h2.5V6H10v4H7V6zm8.5 0v12H15v-6h2v6h3V6h-2.5v4H15V6z" />
+          </svg>
+          WebMIDIBoard
+        </span>
+        <label class="port">
+          <span class="port-label">MIDI In</span>
+          <select class="select" id="midi-in">
+            <option>USB MIDI Interface, MIDISPORT 4x4 Anniversary Edition Input Port 4 (long name)</option>
+          </select>
+        </label>
+        <label class="port">
+          <span class="port-label">MIDI Out</span>
+          <select class="select" id="midi-out">
+            <option>Select a device</option>
+          </select>
+        </label>
+        <label class="port unit">
+          <span class="port-label">Unit ID</span>
+          <select class="select" id="unit-id">
+            <option value="">Any unit</option>
+          </select>
+        </label>
+        <span class="row">
+          <button type="button" class="button" id="connect">Connect</button>
+          <button type="button" class="button" data-variant="primary" id="read-unit" disabled>Read unit</button>
+        </span>
+        <span class="status" id="connection-status" role="status" data-state="idle">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text">Not connected</span>
+        </span>
+        <a class="repo-link" id="repo-link" aria-label="GitHub repository" title="GitHub repository">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656" /></svg>
+        </a>
+      </section>
+      <section class="toolbar-row" aria-label="Editing">
+        <button type="button" class="button icon-button" id="undo" aria-label="Undo" title="Undo" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" /></svg>
+        </button>
+        <button type="button" class="button icon-button" id="redo" aria-label="Redo" title="Redo" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z" /></svg>
+        </button>
+        <span class="row" id="write-controls">
+          <label class="row">
+            <button type="button" class="toggle" id="write-immediately" role="switch" aria-checked="true"></button>
+            Write immediately
+          </label>
+          <button type="button" class="button" data-variant="primary" id="write-changes" disabled>Write changes</button>
+          <button type="button" class="button" data-variant="danger" id="discard-pending" disabled>Discard pending</button>
+        </span>
+        <output class="edit-status" id="edit-status">Editor saves write to the unit immediately.</output>
+      </section>
+    </header>
+
+    <nav class="sidebar" aria-label="Editor pages">
+      <section>
+        <h2 class="nav-title">Editor pages</h2>
+        <ul class="nav-list">
+          <li><a class="nav-link" data-route="master" aria-current="page">Master Parameters</a></li>
+          <li><a class="nav-link" data-route="setups">Setups</a></li>
+          <li><a class="nav-link" data-route="instruments">Instruments</a></li>
+          <li><a class="nav-link" data-route="midi-lists">MIDI Lists</a></li>
+          <li><a class="nav-link" data-route="arp-lists">Arp Note Lists</a></li>
+          <li><a class="nav-link" data-route="import-export">Import/Export</a></li>
+        </ul>
+      </section>
+      <footer>
+        <ul class="nav-list">
+          <li><a class="nav-link" data-route="diagnostics">Hardware verification</a></li>
+          <li><button type="button" class="button" id="about-open">About and licences</button></li>
+        </ul>
+        <p class="version" id="version-footer"></p>
+      </footer>
+    </nav>
+
+    <main class="workspace" id="workspace">
+      <section class="page">
+        <section class="empty">
+          <h1>No unit memory loaded</h1>
+          <p>Connect your MIDIBoard, then choose Read unit.</p>
+        </section>
+      </section>
+    </main>
+
+    <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+      <section class="module-body">
+        <h2 id="confirm-title">Discard unsaved changes?</h2>
+        <p id="confirm-text">Your edits to this record have not been saved to the unit.</p>
+        <form method="dialog" class="row">
+          <button class="button" value="cancel">Cancel</button>
+          <button class="button" value="confirm" data-variant="primary" id="confirm-ok">Discard changes</button>
+        </form>
+      </section>
+    </dialog>
+
+    <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
+      <section class="module-body">
+        <h2 id="about-title">About WebMIDIBoard</h2>
+        <p>WebMIDIBoard is free software under the GNU General Public License v3.0, with no warranty.</p>
+        <p>Toolbar icons are from GitHub Octicons, Copyright (c) GitHub Inc., MIT licence.</p>
+        <p>The piano roll is adapted from Piano-roll, Copyright (C) 2021 Yukulélé, GPL v3 or later. It is modified: ported from Stylus and Pug to CSS and TypeScript.</p>
+        <p class="row" id="about-links"></p>
+        <form method="dialog" class="row">
+          <button class="button" value="close">Close</button>
+        </form>
+      </section>
+    </dialog>
+
+    <dialog class="dialog" id="arp-dialog" data-size="wide" aria-labelledby="arp-title">
+      <section class="module-body">
+        <h2 id="arp-title">Arpeggio preview</h2>
+        <label class="row">Example notes <select class="select" id="arp-source"></select></label>
+        <p class="hint" id="arp-summary"></p>
+        <section id="arp-roll"></section>
+        <form method="dialog" class="row">
+          <button class="button" value="close">Close preview</button>
+        </form>
+      </section>
+    </dialog>
+
+    <dialog class="dialog" id="note-dialog" data-size="wide" aria-labelledby="note-title">
+      <section class="module-body">
+        <h2 id="note-title">Enter notes</h2>
+        <p id="note-count"></p>
+        <p class="hint">Click to add a note; click it again to remove it. Keyboard: arrow keys choose a pitch, Enter adds it, Backspace removes the last note.</p>
+        <section id="note-roll"></section>
+        <form method="dialog" class="row">
+          <button class="button" value="close" data-variant="primary">Done</button>
+        </form>
+      </section>
+    </dialog>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

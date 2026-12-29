@@ -1,1 +1,113 @@
-/* Filled in by a later step. */
+@layer layout {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'toolbar toolbar'
+      'sidebar workspace';
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--line-height);
+  }
+
+  .toolbar {
+    grid-area: toolbar;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border-bottom: var(--line) solid var(--border-strong);
+  }
+
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-height: var(--toolbar-height);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .toolbar-row + .toolbar-row {
+    min-height: auto;
+    border-top: var(--line) solid var(--border-subtle);
+  }
+
+  .sidebar {
+    grid-area: sidebar;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-4);
+    overflow-y: auto;
+    padding: var(--space-3) 0;
+    background: var(--bg-surface);
+    border-right: var(--line) solid var(--border-strong);
+  }
+
+  .workspace {
+    grid-area: workspace;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: var(--space-5);
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-width: calc(var(--module-min) * 4);
+  }
+
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--module-min)), 1fr));
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  @media (max-width: 768px) {
+    body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas:
+        'toolbar'
+        'sidebar'
+        'workspace';
+    }
+
+    .toolbar-row {
+      gap: var(--space-1) var(--space-2);
+      min-height: auto;
+      padding: var(--space-1) var(--space-3);
+    }
+
+    .sidebar {
+      flex-direction: row;
+      justify-content: flex-start;
+      align-items: center;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0;
+      border-right: 0;
+      border-bottom: var(--line) solid var(--border-strong);
+    }
+
+    .sidebar > * {
+      flex: none;
+    }
+
+    .workspace {
+      padding: var(--space-3);
+    }
+  }
+}
