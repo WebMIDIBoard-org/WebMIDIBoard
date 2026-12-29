@@ -66,7 +66,9 @@ Offline editor tests create a checksummed starter image, save each editor model
 without a MIDI connection, verify no device writes are sent, and cover offline
 record imports, bin editing, list-type creation and draft resets when switching
 between identical device/offline images. The generated starter is synthetic
-and has not been verified on hardware.
+and has not been verified on hardware. UI-page regressions cover post-undo
+Setup item changes, pending-write Refresh protection, list replacement
+confirmations, stale Master/bin drafts and failure status tones.
 Backup format tests cover raw binary, SysEx and versioned JSON round trips,
 including malformed, truncated, checksum-invalid and unsupported v2 input.
 Import/export tests cover record-addressed SysEx, destination remapping,

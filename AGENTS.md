@@ -50,12 +50,11 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | Path | Purpose |
 | --- | --- |
 | `src/main.ts` | Entry: chooses the real or development mock transport and starts the app. |
-| `src/ui/app.ts`, `src/ui/shell.ts` | Top bar, sidebar, hash routes and unload guard. |
+| `src/ui/app.ts`, `src/ui/shell.ts` | Top bar, sidebar, hash routes, connection-status helpers and unload guard. |
 | `src/ui/pages/`, `src/ui/components/` | One module per editor page; shared DOM, field and dialog builders. |
 | `src/ui/piano-roll/` | Piano roll (see `third-party/piano-roll/`) and arpeggio preview engine. |
 | `src/ui/backup-restore.ts` | Offline image, full backup, guarded restore and recovery controls. |
 | `src/styles/` | Design tokens and layered CSS. Component rules use tokens only; scripts never set `element.style`. |
-| `src/ui/shell.ts` | Hash-route and connection-status helpers for the shared application shell. |
 | `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |
 | `src/ui/import-export.ts` | Import/export controls; record imports update an open offline image or are staged into the guarded restore flow. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |

@@ -113,6 +113,13 @@ Imported records can be merged into an open offline image or prepared for
 Full device backup and restore, which still requires a fresh pre-restore backup and explicit
 confirmation before any hardware write.
 
+Setup item edits use the current stored items while retaining only parameter
+changes made in the draft. Master and bin editors warn when their stored data
+changes under a draft, and record Refresh is disabled while device changes are
+staged. In offline images, creating a different list type confirms before
+replacing the slot; Save as new number also warns if the target has unsaved
+draft edits.
+
 The bin editor shows the three banks of ten bins with Setup pickers (1–99).
 Per-bin Select on unit sends that Setup as a Program Change on the unit's
 receive-Program-Change channel (MP1), or channel 1 when MP1 = 99, without

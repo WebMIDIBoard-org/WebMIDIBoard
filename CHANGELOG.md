@@ -30,6 +30,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   editor saves for the session and use the saved record range for immediate
   undo/redo when possible; staged changes can be written or explicitly discarded
   and are protected from refresh/restore/verification overwrites.
+- Protect editor drafts from stale stored data: Setup item edits use current
+  stored items while retaining only user-edited parameters, Master and bin
+  editors warn before overwriting newer values, and record Refresh is disabled
+  while device changes are staged. Offline list-type replacements and Save as
+  new number now confirm before discarding existing data; failures use error
+  styling rather than success styling.
 - Add an Import / export screen for full-memory `.bin`/`.syx`/`.json` backups,
   Master, Setup, Instrument, MIDI List and Arpeggiator Note List SysEx records,
   plus Standard MIDI Arpeggiator exports/imports. Setup exports may include
