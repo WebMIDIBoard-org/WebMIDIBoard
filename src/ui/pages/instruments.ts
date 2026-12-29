@@ -84,11 +84,20 @@ export function createInstrumentsPage(ctx: PageContext): Page {
     const view = page.view();
     if (!view) return;
     const target = firstUnreferencedInstrument(view.memory, bank, number);
-    if (target === null) return page.report('No unused Instrument number is available in this bank.');
-    if (!await ctx.confirm({ title: 'Save as a new Instrument?', text: `This overwrites unused Instrument ${target} in the same bank.`, ok: `Save to ${target}` })) return;
+    if (target === null) return page.report('No unused Instrument number is available in this bank.', 'danger');
+    const targetKey = instrumentDraftKey(bank, target);
+    const targetDraftWarning = page.drafts.isDirty(targetKey)
+      ? ` Any unsaved edits to Instrument ${target} will be lost.` : '';
+    if (!await ctx.confirm({
+      title: 'Save as a new Instrument?',
+      text: `This overwrites unused Instrument ${target} in the same bank.${targetDraftWarning}`,
+      ok: `Save to ${target}`,
+    })) return;
     const source = instrumentDraftKey(bank, number);
     const saved = { ...view.draft, number: target };
-    if (!await ctx.controller.saveInstrument(saved)) return page.report(ctx.controller.snapshot.error ?? 'Instrument save failed or was blocked.');
+    if (!await ctx.controller.saveInstrument(saved)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Instrument save failed or was blocked.', 'danger');
+    }
     page.drafts.unregister(source);
     page.drafts.unregister(instrumentDraftKey(bank, target));
     number = target;
@@ -102,7 +111,9 @@ export function createInstrumentsPage(ctx: PageContext): Page {
     const used = affectedInstrumentSetups(view.memory, bank, number);
     if (used.length && !await ctx.confirm({ title: 'Overwrite this Instrument?', text: `Setups ${used.join(', ')} will change.`, ok: 'Overwrite' })) return;
     const key = instrumentDraftKey(bank, number);
-    if (!await ctx.controller.saveInstrument(view.draft)) return page.report(ctx.controller.snapshot.error ?? 'Instrument save failed or was blocked.');
+    if (!await ctx.controller.saveInstrument(view.draft)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Instrument save failed or was blocked.', 'danger');
+    }
     page.drafts.commit(key, view.draft);
     page.report(savedText(ctx.controller.snapshot, 'Instrument saved.'));
   }

@@ -820,7 +820,7 @@ export class CaptureController {
       const target = memory.lists.find(candidate =>
         candidate.bank === list.bank && candidate.number === list.number);
       if (!target) throw new RangeError('The target MIDI list number is unavailable.');
-      if (target.kind === 'arp') {
+      if (this.offlineImage === null && target.kind === 'arp') {
         throw new RangeError('Selected slot is an Arpeggiator Note List (P2 = 99) and cannot be saved as a MIDI list.');
       }
       const next = this.offlineImage !== null && target.kind !== 'midi'
@@ -925,7 +925,7 @@ export class CaptureController {
       this.lastError = changesId && error instanceof RegionWriteError &&
           error.code === 'mismatch' &&
           error.message === 'The live memory differs from the validated original image. No writes were sent.'
-        ? `${message} Run "Refresh from device" on Backup & restore before retrying. Refresh on the Master page reads only the Master record.`
+        ? `${message} Run "Refresh from device" on Full device backup and restore before retrying. Refresh on the Master page reads only the Master record.`
         : message;
       return false;
     } finally {

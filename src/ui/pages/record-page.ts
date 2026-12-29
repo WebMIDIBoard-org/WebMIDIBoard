@@ -2,7 +2,7 @@
 import type { MemoryRecordKind } from '../../codec/memory';
 import type { Bank, DeviceMemory } from '../../model/models';
 import { button, createFrame, setMessage } from '../components/dom';
-import type { Frame } from '../components/dom';
+import type { Frame, Tone } from '../components/dom';
 import { DraftRegistry, draftValuesEqual } from '../drafts';
 import type { CaptureSnapshot } from '../diagnostics/capture';
 import { EMPTY_TEXT, canWrite, memoryView, writeWarning } from './context';
@@ -40,7 +40,7 @@ export interface RecordPage<T> {
   readonly reload: HTMLButtonElement;
   view(): RecordView<T> | null;
   edit(change: (draft: T) => T): void;
-  report(text: string): void;
+  report(text: string, tone?: Tone): void;
   refresh(): void;
   isDirty(): boolean;
 }
@@ -48,7 +48,7 @@ export interface RecordPage<T> {
 export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>): RecordPage<T> {
   const frame = createFrame(options.title);
   const drafts = new DraftRegistry<T>();
-  let status = '';
+  let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
   let workspaceId = ctx.controller.snapshot.workspaceId;
 
   const discard = button('Discard changes', () => void (async () => {
@@ -60,7 +60,9 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
 
   const reload = button('Refresh', () => void (async () => {
     const key = options.key();
+    if (ctx.controller.snapshot.hasPendingChanges) return;
     if (drafts.isDirty(key) && !await ctx.confirm({ title: 'Refresh from the unit?', text: `Unsaved edits to ${options.label()} will be lost.`, ok: 'Refresh' })) return;
+    if (ctx.controller.snapshot.hasPendingChanges) return;
     drafts.unregister(key);
     const { kind, number, bank } = options.record();
     await ctx.controller.refreshRecord(kind, number, bank);
@@ -69,7 +71,16 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
   if (options.create) {
     frame.emptyAction.textContent = options.create.label;
     frame.emptyAction.addEventListener('click', () => void (async () => {
-      if (!await options.create!.run()) status = ctx.controller.snapshot.error ?? 'Could not create the list.';
+      if (!await ctx.confirm({
+        title: 'Replace the list in this slot?',
+        text: "The slot's current list, if any, will be replaced.",
+        ok: 'Create list',
+      })) return;
+      if (!await options.create!.run()) {
+        status = { text: ctx.controller.snapshot.error ?? 'Could not create the list.', tone: 'danger' };
+      } else {
+        status = { text: '', tone: 'success' };
+      }
       refresh();
     })());
   }
@@ -91,13 +102,14 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
     if (snapshot.workspaceId !== workspaceId) {
       workspaceId = snapshot.workspaceId;
       drafts.clear();
-      status = '';
+      status = { text: '', tone: 'success' };
     }
     const current = view(snapshot);
     ctx.dirtyChanged();
     for (const select of frame.actions.querySelectorAll('select')) select.disabled = snapshot.busy;
     discard.disabled = !current || !current.dirty || current.busy;
-    reload.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' || snapshot.transportState !== 'ready';
+    reload.disabled = snapshot.busy || snapshot.hasPendingChanges ||
+      snapshot.workspaceMode === 'offline' || snapshot.transportState !== 'ready';
     if (!current) {
       const { memory, problem } = memoryView(snapshot.raw);
       frame.setEmpty(problem ?? (memory ? options.unavailable() : EMPTY_TEXT));
@@ -114,7 +126,8 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
       ? "The unit's copy changed after you started editing. Saving overwrites it." : '';
     const warning = writeWarning(snapshot) || stale;
     const problem = snapshot.error ?? errors.join('; ');
-    setMessage(frame.message, problem || warning || status, problem ? 'danger' : warning ? 'warning' : 'success');
+    setMessage(frame.message, problem || warning || status.text,
+      problem ? 'danger' : warning ? 'warning' : status.tone);
   }
 
   return {
@@ -125,13 +138,13 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
       if (!current) return;
       try {
         drafts.update(options.key(), change(current.draft));
-        status = '';
+        status = { text: '', tone: 'success' };
       } catch (error) {
-        status = error instanceof Error ? error.message : 'Invalid value';
+        status = { text: error instanceof Error ? error.message : 'Invalid value', tone: 'danger' };
       }
       refresh();
     },
-    report(text) { status = text; refresh(); },
+    report(text, tone = 'success') { status = { text, tone }; refresh(); },
     isDirty: () => drafts.dirtyDrafts().length > 0,
   };
 }

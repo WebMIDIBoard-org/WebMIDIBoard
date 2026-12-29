@@ -44,7 +44,8 @@ export function createSetupsPage(ctx: PageContext): Page {
       const { P1, P2 } = view.draft.params;
       splits.textContent = splitPreview(P1, P2)
         .map(r => r.last < r.first ? `${r.region}: empty` : `${r.region}: ${noteName(r.first)}–${noteName(r.last)}`).join('. ');
-      slots.replaceChildren(...buildSetupSlotViews(view.draft, view.memory).map(slot => {
+      const stored = view.memory.setups.find(setup => setup.number === number)!;
+      slots.replaceChildren(...buildSetupSlotViews(stored, view.memory).map(slot => {
         const item = slot.item;
         let name = 'Empty';
         if (item) {
@@ -144,7 +145,7 @@ export function createSetupsPage(ctx: PageContext): Page {
     page.frame.body.append(module.element);
   }
 
-  // Item changes are written on top of the stored Setup, so unsaved parameter edits stay in the draft.
+  // Item changes use current stored items while preserving only parameter edits made in this draft.
   async function move(from: number, to: number): Promise<void> {
     const focused = document.activeElement?.getAttribute('aria-label') ?? null;
     await changeItems(setup => ({ setup: moveSetupItem(setup, from, to), errors: [] }), 'Items reordered.');
@@ -155,22 +156,35 @@ export function createSetupsPage(ctx: PageContext): Page {
   async function changeItems(change: (setup: Setup) => ReturnType<typeof addSetupItem>, done: string): Promise<void> {
     const view = page.view();
     if (!view) return;
-    const result = change(view.original);
-    if (result.errors.length) return page.report(result.errors.map(e => e.message).join('; '));
-    if (result.setup === view.original) return;
+    const stored = view.memory.setups.find(setup => setup.number === number);
+    if (!stored) return;
+    const result = change(stored);
+    if (result.errors.length) return page.report(result.errors.map(e => e.message).join('; '), 'danger');
+    if (result.setup === stored) return;
+    const params = { ...result.setup.params };
+    for (const key of Object.keys(view.draft.params) as (keyof Setup['params'])[]) {
+      if (view.draft.params[key] !== view.original.params[key]) params[key] = view.draft.params[key];
+    }
     const key = `setup:${number}`;
-    if (!await ctx.controller.saveSetup(result.setup)) return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.');
+    if (!await ctx.controller.saveSetup(result.setup)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.', 'danger');
+    }
     page.drafts.unregister(key);
     page.drafts.register(key, `Setup ${result.setup.number}`, result.setup);
-    page.drafts.update(key, { ...result.setup, params: view.draft.params });
+    page.drafts.update(key, { ...result.setup, params });
     page.report(savedText(ctx.controller.snapshot, done));
   }
 
   async function onSave(): Promise<void> {
     const view = page.view();
     if (!view) return;
-    if (!await ctx.controller.saveSetup(view.draft)) return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.');
-    page.drafts.commit(`setup:${view.draft.number}`, view.draft);
+    const stored = view.memory.setups.find(setup => setup.number === number);
+    if (!stored) return;
+    const setup = { ...view.draft, items: stored.items };
+    if (!await ctx.controller.saveSetup(setup)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.', 'danger');
+    }
+    page.drafts.commit(`setup:${setup.number}`, setup);
     page.report(savedText(ctx.controller.snapshot, 'Setup saved.'));
   }
 

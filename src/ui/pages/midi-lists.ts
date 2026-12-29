@@ -26,7 +26,7 @@ export function createMidiListsPage(ctx: PageContext): Page {
       const list = memory.lists.find(l => l.bank === bank && l.number === number);
       return list?.kind === 'midi' ? list : null;
     },
-    unavailable: () => 'This slot holds an arpeggiator note list. Edit it on the Arp Note Lists page.',
+    unavailable: () => 'This slot holds an arpeggiator note list. In an offline image, use "Create empty MIDI list in this slot" to replace it, or edit it on the Arp Note Lists page.',
     errors: draft => midiListParameterErrors(draft),
     record: () => ({ kind: 'list', number, bank }),
     create: {
@@ -88,7 +88,9 @@ export function createMidiListsPage(ctx: PageContext): Page {
     const view = page.view();
     if (!view) return;
     const key = midiListDraftKey(view.draft.bank, view.draft.number);
-    if (!await ctx.controller.saveMidiList(view.draft)) return page.report(ctx.controller.snapshot.error ?? 'MIDI list save failed or was blocked.');
+    if (!await ctx.controller.saveMidiList(view.draft)) {
+      return page.report(ctx.controller.snapshot.error ?? 'MIDI list save failed or was blocked.', 'danger');
+    }
     page.drafts.commit(key, view.draft);
     page.report(savedText(ctx.controller.snapshot, 'MIDI list saved.'));
   }

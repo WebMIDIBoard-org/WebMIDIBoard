@@ -50,8 +50,6 @@ function triggerDownload(file: { name: string; mime: string; data: Uint8Array | 
 export function createBackupPage(controller: CaptureController): HTMLElement {
   const section = document.createElement('section');
   section.className = 'legacy';
-  const title = document.createElement('h1');
-  title.textContent = 'Backup & restore';
 
   const importInput = document.createElement('input');
   importInput.type = 'file';

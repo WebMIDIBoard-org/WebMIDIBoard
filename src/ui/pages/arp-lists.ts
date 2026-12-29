@@ -27,7 +27,7 @@ export function createArpListsPage(ctx: PageContext): Page {
       const list = memory.lists.find(l => l.bank === bank && l.number === number);
       return list?.kind === 'arp' ? list : null;
     },
-    unavailable: () => 'This slot holds a MIDI list, not an arp note list. Choose another list number.',
+    unavailable: () => 'This slot holds a MIDI list. In an offline image, use "Create empty note list in this slot" to replace it, or choose another list number.',
     errors: draft => arpListParameterErrors(draft),
     record: () => ({ kind: 'list', number, bank }),
     create: {
@@ -98,7 +98,9 @@ export function createArpListsPage(ctx: PageContext): Page {
     const view = page.view();
     if (!view) return;
     const key = arpListDraftKey(view.draft.bank, view.draft.number);
-    if (!await ctx.controller.saveArpList(view.draft)) return page.report(ctx.controller.snapshot.error ?? 'Note list save failed or was blocked.');
+    if (!await ctx.controller.saveArpList(view.draft)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Note list save failed or was blocked.', 'danger');
+    }
     page.drafts.commit(key, view.draft);
     page.report(savedText(ctx.controller.snapshot, 'Note list saved.'));
   }

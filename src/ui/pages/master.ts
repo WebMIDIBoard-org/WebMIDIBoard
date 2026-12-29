@@ -1,9 +1,10 @@
 import type { BinBank, Master } from '../../model/models';
 import { validateMaster } from '../../model/models';
 import { button, createFrame, createModule, h, selectBox, setChoices, setMessage } from '../components/dom';
+import type { Tone } from '../components/dom';
 import { selectField, sliderField } from '../components/fields';
 import { binEditorStatusText, binViewFromRaw, selectChannel } from '../bin-banks';
-import { DraftRegistry } from '../drafts';
+import { DraftRegistry, draftValuesEqual } from '../drafts';
 import { buildProgramChangeMessage, isSendableTransportState, programChangeDescription } from '../program-change';
 import { receiveProgramChangePreview } from '../master-editor';
 import { EMPTY_TEXT, canWrite, memoryView, savedText, writeWarning } from './context';
@@ -17,7 +18,7 @@ export function createMasterPage(ctx: PageContext): Page {
   const master = new DraftRegistry<Master>();
   const bins = new DraftRegistry<readonly BinBank[]>();
   const frame = createFrame('Master Parameters');
-  let status = '';
+  let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
   let lastSent: string | null = null;
   let workspaceId = controller.snapshot.workspaceId;
 
@@ -76,9 +77,12 @@ export function createMasterPage(ctx: PageContext): Page {
     try {
       controller.sendProgramChange(buildProgramChangeMessage(channel, setup));
       lastSent = `Sent ${programChangeDescription(channel, setup)} to select Setup ${setup}. The unit sends no reply; check its display.`;
-      status = '';
+      status = { text: '', tone: 'success' };
     } catch {
-      status = 'The unit is not available to receive the select. Reconnect, or wait for the current operation.';
+      status = {
+        text: 'The unit is not available to receive the select. Reconnect, or wait for the current operation.',
+        tone: 'danger',
+      };
     }
     render();
   }
@@ -87,7 +91,7 @@ export function createMasterPage(ctx: PageContext): Page {
     const draft = master.get(MASTER_KEY);
     if (!draft) return;
     master.update(MASTER_KEY, { params: { ...draft.current.params, [id]: value } });
-    status = '';
+    status = { text: '', tone: 'success' };
     render();
   }
 
@@ -96,7 +100,7 @@ export function createMasterPage(ctx: PageContext): Page {
     if (!draft) return;
     bins.update(BINS_KEY, draft.current.map((b, i) => i !== bank ? b
       : { ...b, setups: b.setups.map((s, j) => j === bin ? setup : s) }));
-    status = '';
+    status = { text: '', tone: 'success' };
     render();
   }
 
@@ -117,10 +121,13 @@ export function createMasterPage(ctx: PageContext): Page {
     })) return;
     if (await controller.saveMaster(draft.current, changesId)) {
       master.commit(MASTER_KEY, draft.current);
-      status = controller.masterIdPending()
-        ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
-        : savedText(controller.snapshot, 'Master settings saved and verified.');
-    } else status = controller.snapshot.error ?? 'Master save failed or was blocked.';
+      status = {
+        text: controller.masterIdPending()
+          ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
+          : savedText(controller.snapshot, 'Master settings saved and verified.'),
+        tone: 'success',
+      };
+    } else status = { text: controller.snapshot.error ?? 'Master save failed or was blocked.', tone: 'danger' };
     render();
   }
 
@@ -129,8 +136,8 @@ export function createMasterPage(ctx: PageContext): Page {
     if (!draft) return;
     if (await controller.saveBinBanks(draft.current)) {
       bins.commit(BINS_KEY, draft.current);
-      status = savedText(controller.snapshot, 'Bin banks saved and verified.');
-    } else status = controller.snapshot.error ?? 'Bin bank save failed or was blocked.';
+      status = { text: savedText(controller.snapshot, 'Bin banks saved and verified.'), tone: 'success' };
+    } else status = { text: controller.snapshot.error ?? 'Bin bank save failed or was blocked.', tone: 'danger' };
     render();
   }
 
@@ -156,7 +163,7 @@ export function createMasterPage(ctx: PageContext): Page {
       master.clear();
       bins.clear();
       lastSent = null;
-      status = '';
+      status = { text: '', tone: 'success' };
     }
     const view = memoryView(snapshot.raw);
     if (view.memory) {
@@ -167,7 +174,7 @@ export function createMasterPage(ctx: PageContext): Page {
     const b = bins.get(BINS_KEY);
     renderRecovery();
     ctx.dirtyChanged();
-    if (!m || !b) {
+    if (!view.memory || !m || !b) {
       frame.setEmpty(view.problem ?? EMPTY_TEXT);
       setMessage(frame.message, snapshot.error ?? '', 'danger');
       return;
@@ -197,9 +204,13 @@ export function createMasterPage(ctx: PageContext): Page {
     for (const send of sends) send.disabled = !selectable;
     binStatus.textContent = binEditorStatusText({ busy: snapshot.busy, offline, ready, hasBins: true,
       mp1: MP1, error: null, unsaved: bins.isDirty(BINS_KEY), lastSent });
-    const warning = writeWarning(snapshot);
-    setMessage(frame.message, snapshot.error ?? (invalid ? 'The SysEx unit ID must be 0–127.' : status || warning),
-      snapshot.error || invalid ? 'danger' : warning ? 'warning' : 'success');
+    const stale = (master.isDirty(MASTER_KEY) && !draftValuesEqual(view.memory.master, m.original)) ||
+      (bins.isDirty(BINS_KEY) && !draftValuesEqual(view.memory.binBanks, b.original));
+    const warning = stale
+      ? "The unit's copy changed after you started editing. Saving overwrites it."
+      : writeWarning(snapshot);
+    setMessage(frame.message, snapshot.error ?? (invalid ? 'The SysEx unit ID must be 0–127.' : warning || status.text),
+      snapshot.error || invalid ? 'danger' : warning ? 'warning' : status.tone);
   }
 
   controller.onChange(render);
