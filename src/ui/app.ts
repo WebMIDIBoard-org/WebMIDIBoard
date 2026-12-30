@@ -11,7 +11,7 @@ import { createInstrumentsPage } from './pages/instruments';
 import { createMasterPage } from './pages/master';
 import { createMidiListsPage } from './pages/midi-lists';
 import { createSetupsPage } from './pages/setups';
-import { SHELL_NAVIGATION, isShellSessionActive, shellConnectionStatus, shellIndicatorState, shellNavigationGuard,
+import { SHELL_NAVIGATION, isShellConnected, isShellSessionActive, shellConnectionStatus, shellIndicatorState, shellNavigationGuard,
   shellRouteFromHash, shouldPreventUnload } from './shell';
 import type { ShellRoute } from './shell';
 
@@ -125,8 +125,9 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     ports(midiOut, snapshot.outputPorts, snapshot.selectedOutputId);
     midiIn.disabled = midiOut.disabled = !snapshot.canSelectPorts;
     const sessionActive = isShellSessionActive(snapshot.transportState);
-    connect.textContent = sessionActive ? 'Disconnect' : 'Connect';
-    connect.dataset.state = sessionActive ? 'connected' : 'disconnected';
+    const connected = isShellConnected(snapshot.transportState);
+    connect.textContent = connected ? 'Disconnect' : 'Connect';
+    connect.dataset.state = connected ? 'connected' : 'disconnected';
     connect.disabled = sessionActive ? !snapshot.canDisconnect : (!snapshot.canConnect || snapshot.busy);
     read.disabled = !snapshot.canRead;
     unit.value = snapshot.selectedUnitId === null ? '' : String(snapshot.selectedUnitId);

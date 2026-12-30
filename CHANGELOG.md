@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Keep the Connect button available until the MIDIBoard confirms its connection (#123).
 - Replace the starter page with the production editor interface: a top bar with
   MIDI ports, SysEx unit ID, connection status, undo, redo and immediate or
   staged writing; and sidebar pages for Master Parameters and bin banks, Setups,

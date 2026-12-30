@@ -35,6 +35,10 @@ export function isShellSessionActive(state: MidiTransportState): boolean {
   );
 }
 
+export function isShellConnected(state: MidiTransportState): boolean {
+  return state === 'ready';
+}
+
 export function shellIndicatorState(state: MidiTransportState, busy: boolean): IndicatorState {
   if (busy || state === 'requesting' || state === 'awaiting-ports' || state === 'probing') return 'loading';
   if (state === 'ready') return 'ready';
