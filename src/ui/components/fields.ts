@@ -90,22 +90,57 @@ export function paramField(descriptor: Descriptor, prefix: string, onChange: (va
   return sliderField(id, label, min, max, onChange, options.format);
 }
 
-/** Setup P26: codes 1–14 are tempo sources, 40–999 is a fixed tempo in bpm. */
+/**
+ * Setup P26 tempo source / rate: a source-mode choice followed by the
+ * mode-specific control. Model values: 1–4 front panel source, 5–14 external
+ * MIDI clock (cpb), 40–999 fixed rate (bpm).
+ */
 export function tempoField(descriptor: Descriptor, prefix: string, onChange: (value: number) => void): Field {
-  const sources = Object.entries(descriptor.labels ?? {}).map(([v, label]) => ({ value: Number(v), label }));
-  const bpm = sliderField(`${prefix}-bpm`, 'Fixed tempo (bpm)', 40, 999, onChange);
-  const source = selectField(`${prefix}-${descriptor.id}`, descriptor.label,
-    [...sources, { value: 0, label: 'Fixed tempo' }], value => {
-      const next = value === 0 ? 120 : value;
-      set(next);
-      onChange(next);
+  const labels = descriptor.labels ?? {};
+  const choices = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({ value: from + i, label: labels[from + i] ?? String(from + i) }));
+
+  const frontPanel = { label: 'Front panel source', min: 1, max: 4, default: 1 };
+  const external = { label: 'External source (cpb)', min: 5, max: 14, default: 7 };
+  const fixed = { label: 'Fixed rate (bpm)', min: 40, max: 999, default: 120 };
+  const modes = [frontPanel, external, fixed] as const;
+
+  let last = frontPanel.default;
+
+  const source = selectField(`${prefix}-tempo-source`, 'Tempo source',
+    modes.map((mode, i) => ({ value: i, label: mode.label })), modeId => {
+      const mode = modes[modeId] ?? frontPanel;
+      // Keep the current value when it is valid for the new mode, otherwise start at the mode default.
+      onChange(last >= mode.min && last <= mode.max ? last : mode.default);
     });
-  const element = h('fieldset', { class: 'field-group' }, source.element, bpm.element);
+  const front = selectField(`${prefix}-tempo-front`, 'Front panel source',
+    choices(frontPanel.min, frontPanel.max), onChange);
+  const cpb = selectField(`${prefix}-tempo-cpb`, external.label,
+    choices(external.min, external.max), onChange);
+  const bpm = sliderField(`${prefix}-tempo-bpm`, fixed.label, fixed.min, fixed.max, onChange);
+
+  const element = h('fieldset', { class: 'field-group' }, source.element, front.element, cpb.element, bpm.element);
+
   function set(value: number): void {
-    const fixed = value >= 40;
-    source.set(fixed ? 0 : value);
-    bpm.element.hidden = !fixed;
-    if (fixed) bpm.set(value);
+    last = value;
+    const modeId = value <= frontPanel.max ? 0 : value <= external.max ? 1 : 2;
+    source.set(modeId);
+    front.element.hidden = modeId !== 0;
+    cpb.element.hidden = modeId !== 1;
+    bpm.element.hidden = modeId !== 2;
+    if (modeId === 0 && value >= frontPanel.min) front.set(value);
+    if (modeId === 1 && value >= external.min) cpb.set(value);
+    if (modeId === 2) bpm.set(value);
   }
-  return { element, set, setDisabled: d => { source.setDisabled(d); bpm.setDisabled(d); } };
+
+  return {
+    element,
+    set,
+    setDisabled(d) {
+      source.setDisabled(d);
+      front.setDisabled(d);
+      cpb.setDisabled(d);
+      bpm.setDisabled(d);
+    },
+  };
 }
