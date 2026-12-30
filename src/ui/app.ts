@@ -11,8 +11,8 @@ import { createInstrumentsPage } from './pages/instruments';
 import { createMasterPage } from './pages/master';
 import { createMidiListsPage } from './pages/midi-lists';
 import { createSetupsPage } from './pages/setups';
-import { SHELL_NAVIGATION, shellConnectionStatus, shellIndicatorState, shellRouteFromHash,
-  shouldPreventUnload } from './shell';
+import { SHELL_NAVIGATION, isShellSessionActive, shellConnectionStatus, shellIndicatorState, shellNavigationGuard,
+  shellRouteFromHash, shouldPreventUnload } from './shell';
 import type { ShellRoute } from './shell';
 
 export const REPO_URL = 'https://github.com/WebMIDIBoard-org/WebMIDIBoard';
@@ -50,8 +50,8 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   }));
 
   const confirm = createConfirm(find<HTMLDialogElement>('#confirm-dialog'));
-  setChoices(unit, [{ value: '', label: 'Any unit' }, ...Array.from({ length: 127 }, (_, i) =>
-    ({ value: i + 1, label: `$${(i + 1).toString(16).toUpperCase().padStart(2, '0')}` }))]);
+  setChoices(unit, [{ value: '', label: 'Any unit' }, ...Array.from({ length: 128 }, (_, i) =>
+    ({ value: i, label: String(i) }))]);
 
   const pages = new Map<ShellRoute, Page>();
   const context: PageContext = {
@@ -68,22 +68,49 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   pages.set('arp-lists', createArpListsPage(context));
   pages.set('import-export', createImportExportPage(context));
   const diagnostics = createCapturePage(transport, { isMock, controller, verification: true });
-  pages.set('diagnostics', { element: diagnostics, isDirty: () => false });
+  pages.set('diagnostics', { element: diagnostics, isDirty: () => false, clearDrafts: () => {} });
   workspace.replaceChildren(...[...pages.values()].map(page => page.element));
 
   let active: ShellRoute = 'master';
-  function navigate(): void {
-    const requested = shellRouteFromHash(window.location.hash);
-    if (controller.snapshot.busy && requested !== active) {
-      window.history.replaceState(null, '', SHELL_NAVIGATION.find(i => i.route === active)!.href);
-      return;
-    }
+  let confirmingNavigation = false;
+
+  function applyRoute(requested: ShellRoute): void {
     const changed = requested !== active;
     active = requested;
     root.dataset.route = requested;
     for (const [route, page] of pages) page.element.hidden = route !== requested;
     for (const [route, link] of links) link.setAttribute('aria-current', route === requested ? 'page' : 'false');
     if (changed) workspace.scrollTop = 0;
+  }
+
+  function navigate(): void {
+    const requested = shellRouteFromHash(window.location.hash);
+    if (confirmingNavigation && requested !== active) {
+      window.history.replaceState(null, '', SHELL_NAVIGATION.find(i => i.route === active)!.href);
+      return;
+    }
+    const busy = controller.snapshot.busy;
+    const hasUnsavedDrafts = [...pages.values()].some(page => page.isDirty());
+    const decision = shellNavigationGuard(active, requested, busy, hasUnsavedDrafts);
+    if (!decision.allowed) {
+      window.history.replaceState(null, '', decision.replaceHash ?? SHELL_NAVIGATION.find(i => i.route === active)!.href);
+      if (decision.reason === 'busy') return;
+      confirmingNavigation = true;
+      const destination = SHELL_NAVIGATION.find(i => i.route === requested)!;
+      void confirm({
+        title: 'Discard unsaved changes?',
+        text: `Discard unsaved editor changes and leave this page for ${destination.label}?`,
+        ok: 'Discard changes',
+      }).then(confirmed => {
+        confirmingNavigation = false;
+        if (!confirmed || controller.snapshot.busy) return;
+        for (const page of pages.values()) page.clearDrafts();
+        window.history.replaceState(null, '', destination.href);
+        applyRoute(requested);
+      });
+      return;
+    }
+    applyRoute(requested);
   }
 
   function ports(select: HTMLSelectElement, list: CaptureSnapshot['inputPorts'], selected: string | null): void {
@@ -97,7 +124,10 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     ports(midiIn, snapshot.inputPorts, snapshot.selectedInputId);
     ports(midiOut, snapshot.outputPorts, snapshot.selectedOutputId);
     midiIn.disabled = midiOut.disabled = !snapshot.canSelectPorts;
-    connect.disabled = !snapshot.canConnect || snapshot.busy;
+    const sessionActive = isShellSessionActive(snapshot.transportState);
+    connect.textContent = sessionActive ? 'Disconnect' : 'Connect';
+    connect.dataset.state = sessionActive ? 'connected' : 'disconnected';
+    connect.disabled = sessionActive ? !snapshot.canDisconnect : (!snapshot.canConnect || snapshot.busy);
     read.disabled = !snapshot.canRead;
     unit.value = snapshot.selectedUnitId === null ? '' : String(snapshot.selectedUnitId);
     unit.disabled = !snapshot.canSelectUnitId;
@@ -144,7 +174,13 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
       controller.discardPendingChanges();
     }
   })());
-  connect.addEventListener('click', () => void controller.connect());
+  connect.addEventListener('click', () => {
+    if (isShellSessionActive(controller.snapshot.transportState)) {
+      controller.disconnect();
+    } else {
+      void controller.connect();
+    }
+  });
   read.addEventListener('click', () => void controller.readAll());
   controller.onChange(toolbar);
   controller.onChange(navigate);

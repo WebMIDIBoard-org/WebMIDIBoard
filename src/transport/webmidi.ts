@@ -264,9 +264,9 @@ export class WebMidiTransport implements MidiTransport {
    * probe with the wildcard. The choice may be made before MIDI access.
    */
   selectUnitId(unitId: number | null): void {
-    if (unitId !== null && (!Number.isInteger(unitId) || unitId < 1 || unitId > 0x7f)) {
+    if (unitId !== null && (!Number.isInteger(unitId) || unitId < 0 || unitId > 0x7f)) {
       throw new RangeError(
-        'WebMidiTransport: unit ID must be null (Any unit) or an integer from 1 to 127',
+        'WebMidiTransport: unit ID must be null (Any unit) or an integer from 0 to 127',
       );
     }
     const allowed =
@@ -321,8 +321,20 @@ export class WebMidiTransport implements MidiTransport {
     };
   }
 
+  /** Disconnect active ports and return to `idle` so `connect()` can be used again. */
+  disconnect(): void {
+    if (this.current === 'closed' || this.current === 'idle') return;
+    this.releaseResources();
+    this.setState(this.classifyEnvironment());
+  }
+
   close(): void {
     if (this.current === 'closed') return;
+    this.releaseResources();
+    this.setState('closed');
+  }
+
+  private releaseResources(): void {
     this.stopSweep();
     this.stopProbe();
     if (this.input) this.input.onmidimessage = null;
@@ -334,7 +346,6 @@ export class WebMidiTransport implements MidiTransport {
     if (this.access) this.access.onstatechange = null;
     this.access = null; // a request still in flight settles into nothing
     this.reassembler.reset();
-    this.setState('closed');
   }
 
   /** Classify the host before any request: `insecure` / `unsupported` / `idle`. */

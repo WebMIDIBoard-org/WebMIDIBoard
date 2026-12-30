@@ -120,5 +120,5 @@ export function createInstrumentsPage(ctx: PageContext): Page {
 
   ctx.controller.onChange(page.refresh);
   page.refresh();
-  return { element: page.frame.element, isDirty: page.isDirty };
+  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts };
 }

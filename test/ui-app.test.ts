@@ -1,11 +1,27 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp } from '../src/ui/app';
 import { createDemoImage } from '../src/ui/demo-memory';
 import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
 
 describe('application shell', () => {
+  const windowListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
+  const origAddEventListener = window.addEventListener.bind(window);
+
+  beforeEach(() => {
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (listener) windowListeners.push([type, listener]);
+      origAddEventListener(type, listener, options);
+    });
+  });
+
+  afterEach(() => {
+    for (const [type, listener] of windowListeners.splice(0)) {
+      window.removeEventListener(type, listener);
+    }
+    vi.restoreAllMocks();
+  });
   it('stages, writes, undoes and redoes from the top bar', async () => {
     const html = readFileSync('index.html', 'utf8');
     document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
@@ -36,4 +52,144 @@ describe('application shell', () => {
     await vi.waitFor(() => expect(controller.snapshot.raw).not.toEqual(master));
     controller.close();
   }, 30000);
+
+  it('renders Editor Pages and Tools sidebar sections, GitHub new-tab link, and 0-127 Unit IDs', () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    const sections = [...document.querySelectorAll('.sidebar > section')];
+    expect(sections.map((section) => section.querySelector('.nav-title')?.textContent)).toEqual([
+      'Editor Pages',
+      'Tools',
+    ]);
+    const editorRoutes = [...sections[0]!.querySelectorAll('.nav-link')].map((a) => a.getAttribute('data-route'));
+    const toolRoutes = [...sections[1]!.querySelectorAll('.nav-link')].map((a) => a.getAttribute('data-route'));
+    expect(editorRoutes).toEqual(['master', 'setups', 'instruments', 'midi-lists', 'arp-lists']);
+    expect(toolRoutes).toEqual(['import-export', 'diagnostics']);
+    expect(sections[1]!.querySelector('[data-route="diagnostics"]')?.textContent).toBe('Diagnostic');
+
+    const repoLink = document.querySelector<HTMLAnchorElement>('#repo-link')!;
+    expect(repoLink.target).toBe('_blank');
+    expect(repoLink.rel).toContain('noopener');
+    expect(repoLink.rel).toContain('noreferrer');
+
+    const unitSelect = document.querySelector<HTMLSelectElement>('#unit-id')!;
+    expect(unitSelect.options).toHaveLength(129);
+    expect(unitSelect.options[0]?.textContent).toBe('Any unit');
+    expect(unitSelect.options[1]?.textContent).toBe('0');
+    expect(unitSelect.options[128]?.textContent).toBe('127');
+
+    const masterUnitId = document.querySelector<HTMLInputElement>('#master-MP2')!;
+    expect(masterUnitId.min).toBe('0');
+    expect(masterUnitId.max).toBe('127');
+
+    controller.close();
+  });
+
+  it('toggles Connect/Disconnect in the header and updates the Diagnostic page', async () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    const connectBtn = document.querySelector<HTMLButtonElement>('#connect')!;
+    const diagnosticPage = document.querySelector<HTMLElement>('section.capture')!;
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.disabled).toBe(false);
+    expect(diagnosticPage.querySelector('h1')?.textContent).toBe('Diagnostic');
+    expect(diagnosticPage.querySelector('#diagnostics-capture-input')).toBeNull();
+    expect(diagnosticPage.querySelector('#diagnostics-capture-output')).toBeNull();
+    expect(diagnosticPage.querySelector('#diagnostics-capture-unit-id')).toBeNull();
+    expect(diagnosticPage.dataset.connected).toBe('false');
+    expect(diagnosticPage.textContent).toContain('Use Connect in the top bar');
+
+    const prepareBtn = [...diagnosticPage.querySelectorAll('button')].find((b) => b.textContent === 'Prepare backup')!;
+    expect(prepareBtn.disabled).toBe(true);
+
+    connectBtn.click();
+    await vi.waitFor(() => expect(controller.snapshot.transportState).toBe('ready'));
+    expect(connectBtn.textContent).toBe('Disconnect');
+    expect(connectBtn.disabled).toBe(false);
+    expect(diagnosticPage.dataset.connected).toBe('true');
+    expect(prepareBtn.disabled).toBe(false);
+
+    connectBtn.click();
+    expect(controller.snapshot.transportState).toBe('idle');
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.disabled).toBe(false);
+    expect(diagnosticPage.dataset.connected).toBe('false');
+    expect(prepareBtn.disabled).toBe(true);
+
+    // Reconnecting after disconnect works cleanly
+    connectBtn.click();
+    await vi.waitFor(() => expect(controller.snapshot.transportState).toBe('ready'));
+    expect(connectBtn.textContent).toBe('Disconnect');
+
+    controller.close();
+  });
+
+  it('guards hash navigation when a page has unsaved drafts', async () => {
+    window.history.replaceState(null, '', '#/');
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+    await controller.connect();
+    await controller.readAll();
+
+    const masterLink = document.querySelector<HTMLAnchorElement>('.nav-link[data-route="master"]')!;
+    const masterPage = document.querySelector<HTMLElement>('#workspace > section')!;
+    const setupsPage = document.querySelectorAll<HTMLElement>('#workspace > section')[1]!;
+    const unitIdInput = document.querySelector<HTMLInputElement>('#master-MP2')!;
+    const dialog = document.querySelector<HTMLDialogElement>('#confirm-dialog')!;
+
+    const originalValue = unitIdInput.value;
+    unitIdInput.value = '25';
+    unitIdInput.dispatchEvent(new Event('change'));
+    expect(masterLink.dataset.dirty).toBe('true');
+
+    // Attempt navigation with unsaved edits -> rejected and URL restored while prompting
+    window.location.hash = '#/setups';
+    await vi.waitFor(() => expect(dialog.hasAttribute('open') || dialog.open).toBe(true));
+    expect(window.location.hash).toBe('#/');
+    expect(document.body.dataset.route).toBe('master');
+    expect(masterPage.hidden).toBe(false);
+    expect(setupsPage.hidden).toBe(true);
+
+    // Cancelling keeps the draft dirty and values intact
+    dialog.returnValue = 'cancel';
+    dialog.dispatchEvent(new Event('close'));
+    dialog.removeAttribute('open');
+    await Promise.resolve();
+    expect(window.location.hash).toBe('#/');
+    expect(document.body.dataset.route).toBe('master');
+    expect(masterPage.hidden).toBe(false);
+    expect(masterLink.dataset.dirty).toBe('true');
+    expect(unitIdInput.value).toBe('25');
+
+    // Confirming discard clears drafts and completes navigation
+    window.location.hash = '#/setups';
+    await vi.waitFor(() => expect(dialog.hasAttribute('open') || dialog.open).toBe(true));
+    dialog.returnValue = 'confirm';
+    dialog.dispatchEvent(new Event('close'));
+    dialog.removeAttribute('open');
+    await vi.waitFor(() => expect(document.body.dataset.route).toBe('setups'));
+    expect(window.location.hash).toBe('#/setups');
+    expect(masterPage.hidden).toBe(true);
+    expect(setupsPage.hidden).toBe(false);
+    expect(masterLink.dataset.dirty).toBe('false');
+
+    // Returning to Master shows the original value rather than the discarded draft
+    window.location.hash = '#/';
+    await vi.waitFor(() => expect(document.body.dataset.route).toBe('master'));
+    expect(unitIdInput.value).toBe(originalValue);
+
+    controller.close();
+    window.history.replaceState(null, '', '#/');
+  });
 });

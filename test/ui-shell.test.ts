@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SHELL_NAVIGATION,
+  isShellSessionActive,
   shellConnectionStatus,
   shellNavigationGuard,
   shellRouteFromHash,
@@ -18,6 +19,18 @@ describe('UI shell navigation', () => {
       'diagnostics',
     ]);
     expect(SHELL_NAVIGATION.every((item) => item.label.length > 0)).toBe(true);
+    expect(SHELL_NAVIGATION.find((item) => item.route === 'diagnostics')?.label).toBe('Diagnostic');
+  });
+
+  it('classifies active MIDI session states for the Connect/Disconnect toggle', () => {
+    expect(isShellSessionActive('idle')).toBe(false);
+    expect(isShellSessionActive('requesting')).toBe(false);
+    expect(isShellSessionActive('denied')).toBe(false);
+    expect(isShellSessionActive('closed')).toBe(false);
+    expect(isShellSessionActive('awaiting-ports')).toBe(true);
+    expect(isShellSessionActive('probing')).toBe(true);
+    expect(isShellSessionActive('ready')).toBe(true);
+    expect(isShellSessionActive('device-lost')).toBe(true);
   });
 
   it('defaults unknown hashes to Master Parameters', () => {

@@ -213,7 +213,14 @@ export function createMasterPage(ctx: PageContext): Page {
       snapshot.error || invalid ? 'danger' : warning ? 'warning' : status.tone);
   }
 
+  function clearDrafts(): void {
+    master.clear();
+    bins.clear();
+    status = { text: '', tone: 'success' };
+    render();
+  }
+
   controller.onChange(render);
   render();
-  return { element: frame.element, isDirty: () => master.isDirty(MASTER_KEY) || bins.isDirty(BINS_KEY) };
+  return { element: frame.element, isDirty: () => master.isDirty(MASTER_KEY) || bins.isDirty(BINS_KEY), clearDrafts };
 }

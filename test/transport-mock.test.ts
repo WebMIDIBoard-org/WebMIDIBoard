@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MockTransport } from '../src/transport/mock';
 import { TransportStateError } from '../src/transport/interface';
 import { buildRead, buildWrite } from '../src/sysex/index';
+import { MOCK_UNIT_ID, MockBoardTransport } from '../src/ui/diagnostics/capture/mock-board';
 
 // MockTransport (plan step 26): the scripted request→reply test double.
 //
@@ -174,5 +175,26 @@ describe('closed', () => {
     t.close();
     expect(() => t.send(read14)).toThrow(TransportStateError);
     expect(() => t.send(read14)).toThrow('cannot send while "closed"');
+  });
+});
+
+describe('MockBoardTransport', () => {
+  it('clears unitId and mp2 on disconnect and re-confirms on reconnect', async () => {
+    const board = new MockBoardTransport();
+    await board.connect();
+    expect(board.state).toBe('ready');
+    expect(board.unitId).toBe(MOCK_UNIT_ID);
+    expect(board.mp2).toBe(MOCK_UNIT_ID);
+
+    board.disconnect();
+    expect(board.state).toBe('idle');
+    expect(board.unitId).toBeNull();
+    expect(board.mp2).toBeNull();
+
+    await board.connect();
+    expect(board.state).toBe('ready');
+    expect(board.unitId).toBe(MOCK_UNIT_ID);
+    expect(board.mp2).toBe(MOCK_UNIT_ID);
+    board.close();
   });
 });

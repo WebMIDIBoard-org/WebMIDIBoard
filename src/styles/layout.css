@@ -46,12 +46,16 @@
     grid-area: sidebar;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: var(--space-4);
     overflow-y: auto;
     padding: var(--space-3) 0;
     background: var(--bg-surface);
     border-right: var(--line) solid var(--border-strong);
+  }
+
+  .sidebar footer {
+    margin-top: auto;
   }
 
   .workspace {
@@ -104,6 +108,10 @@
 
     .sidebar > * {
       flex: none;
+    }
+
+    .sidebar footer {
+      margin-top: 0;
     }
 
     .workspace {

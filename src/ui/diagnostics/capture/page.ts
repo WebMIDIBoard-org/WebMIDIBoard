@@ -35,13 +35,13 @@ export function createCapturePage(
   const el = document.createElement('section');
   el.className = 'capture';
 
-  const title = element('h1', { text: options.verification ? 'Hardware verification' : 'WebMIDIBoard' });
+  const title = element('h1', { text: options.verification ? 'Diagnostic' : 'WebMIDIBoard' });
   const caption = element('p', {
     className: 'capture-caption',
     text:
       options.verification
         ? 'Automated storage checks for editor records and global master settings. Keep one isolated unit connected.'
-        : 'Connect to read and export the unit’s memory, or open Hardware verification above. The editor is under construction.',
+        : 'Connect to read and export the unit’s memory, or open Diagnostic above. The editor is under construction.',
   });
   const mockBadge = element('p', {
     className: 'capture-mock',
@@ -56,9 +56,8 @@ export function createCapturePage(
     'aria-label': 'SysEx Unit ID',
   } });
   unitIdSelect.append(element('option', { text: 'Any unit (wildcard)', attrs: { value: '' } }));
-  for (let unitId = 1; unitId <= 0x7f; unitId += 1) {
-    const hex = unitId.toString(16).toUpperCase().padStart(2, '0');
-    unitIdSelect.append(element('option', { text: `$${hex}`, attrs: { value: String(unitId) } }));
+  for (let unitId = 0; unitId <= 0x7f; unitId += 1) {
+    unitIdSelect.append(element('option', { text: String(unitId), attrs: { value: String(unitId) } }));
   }
   const connectButton = element('button', { text: 'Connect' });
   const transportStatus = element('p', {
@@ -184,7 +183,7 @@ export function createCapturePage(
     title,
     caption,
     mockBadge,
-    connectRow,
+    ...(options.verification ? [] : [connectRow]),
     transportStatus,
     readRow,
     progressLine,
@@ -192,7 +191,7 @@ export function createCapturePage(
     sessionStatus,
     hexPre,
     testSection,
-    closeButton,
+    ...(options.verification ? [] : [closeButton]),
   );
 
   // The selects are rebuilt only when something actually changed, so the view
@@ -254,7 +253,11 @@ export function createCapturePage(
 
   function render(snapshot: CaptureSnapshot): void {
     renderTestControls(snapshot);
-    transportStatus.textContent = snapshot.transportStatus;
+    const connected = snapshot.transportState === 'ready';
+    el.dataset.connected = String(connected);
+    transportStatus.textContent = options.verification && !connected
+      ? 'No unit connected. Use Connect in the top bar to connect a MIDIBoard before running diagnostics.'
+      : snapshot.transportStatus;
     renderSelect(
       inputSelect,
       snapshot.inputPorts,

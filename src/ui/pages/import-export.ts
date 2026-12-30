@@ -12,5 +12,5 @@ export function createImportExportPage(ctx: PageContext): Page {
   const records = createModule('Records: export and import', 'full');
   records.body.append(createRecordTransfer(ctx.controller, () => full.element.scrollIntoView?.()));
   frame.body.append(full.element, records.element);
-  return { element: frame.element, isDirty: () => false };
+  return { element: frame.element, isDirty: () => false, clearDrafts: () => {} };
 }
