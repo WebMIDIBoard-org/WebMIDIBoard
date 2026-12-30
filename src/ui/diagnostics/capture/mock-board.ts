@@ -272,6 +272,7 @@ export class MockBoardTransport implements MidiTransport {
     if (this.current === 'closed' || this.current === 'idle') return;
     this.inputPortSelected = false;
     this.outputPortSelected = false;
+    this.confirmedUnitId = null;
     this.setState('idle');
   }
 
@@ -430,7 +431,7 @@ export class MockBoardTransport implements MidiTransport {
   }
 
   private setState(state: MidiTransportState): void {
-    if (state === 'closed') {
+    if (state === 'idle' || state === 'closed') {
       this.confirmedUnitId = null;
     }
     this.current = state;
