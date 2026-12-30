@@ -62,6 +62,7 @@ import {
  */
 export interface CaptureTransport extends MidiTransport {
   connect(): Promise<void>;
+  disconnect?(): void;
   /** The probed SysEx unit ID — `null` until a probe has confirmed it. */
   readonly unitId: number | null;
   /** The requested SysEx unit ID, or `null` for Any unit. */
@@ -132,6 +133,7 @@ export interface CaptureSnapshot {
   /** An operation is in flight; the view disables its buttons. */
   readonly busy: boolean;
   readonly canConnect: boolean;
+  readonly canDisconnect: boolean;
   readonly canSelectPorts: boolean;
   readonly canSelectUnitId: boolean;
   readonly canRead: boolean;
@@ -378,6 +380,7 @@ export class CaptureController {
       selectedOutputId: this.transport.selectedOutputId,
       busy: this.busy,
       canConnect: state === 'idle' || state === 'denied',
+      canDisconnect: !this.busy && sessionActive,
       canSelectPorts: !this.busy && sessionActive,
       canSelectUnitId: !this.busy && (
         state === 'idle' ||
@@ -1153,6 +1156,19 @@ export class CaptureController {
       this.progress = null;
       this.emit();
     }
+  }
+
+  disconnect(): void {
+    if (this.busy) return;
+    this.verificationBackup = null;
+    this.clearRestorePreBackup();
+    if (this.transport.disconnect) {
+      this.transport.disconnect();
+    } else {
+      this.close();
+      return;
+    }
+    this.emit();
   }
 
   close(): void {

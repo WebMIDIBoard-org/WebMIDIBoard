@@ -16,7 +16,7 @@ export const SHELL_NAVIGATION: readonly ShellNavigationItem[] = [
   { route: 'midi-lists', href: '#/midi-lists', label: 'MIDI Lists' },
   { route: 'arp-lists', href: '#/arp-lists', label: 'Arp Note Lists' },
   { route: 'import-export', href: '#/import-export', label: 'Import/Export' },
-  { route: 'diagnostics', href: '#/diagnostics', label: 'Hardware verification' },
+  { route: 'diagnostics', href: '#/diagnostics', label: 'Diagnostic' },
 ];
 
 export function shellRouteFromHash(hash: string): ShellRoute {
@@ -25,6 +25,15 @@ export function shellRouteFromHash(hash: string): ShellRoute {
 }
 
 export type IndicatorState = 'idle' | 'loading' | 'ready' | 'error';
+
+export function isShellSessionActive(state: MidiTransportState): boolean {
+  return (
+    state === 'awaiting-ports' ||
+    state === 'probing' ||
+    state === 'ready' ||
+    state === 'device-lost'
+  );
+}
 
 export function shellIndicatorState(state: MidiTransportState, busy: boolean): IndicatorState {
   if (busy || state === 'requesting' || state === 'awaiting-ports' || state === 'probing') return 'loading';

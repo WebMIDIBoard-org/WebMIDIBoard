@@ -69,7 +69,7 @@ export function localStoragePortMemory(key: string = PORT_MEMORY_KEY): PortMemor
       const unitId =
         typeof record.unitId === 'number' &&
         Number.isInteger(record.unitId) &&
-        record.unitId >= 1 &&
+        record.unitId >= 0 &&
         record.unitId <= 0x7f
           ? record.unitId
           : null;

@@ -36,4 +36,83 @@ describe('application shell', () => {
     await vi.waitFor(() => expect(controller.snapshot.raw).not.toEqual(master));
     controller.close();
   }, 30000);
+
+  it('renders Editor Pages and Tools sidebar sections, GitHub new-tab link, and 0-127 Unit IDs', () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    const sections = [...document.querySelectorAll('.sidebar > section')];
+    expect(sections.map((section) => section.querySelector('.nav-title')?.textContent)).toEqual([
+      'Editor Pages',
+      'Tools',
+    ]);
+    const editorRoutes = [...sections[0]!.querySelectorAll('.nav-link')].map((a) => a.getAttribute('data-route'));
+    const toolRoutes = [...sections[1]!.querySelectorAll('.nav-link')].map((a) => a.getAttribute('data-route'));
+    expect(editorRoutes).toEqual(['master', 'setups', 'instruments', 'midi-lists', 'arp-lists']);
+    expect(toolRoutes).toEqual(['import-export', 'diagnostics']);
+    expect(sections[1]!.querySelector('[data-route="diagnostics"]')?.textContent).toBe('Diagnostic');
+
+    const repoLink = document.querySelector<HTMLAnchorElement>('#repo-link')!;
+    expect(repoLink.target).toBe('_blank');
+    expect(repoLink.rel).toContain('noopener');
+    expect(repoLink.rel).toContain('noreferrer');
+
+    const unitSelect = document.querySelector<HTMLSelectElement>('#unit-id')!;
+    expect(unitSelect.options).toHaveLength(129);
+    expect(unitSelect.options[0]?.textContent).toBe('Any unit');
+    expect(unitSelect.options[1]?.textContent).toBe('0');
+    expect(unitSelect.options[128]?.textContent).toBe('127');
+
+    const masterUnitId = document.querySelector<HTMLInputElement>('#master-MP2')!;
+    expect(masterUnitId.min).toBe('0');
+    expect(masterUnitId.max).toBe('127');
+
+    controller.close();
+  });
+
+  it('toggles Connect/Disconnect in the header and updates the Diagnostic page', async () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    const connectBtn = document.querySelector<HTMLButtonElement>('#connect')!;
+    const diagnosticPage = document.querySelector<HTMLElement>('section.capture')!;
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.disabled).toBe(false);
+    expect(diagnosticPage.querySelector('h1')?.textContent).toBe('Diagnostic');
+    expect(diagnosticPage.querySelector('#diagnostics-capture-input')).toBeNull();
+    expect(diagnosticPage.querySelector('#diagnostics-capture-output')).toBeNull();
+    expect(diagnosticPage.querySelector('#diagnostics-capture-unit-id')).toBeNull();
+    expect(diagnosticPage.dataset.connected).toBe('false');
+    expect(diagnosticPage.textContent).toContain('Use Connect in the top bar');
+
+    const prepareBtn = [...diagnosticPage.querySelectorAll('button')].find((b) => b.textContent === 'Prepare backup')!;
+    expect(prepareBtn.disabled).toBe(true);
+
+    connectBtn.click();
+    await vi.waitFor(() => expect(controller.snapshot.transportState).toBe('ready'));
+    expect(connectBtn.textContent).toBe('Disconnect');
+    expect(connectBtn.disabled).toBe(false);
+    expect(diagnosticPage.dataset.connected).toBe('true');
+    expect(prepareBtn.disabled).toBe(false);
+
+    connectBtn.click();
+    expect(controller.snapshot.transportState).toBe('idle');
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.disabled).toBe(false);
+    expect(diagnosticPage.dataset.connected).toBe('false');
+    expect(prepareBtn.disabled).toBe(true);
+
+    // Reconnecting after disconnect works cleanly
+    connectBtn.click();
+    await vi.waitFor(() => expect(controller.snapshot.transportState).toBe('ready'));
+    expect(connectBtn.textContent).toBe('Disconnect');
+
+    controller.close();
+  });
 });

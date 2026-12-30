@@ -616,9 +616,9 @@ describe('port persistence', () => {
     t.close();
   });
 
-  it('rejects wildcard and out-of-range values as explicit unit selections', () => {
+  it('rejects negative and out-of-range values as explicit unit selections', () => {
     const t = new WebMidiTransport({ environment: fakeEnvironment(undefined) });
-    expect(() => t.selectUnitId(0)).toThrow(RangeError);
+    expect(() => t.selectUnitId(-1)).toThrow(RangeError);
     expect(() => t.selectUnitId(0x80)).toThrow(RangeError);
     t.close();
   });

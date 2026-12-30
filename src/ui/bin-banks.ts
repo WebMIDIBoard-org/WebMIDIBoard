@@ -111,10 +111,10 @@ const busyText =
 const disconnectedText =
   'Connect to the unit to edit and save bins, or to select Setups.';
 const noSnapshotText =
-  'No memory snapshot yet — read the unit (Hardware verification → Read all) to map its bins.';
+  'No memory snapshot yet — read the unit (Diagnostic → Read unit) to map its bins.';
 const undecodableText =
   "The last read could not be decoded, so bins cannot be edited. Check the unit's memory on the " +
-    'Hardware verification page.';
+    'Diagnostic page.';
 
 /** The one-line status text for the editor; the pure core of the panel. */
 export function binEditorStatusText(input: BinEditorStatusInput): string {

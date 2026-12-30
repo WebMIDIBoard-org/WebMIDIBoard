@@ -224,9 +224,9 @@ export class MockBoardTransport implements MidiTransport {
   }
 
   selectUnitId(unitId: number | null): void {
-    if (unitId !== null && (!Number.isInteger(unitId) || unitId < 1 || unitId > 0x7f)) {
+    if (unitId !== null && (!Number.isInteger(unitId) || unitId < 0 || unitId > 0x7f)) {
       throw new RangeError(
-        'MockBoardTransport: unit ID must be null (Any unit) or an integer from 1 to 127',
+        'MockBoardTransport: unit ID must be null (Any unit) or an integer from 0 to 127',
       );
     }
     this.requestedUnitId = unitId;
@@ -265,6 +265,14 @@ export class MockBoardTransport implements MidiTransport {
     return () => {
       this.portListeners.delete(callback);
     };
+  }
+
+  /** Disconnect active ports and return to `idle` so `connect()` can be used again. */
+  disconnect(): void {
+    if (this.current === 'closed' || this.current === 'idle') return;
+    this.inputPortSelected = false;
+    this.outputPortSelected = false;
+    this.setState('idle');
   }
 
   close(): void {

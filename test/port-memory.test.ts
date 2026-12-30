@@ -98,7 +98,9 @@ describe('localStoragePortMemory()', () => {
       outputId: null,
       unitId: null,
     });
-    store.set(PORT_MEMORY_KEY, JSON.stringify({ inputId: null, outputId: null, unitId: 0 }));
+    store.set(PORT_MEMORY_KEY, JSON.stringify({ inputId: null, outputId: null, unitId: -1 }));
+    expect(localStoragePortMemory().load()).toBeNull();
+    store.set(PORT_MEMORY_KEY, JSON.stringify({ inputId: null, outputId: null, unitId: 128 }));
     expect(localStoragePortMemory().load()).toBeNull();
   });
 

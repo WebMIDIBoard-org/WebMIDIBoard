@@ -9,8 +9,10 @@ describe('capture page unit selection', () => {
     const page = createCapturePage(transport, { isMock: true, controller });
     const unitSelect = page.querySelector<HTMLSelectElement>('[aria-label="SysEx Unit ID"]')!;
 
-    expect(unitSelect.options).toHaveLength(128);
+    expect(unitSelect.options).toHaveLength(129);
     expect(unitSelect.options[0]?.textContent).toBe('Any unit (wildcard)');
+    expect(unitSelect.options[1]?.textContent).toBe('0');
+    expect(unitSelect.options[128]?.textContent).toBe('127');
     expect(unitSelect.value).toBe('');
     expect(unitSelect.disabled).toBe(false);
 
