@@ -1,6 +1,7 @@
 // Parameter controls, built once and updated in place so keyboard focus survives.
 import type { Descriptor } from '../../schema/descriptor';
 import { descriptorToControl } from '../forms';
+import { createTapTempoButton } from '../tap-tempo';
 import { h, setChoices } from './dom';
 
 export interface Field {
@@ -118,6 +119,8 @@ export function tempoField(descriptor: Descriptor, prefix: string, onChange: (va
   const cpb = selectField(`${prefix}-tempo-cpb`, external.label,
     choices(external.min, external.max), onChange);
   const bpm = sliderField(`${prefix}-tempo-bpm`, fixed.label, fixed.min, fixed.max, onChange);
+  const tap = createTapTempoButton(onChange);
+  (bpm.element.querySelector('.field-control') as HTMLElement | null)?.append(tap);
 
   const element = h('fieldset', { class: 'field-group' }, source.element, front.element, cpb.element, bpm.element);
 

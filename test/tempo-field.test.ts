@@ -73,7 +73,7 @@ describe('tempoField', () => {
     expect(bpmRow.hidden).toBe(true);
   });
 
-  it('syncs fixed rates to the bpm entry and hides the others', () => {
+  it('syncs fixed rates to the bpm entry and shows the tap button', () => {
     const { field } = mount();
     field.set(120);
     const source = select(field.element, 'setup-tempo-source');
@@ -84,6 +84,7 @@ describe('tempoField', () => {
     expect(row(field.element, 'setup-tempo-cpb').hidden).toBe(true);
     expect(bpmRow.hidden).toBe(false);
     expect(number.value).toBe('120');
+    expect(bpmRow.querySelector('.tap-tempo')).not.toBeNull();
     expect(number.min).toBe('40');
     expect(number.max).toBe('999');
   });
