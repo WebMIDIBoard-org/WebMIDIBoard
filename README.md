@@ -24,6 +24,8 @@ specific ID (`$01`–`$7F`) to choose one MIDIBoard when multiple units share th
 same MIDI path. The app remembers the unit ID with the port choices for this
 site. Because `$00` is the wildcard, a board configured as `$00` cannot be
 uniquely targeted; assign it a nonzero ID to distinguish it from other units.
+The header stays on **Connect** while the app is requesting access or probing;
+it shows **Disconnect** only after a MIDIBoard confirms its connection.
 
 You can leave the unit's physical **Memory Protect** switch ON for read-only use; it does not stop the app from reading the unit.
 

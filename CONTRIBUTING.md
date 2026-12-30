@@ -60,6 +60,8 @@ flags. Destination tests cover logical CC offsets and special values.
 Setup tempo boundaries are also covered.
 WebMIDI transport tests cover wildcard and selected-unit probes, while port
 memory tests verify the selected unit ID persists alongside the port pair.
+App-shell tests cover the Connect/Disconnect label before and after a confirmed
+connection, including the available recovery action after device loss.
 Record and full-memory codec tests cover record lengths, stored bytes, round
 trips, bin-bank assignments, checksum handling and unchanged-byte preservation.
 Offline editor tests create a checksummed starter image, save each editor model

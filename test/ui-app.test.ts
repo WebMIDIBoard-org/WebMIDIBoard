@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp } from '../src/ui/app';
 import { createDemoImage } from '../src/ui/demo-memory';
 import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
+import type { CaptureTransport } from '../src/ui/diagnostics/capture';
+import type { MidiTransportState } from '../src/transport';
 
 describe('application shell', () => {
   const windowListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
@@ -191,5 +193,70 @@ describe('application shell', () => {
 
     controller.close();
     window.history.replaceState(null, '', '#/');
+  });
+
+  it('keeps the header button as Connect until a device is actively connected (ready)', async () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    let state: MidiTransportState = 'idle';
+    const stateListeners = new Set<(s: MidiTransportState) => void>();
+    const setState = (next: MidiTransportState) => {
+      state = next;
+      for (const listener of stateListeners) listener(next);
+    };
+    const transport: CaptureTransport = {
+      get state() { return state; },
+      get unitId() { return state === 'ready' ? 0x10 : null; },
+      get selectedUnitId() { return null; },
+      get selectedInputId() { return null; },
+      get selectedOutputId() { return null; },
+      listInputPorts: () => [],
+      listOutputPorts: () => [],
+      selectInput: () => {},
+      selectOutput: () => {},
+      selectUnitId: () => {},
+      async connect() { setState('awaiting-ports'); },
+      disconnect() { setState('idle'); },
+      send: () => {},
+      onMessage: () => () => {},
+      onState: (cb) => { stateListeners.add(cb); return () => stateListeners.delete(cb); },
+      onPorts: () => () => {},
+      close: () => { setState('closed'); },
+    };
+    const controller = new CaptureController(transport, { isMock: false });
+    startApp(document.body, transport, controller, true);
+
+    const connectBtn = document.querySelector<HTMLButtonElement>('#connect')!;
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.dataset.state).toBe('disconnected');
+
+    // Clicking Connect when no device is connected transitions to awaiting-ports;
+    // button must stay Connect (not Disconnect).
+    connectBtn.click();
+    await vi.waitFor(() => expect(controller.snapshot.transportState).toBe('awaiting-ports'));
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.dataset.state).toBe('disconnected');
+
+    // Probing without a confirmed device still keeps the button as Connect.
+    setState('probing');
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.dataset.state).toBe('disconnected');
+
+    // Only once the device is actively connected (ready) does it toggle to Disconnect.
+    setState('ready');
+    expect(connectBtn.textContent).toBe('Disconnect');
+    expect(connectBtn.dataset.state).toBe('connected');
+    expect(connectBtn.disabled).toBe(false);
+
+    // If the device is lost, it toggles back to Connect.
+    setState('device-lost');
+    expect(connectBtn.textContent).toBe('Connect');
+    expect(connectBtn.dataset.state).toBe('disconnected');
+    expect(connectBtn.disabled).toBe(false);
+    connectBtn.click();
+    await vi.waitFor(() => expect(controller.snapshot.transportState).toBe('idle'));
+    expect(connectBtn.textContent).toBe('Connect');
+
+    controller.close();
   });
 });

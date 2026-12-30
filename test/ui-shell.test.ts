@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SHELL_NAVIGATION,
+  isShellConnected,
   isShellSessionActive,
   shellConnectionStatus,
   shellNavigationGuard,
@@ -31,6 +32,13 @@ describe('UI shell navigation', () => {
     expect(isShellSessionActive('probing')).toBe(true);
     expect(isShellSessionActive('ready')).toBe(true);
     expect(isShellSessionActive('device-lost')).toBe(true);
+  });
+
+  it('only considers a ready device connected for the button label', () => {
+    expect(isShellConnected('awaiting-ports')).toBe(false);
+    expect(isShellConnected('probing')).toBe(false);
+    expect(isShellConnected('ready')).toBe(true);
+    expect(isShellConnected('device-lost')).toBe(false);
   });
 
   it('defaults unknown hashes to Master Parameters', () => {
