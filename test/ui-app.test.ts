@@ -1,11 +1,27 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp } from '../src/ui/app';
 import { createDemoImage } from '../src/ui/demo-memory';
 import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
 
 describe('application shell', () => {
+  const windowListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
+  const origAddEventListener = window.addEventListener.bind(window);
+
+  beforeEach(() => {
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (listener) windowListeners.push([type, listener]);
+      origAddEventListener(type, listener, options);
+    });
+  });
+
+  afterEach(() => {
+    for (const [type, listener] of windowListeners.splice(0)) {
+      window.removeEventListener(type, listener);
+    }
+    vi.restoreAllMocks();
+  });
   it('stages, writes, undoes and redoes from the top bar', async () => {
     const html = readFileSync('index.html', 'utf8');
     document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
@@ -114,5 +130,66 @@ describe('application shell', () => {
     expect(connectBtn.textContent).toBe('Disconnect');
 
     controller.close();
+  });
+
+  it('guards hash navigation when a page has unsaved drafts', async () => {
+    window.history.replaceState(null, '', '#/');
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+    await controller.connect();
+    await controller.readAll();
+
+    const masterLink = document.querySelector<HTMLAnchorElement>('.nav-link[data-route="master"]')!;
+    const masterPage = document.querySelector<HTMLElement>('#workspace > section')!;
+    const setupsPage = document.querySelectorAll<HTMLElement>('#workspace > section')[1]!;
+    const unitIdInput = document.querySelector<HTMLInputElement>('#master-MP2')!;
+    const dialog = document.querySelector<HTMLDialogElement>('#confirm-dialog')!;
+
+    const originalValue = unitIdInput.value;
+    unitIdInput.value = '25';
+    unitIdInput.dispatchEvent(new Event('change'));
+    expect(masterLink.dataset.dirty).toBe('true');
+
+    // Attempt navigation with unsaved edits -> rejected and URL restored while prompting
+    window.location.hash = '#/setups';
+    await vi.waitFor(() => expect(dialog.hasAttribute('open') || dialog.open).toBe(true));
+    expect(window.location.hash).toBe('#/');
+    expect(document.body.dataset.route).toBe('master');
+    expect(masterPage.hidden).toBe(false);
+    expect(setupsPage.hidden).toBe(true);
+
+    // Cancelling keeps the draft dirty and values intact
+    dialog.returnValue = 'cancel';
+    dialog.dispatchEvent(new Event('close'));
+    dialog.removeAttribute('open');
+    await Promise.resolve();
+    expect(window.location.hash).toBe('#/');
+    expect(document.body.dataset.route).toBe('master');
+    expect(masterPage.hidden).toBe(false);
+    expect(masterLink.dataset.dirty).toBe('true');
+    expect(unitIdInput.value).toBe('25');
+
+    // Confirming discard clears drafts and completes navigation
+    window.location.hash = '#/setups';
+    await vi.waitFor(() => expect(dialog.hasAttribute('open') || dialog.open).toBe(true));
+    dialog.returnValue = 'confirm';
+    dialog.dispatchEvent(new Event('close'));
+    dialog.removeAttribute('open');
+    await vi.waitFor(() => expect(document.body.dataset.route).toBe('setups'));
+    expect(window.location.hash).toBe('#/setups');
+    expect(masterPage.hidden).toBe(true);
+    expect(setupsPage.hidden).toBe(false);
+    expect(masterLink.dataset.dirty).toBe('false');
+
+    // Returning to Master shows the original value rather than the discarded draft
+    window.location.hash = '#/';
+    await vi.waitFor(() => expect(document.body.dataset.route).toBe('master'));
+    expect(unitIdInput.value).toBe(originalValue);
+
+    controller.close();
+    window.history.replaceState(null, '', '#/');
   });
 });

@@ -43,6 +43,7 @@ export interface RecordPage<T> {
   report(text: string, tone?: Tone): void;
   refresh(): void;
   isDirty(): boolean;
+  clearDrafts(): void;
 }
 
 export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>): RecordPage<T> {
@@ -146,5 +147,10 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
     },
     report(text, tone = 'success') { status = { text, tone }; refresh(); },
     isDirty: () => drafts.dirtyDrafts().length > 0,
+    clearDrafts() {
+      drafts.clear();
+      status = { text: '', tone: 'success' };
+      refresh();
+    },
   };
 }

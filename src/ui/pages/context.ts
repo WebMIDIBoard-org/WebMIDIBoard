@@ -13,6 +13,7 @@ export interface PageContext {
 export interface Page {
   readonly element: HTMLElement;
   isDirty(): boolean;
+  clearDrafts(): void;
 }
 
 export interface MemoryView { readonly memory: DeviceMemory | null; readonly problem: string | null }
