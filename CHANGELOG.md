@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Show note names on every piano roll key (#109) and slot numbers above the
+  note list roll (#110).
+- Shade note bars by velocity and edit velocity on the roll by double-clicking
+  a note (#111).
+- Limit the piano rolls to A0–C8.
 - Keep the Connect button available until the MIDIBoard confirms its connection (#123).
 - Replace the starter page with the production editor interface: a top bar with
   MIDI ports, SysEx unit ID, connection status, undo, redo and immediate or
