@@ -1,9 +1,12 @@
 // MIDI Lists and Arp Note Lists on one page (#120). Each type keeps its own panel,
 // with its own list selection and drafts.
-import { h } from '../components/dom';
+import { createBrowserDialog } from '../components/browser-dialog';
+import { button, h } from '../components/dom';
 import type { ListMode } from '../shell';
 import { createArpListsPage } from './arp-lists';
+import { memoryView } from './context';
 import type { Page, PageContext } from './context';
+import { buildListsBrowserRows, LISTS_BROWSER_COLUMNS } from '../browsers';
 import { createMidiListsPage } from './midi-lists';
 
 export interface ListsPage extends Page {
@@ -29,9 +32,15 @@ export function createListsPage(ctx: PageContext): ListsPage {
   });
   const selector = h('fieldset', { class: 'segmented' }, h('legend', {}, 'List type'),
     ...MODES.map((entry, i) => h('label', {}, radios[i], h('span', {}, entry.label))));
+  const browser = createBrowserDialog('Lists browser', LISTS_BROWSER_COLUMNS);
+  const browseButton = button('Lists browser', () => {
+    const { memory } = memoryView(ctx.controller.snapshot.raw);
+    if (memory) browser.open(buildListsBrowserRows(memory));
+  });
+  browseButton.disabled = memoryView(ctx.controller.snapshot.raw).memory === null;
   const element = h('section', { class: 'page' },
-    h('header', { class: 'page-header' }, h('h1', {}, 'Lists'), selector),
-    panels.midi.element, panels.arp.element);
+    h('header', { class: 'page-header' }, h('h1', {}, 'Lists'), h('span', { class: 'row' }, selector, browseButton)),
+    panels.midi.element, panels.arp.element, browser.element);
 
   function show(): void {
     MODES.forEach((entry, i) => {
@@ -60,7 +69,10 @@ export function createListsPage(ctx: PageContext): ListsPage {
     panels[mode].shown?.();
   }
 
-  ctx.controller.onChange(snapshot => { selector.disabled = snapshot.busy; });
+  ctx.controller.onChange(snapshot => {
+    selector.disabled = snapshot.busy;
+    browseButton.disabled = memoryView(snapshot.raw).memory === null;
+  });
   show();
 
   return {
@@ -73,6 +85,9 @@ export function createListsPage(ctx: PageContext): ListsPage {
       panels.arp.clearDrafts();
     },
     shown: () => panels[mode].shown?.(),
-    hidden: () => panels[mode].hidden?.(),
+    hidden() {
+      browser.close();
+      panels[mode].hidden?.();
+    },
   };
 }

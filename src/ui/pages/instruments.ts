@@ -1,13 +1,15 @@
 import type { Bank, Instrument } from '../../model/models';
 import { findDescriptor } from '../../schema/descriptor';
 import { INSTRUMENT_DESCRIPTORS } from '../../schema/instrument-b';
+import { createBrowserDialog } from '../components/browser-dialog';
 import { button, createModule, h, selectBox } from '../components/dom';
 import { paramField } from '../components/fields';
 import type { Field } from '../components/fields';
 import { INSTRUMENT_LABELS } from '../components/labels';
 import { affectedInstrumentSetups, buildInstrumentPickerOptions, firstUnreferencedInstrument,
   instrumentDraftKey, instrumentParameterErrors, updateInstrumentParameter } from '../instrument-editor';
-import { savedText } from './context';
+import { memoryView, savedText } from './context';
+import { buildInstrumentsBrowserRows, INSTRUMENTS_BROWSER_COLUMNS } from '../browsers';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 
@@ -61,7 +63,13 @@ export function createInstrumentsPage(ctx: PageContext): Page {
 
   const saveNew = button('Save as new number', () => void onSaveNew());
   const saveOver = button('Save Instrument', () => void onSaveOver(), 'primary');
-  page.frame.actions.append(bankSelect, numberSelect, page.reload, page.discard, saveNew, saveOver);
+  const browser = createBrowserDialog('Instruments browser', INSTRUMENTS_BROWSER_COLUMNS);
+  const browseButton = button('Instruments browser', () => {
+    const { memory } = memoryView(ctx.controller.snapshot.raw);
+    if (memory) browser.open(buildInstrumentsBrowserRows(memory));
+  });
+  page.frame.actions.append(bankSelect, numberSelect, browseButton, page.reload, page.discard, saveNew, saveOver);
+  page.frame.element.append(browser.element);
 
   const usage = h('p', { class: 'hint' });
   page.frame.message.after(usage);
@@ -118,7 +126,11 @@ export function createInstrumentsPage(ctx: PageContext): Page {
     page.report(savedText(ctx.controller.snapshot, 'Instrument saved.'));
   }
 
-  ctx.controller.onChange(page.refresh);
+  const syncBrowser = (): void => {
+    browseButton.disabled = memoryView(ctx.controller.snapshot.raw).memory === null;
+  };
+  ctx.controller.onChange(() => { syncBrowser(); page.refresh(); });
   page.refresh();
-  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts };
+  syncBrowser();
+  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts, hidden: () => browser.close() };
 }

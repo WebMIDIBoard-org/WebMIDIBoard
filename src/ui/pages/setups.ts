@@ -1,6 +1,7 @@
 import type { Bank, Setup, SetupItem } from '../../model/models';
 import { findDescriptor } from '../../schema/descriptor';
 import { SETUP_DESCRIPTORS } from '../../schema/setup';
+import { createBrowserDialog } from '../components/browser-dialog';
 import { button, createModule, h, selectBox, setChoices } from '../components/dom';
 import { paramField, tempoField } from '../components/fields';
 import type { Field } from '../components/fields';
@@ -9,7 +10,8 @@ import { createSplitKeyboard } from '../components/split-keyboard';
 import { openArpPreview } from '../piano-roll/dialogs';
 import { addSetupItem, buildSetupSlotViews, deleteSetupItem, setupParameterErrors,
   splitPreview, updateSetupParameter } from '../setup-editor';
-import { savedText } from './context';
+import { memoryView, savedText } from './context';
+import { buildSetupsBrowserRows, SETUPS_BROWSER_COLUMNS } from '../browsers';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 import { moveSetupItem } from './setup-order';
@@ -111,7 +113,13 @@ export function createSetupsPage(ctx: PageContext): Page {
   });
 
   const save = button('Save Setup', () => void onSave(), 'primary');
-  page.frame.actions.append(picker, page.reload, page.discard, save);
+  const browser = createBrowserDialog('Setups browser', SETUPS_BROWSER_COLUMNS);
+  const browseButton = button('Setups browser', () => {
+    const { memory } = memoryView(ctx.controller.snapshot.raw);
+    if (memory) browser.open(buildSetupsBrowserRows(memory));
+  });
+  page.frame.actions.append(picker, browseButton, page.reload, page.discard, save);
+  page.frame.element.append(browser.element);
 
   let dragFrom: number | null = null;
   const items = createModule('Items', 'full');
@@ -210,7 +218,11 @@ export function createSetupsPage(ctx: PageContext): Page {
     page.report(savedText(ctx.controller.snapshot, 'Setup saved.'));
   }
 
-  ctx.controller.onChange(page.refresh);
+  const syncBrowser = (): void => {
+    browseButton.disabled = memoryView(ctx.controller.snapshot.raw).memory === null;
+  };
+  ctx.controller.onChange(() => { syncBrowser(); page.refresh(); });
   page.refresh();
-  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts };
+  syncBrowser();
+  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts, hidden: () => browser.close() };
 }
