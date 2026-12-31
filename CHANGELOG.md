@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Upgrade the Undo and Redo toolbar buttons to split buttons with history
+  dropdowns, cumulative hover previews, and batch undo/redo (#104).
 - Combine the MIDI List and Arp Note List pages into one Lists page (#120).
 - Show the piano roll directly for Arp Note Lists and move the slot editor into
   a pop-up (#112).
