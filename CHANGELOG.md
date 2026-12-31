@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Combine the MIDI List and Arp Note List pages into one Lists page (#120).
+- Show the piano roll directly for Arp Note Lists and move the slot editor into
+  a pop-up (#112).
+- Edit MIDI List message bytes in a two-column table (#113).
+- Combine the arpeggiator and note shift cards on the Setups page (#118).
+- Add an 88-key keyboard split display with draggable split handles (#103).
+- Remove the per-bin Select buttons from the bin bank editor (#115).
 - Show note names on every piano roll key (#109) and slot numbers above the
   note list roll (#110).
 - Shade note bars by velocity and edit velocity on the roll by double-clicking
