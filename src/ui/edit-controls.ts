@@ -6,8 +6,8 @@ export interface EditControlsController {
   setWriteImmediately(enabled: boolean): void;
   writePendingChanges(): Promise<boolean>;
   discardPendingChanges(): void;
-  undo(): Promise<boolean>;
-  redo(): Promise<boolean>;
+  undo(steps?: number): Promise<boolean>;
+  redo(steps?: number): Promise<boolean>;
 }
 
 export function createEditControls(controller: EditControlsController): HTMLElement {

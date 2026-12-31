@@ -168,6 +168,8 @@ export interface CaptureSnapshot {
   readonly canWriteChanges: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  readonly undoHistory: readonly string[];
+  readonly redoHistory: readonly string[];
   /**
    * `true` when `raw` was read from the unit the selected ports currently
    * connect to — `false` after a port change, a device loss, or a re-probe
@@ -235,6 +237,7 @@ export class CaptureController {
   private pendingDeviceKey: string | null = null;
   private historyImages: Uint8Array[] = [];
   private historyRanges: Array<TargetRange | undefined> = [];
+  private historyLabels: string[] = [];
   private historyIndex = -1;
   private historyDeviceKey: string | null = null;
   private historyMasterIdChangeConfirmed = false;
@@ -320,14 +323,14 @@ export class CaptureController {
   }
 
   /** Apply a reviewed record import to the current offline image as one undoable edit. */
-  applyOfflineImage(image: Uint8Array): boolean {
+  applyOfflineImage(image: Uint8Array, label = 'Import record'): boolean {
     if (this.busy || this.offlineImage === null) return false;
     const copy = Uint8Array.from(image);
     decodeDeviceMemory(copy);
     if (sameImage(copy, this.offlineImage)) return true;
     this.offlineImage = copy;
     this.lastError = null;
-    this.recordEdit(copy, false);
+    this.recordEdit(copy, false, undefined, label);
     this.emit();
     return true;
   }
@@ -420,6 +423,15 @@ export class CaptureController {
         (this.offlineImage !== null || !this.writeImmediately || state === 'ready') && !this.busy,
       canRedo: this.historyIndex >= 0 && this.historyIndex < this.historyImages.length - 1 &&
         historyAvailable && (this.offlineImage !== null || !this.writeImmediately || state === 'ready') && !this.busy,
+      undoHistory: historyAvailable && this.historyIndex > 0
+        ? Array.from({ length: this.historyIndex }, (_, i) => this.historyLabels[this.historyIndex - i] ?? 'Edit')
+        : [],
+      redoHistory: historyAvailable && this.historyIndex >= 0 && this.historyIndex < this.historyImages.length - 1
+        ? Array.from(
+          { length: this.historyImages.length - 1 - this.historyIndex },
+          (_, i) => this.historyLabels[this.historyIndex + 1 + i] ?? 'Edit',
+        )
+        : [],
       hexView: this.hexText,
       comparison: this.comparison,
       comparisonText: this.comparison ? comparisonReport(this.lastReads) : '',
@@ -470,12 +482,14 @@ export class CaptureController {
     this.emit();
   }
 
-  async undo(): Promise<boolean> {
-    return this.moveHistory(-1);
+  async undo(steps = 1): Promise<boolean> {
+    if (!Number.isInteger(steps) || steps < 1) return false;
+    return this.moveHistory(-steps);
   }
 
-  async redo(): Promise<boolean> {
-    return this.moveHistory(1);
+  async redo(steps = 1): Promise<boolean> {
+    if (!Number.isInteger(steps) || steps < 1) return false;
+    return this.moveHistory(steps);
   }
 
   /**
@@ -726,7 +740,7 @@ export class CaptureController {
         setups: memory.setups.map(candidate =>
           candidate.number === setup.number ? setup : candidate),
       }, original);
-      await this.commitEditedImage(next, false, this.targetRange('setup', setup.number));
+      await this.commitEditedImage(next, false, this.targetRange('setup', setup.number), `Setup ${setup.number}`);
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -764,6 +778,7 @@ export class CaptureController {
         next,
         false,
         this.targetRange('instrument', instrument.number, instrument.bank),
+        `Instrument ${instrument.bank === 'aux' ? 'Aux ' : ''}${instrument.number}`,
       );
       return true;
     } catch (error) {
@@ -794,7 +809,7 @@ export class CaptureController {
         ...memory,
         binBanks: binBanks.map(bank => ({ number: bank.number, setups: [...bank.setups] })),
       }, original);
-      await this.commitEditedImage(next);
+      await this.commitEditedImage(next, false, undefined, 'Bin banks');
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -837,6 +852,7 @@ export class CaptureController {
         next,
         false,
         this.offlineImage === null ? this.targetRange('list', list.number, list.bank) : undefined,
+        `MIDI List ${list.bank === 'aux' ? 'Aux ' : ''}${list.number}`,
       );
       return true;
     } catch (error) {
@@ -874,6 +890,7 @@ export class CaptureController {
         next,
         false,
         this.offlineImage === null ? this.targetRange('list', list.number, list.bank) : undefined,
+        `Arp List ${list.bank === 'aux' ? 'Aux ' : ''}${list.number}`,
       );
       return true;
     } catch (error) {
@@ -920,6 +937,7 @@ export class CaptureController {
         next,
         confirmedIdChange,
         changesId ? undefined : this.targetRange('master', 1),
+        'Master Parameters',
       );
       this.historyMasterIdChangeConfirmed ||= changesId && confirmedIdChange;
       return true;
@@ -1382,6 +1400,7 @@ export class CaptureController {
     next: Uint8Array,
     confirmedIdChange = false,
     targetRange?: TargetRange,
+    label = 'Edit',
   ): Promise<void> {
     const original = this.workingImage;
     if (original === null) throw new RangeError('Read the device before saving.');
@@ -1389,7 +1408,7 @@ export class CaptureController {
 
     if (this.offlineImage !== null) {
       this.offlineImage = Uint8Array.from(next);
-      this.recordEdit(next, confirmedIdChange, targetRange);
+      this.recordEdit(next, confirmedIdChange, targetRange, label);
       return;
     }
 
@@ -1412,7 +1431,7 @@ export class CaptureController {
       this.pendingImage = Uint8Array.from(next);
       this.pendingMasterIdChangeConfirmed ||= hasConfirmedIdChange;
     }
-    this.recordEdit(next, confirmedIdChange, targetRange);
+    this.recordEdit(next, confirmedIdChange, targetRange, label);
   }
 
   private async writeEditedImage(
@@ -1498,17 +1517,21 @@ export class CaptureController {
     image: Uint8Array,
     confirmedIdChange: boolean,
     targetRange?: TargetRange,
+    label = 'Edit',
   ): void {
     if (this.historyIndex < 0 && this.lastRaw !== null) {
       this.historyImages = [Uint8Array.from(this.lastRaw)];
       this.historyRanges = [undefined];
+      this.historyLabels = [''];
       this.historyIndex = 0;
       this.historyDeviceKey = activeDeviceKey(this.transport);
     }
     this.historyImages = this.historyImages.slice(0, this.historyIndex + 1);
     this.historyRanges = this.historyRanges.slice(0, this.historyIndex + 1);
+    this.historyLabels = this.historyLabels.slice(0, this.historyIndex + 1);
     this.historyImages.push(Uint8Array.from(image));
     this.historyRanges.push(targetRange);
+    this.historyLabels.push(label);
     this.historyIndex = this.historyImages.length - 1;
     this.historyMasterIdChangeConfirmed ||= confirmedIdChange;
   }
@@ -1519,16 +1542,31 @@ export class CaptureController {
     this.pendingMasterIdChangeConfirmed = false;
     this.historyImages = image ? [Uint8Array.from(image)] : [];
     this.historyRanges = image ? [undefined] : [];
+    this.historyLabels = image ? [''] : [];
     this.historyIndex = image ? 0 : -1;
     this.historyDeviceKey = image ? activeDeviceKey(this.transport) : null;
     this.historyMasterIdChangeConfirmed = false;
   }
 
-  private async moveHistory(direction: -1 | 1): Promise<boolean> {
-    if (this.busy) return false;
-    const nextIndex = this.historyIndex + direction;
+  private commonHistoryRange(fromIndex: number, toIndex: number): TargetRange | undefined {
+    const start = Math.min(fromIndex, toIndex) + 1;
+    const end = Math.max(fromIndex, toIndex);
+    const first = this.historyRanges[start];
+    if (!first) return undefined;
+    for (let i = start + 1; i <= end; i += 1) {
+      const range = this.historyRanges[i];
+      if (!range || range.address !== first.address || range.length !== first.length) {
+        return undefined;
+      }
+    }
+    return first;
+  }
+
+  private async moveHistory(delta: number): Promise<boolean> {
+    if (this.busy || !Number.isInteger(delta) || delta === 0) return false;
+    const nextIndex = this.historyIndex + delta;
     const target = this.historyImages[nextIndex];
-    if (!target || nextIndex < 0) return false;
+    if (!target || nextIndex < 0 || nextIndex >= this.historyImages.length) return false;
     if (this.offlineImage !== null) {
       this.offlineImage = Uint8Array.from(target);
       this.historyIndex = nextIndex;
@@ -1536,7 +1574,7 @@ export class CaptureController {
       this.emit();
       return true;
     }
-    const targetRange = this.historyRanges[direction < 0 ? this.historyIndex : nextIndex];
+    const targetRange = this.commonHistoryRange(this.historyIndex, nextIndex);
     try {
       this.assertEditDevice();
       if (this.writeImmediately) {
