@@ -395,15 +395,21 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
-  it('keeps the split keyboard, numeric fields and draft in step', async () => {
+  it('keeps the split keyboard, numeric fields and draft in step without split sliders', async () => {
     const { controller, page, root } = await open(createSetupsPage);
     const handle = (which: string): Element => root.querySelector(`[data-handle="${which}"]`)!;
-    change(root.querySelector<HTMLInputElement>('#setup-P1')!, '48');
-    change(root.querySelector<HTMLInputElement>('#setup-P2')!, '72');
+    const p1 = root.querySelector<HTMLInputElement>('#setup-P1')!;
+    const p2 = root.querySelector<HTMLInputElement>('#setup-P2')!;
+    expect(p1.closest('.field-control')?.querySelector('.slider')).toBeNull();
+    expect(p2.closest('.field-control')?.querySelector('.slider')).toBeNull();
+    change(p1, '48');
+    change(p2, '72');
     expect(handle('lower').getAttribute('aria-valuetext')).toBe('C3');
-    expect(root.querySelectorAll('.split-key[data-selected="true"]')).toHaveLength(24);
+    expect(root.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(27);
+    expect(root.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(24);
+    expect(root.querySelectorAll('.split-key[data-region="upper"]')).toHaveLength(37);
     handle('upper').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-    expect(root.querySelector<HTMLInputElement>('#setup-P2')!.value).toBe('73');
+    expect(p2.value).toBe('73');
     expect(page.isDirty()).toBe(true);
     controller.close();
   }, 20000);

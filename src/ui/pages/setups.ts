@@ -139,10 +139,11 @@ export function createSetupsPage(ctx: PageContext): Page {
   function addField(body: HTMLElement, id: string): void {
     const descriptor = findDescriptor(SETUP_DESCRIPTORS, id);
     const onChange = (value: number): void => page.edit(draft => updateSetupParameter(draft, id, value));
-    const format = id === 'P1' || id === 'P2' ? noteName
+    const isSplit = id === 'P1' || id === 'P2';
+    const format = isSplit ? noteName
       : /^P1[0-4]$/.test(id) ? (v: number) => v === 0 ? 'Physical' : 'Fixed' : undefined;
     const field = id === 'P26' ? tempoField(descriptor, 'setup', onChange)
-      : paramField(descriptor, 'setup', onChange, { format });
+      : paramField(descriptor, 'setup', onChange, { format, slider: !isSplit });
     fields.set(id, field);
     body.append(field.element);
   }

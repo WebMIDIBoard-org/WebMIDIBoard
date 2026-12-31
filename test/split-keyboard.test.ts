@@ -74,6 +74,21 @@ describe('split keyboard', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it('highlights Lower and Upper splits with matching bands and omits handle vertical bars', () => {
+    const { svg, handle } = setup();
+    expect(svg.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(27);
+    expect(svg.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(24);
+    expect(svg.querySelectorAll('.split-key[data-region="upper"]')).toHaveLength(37);
+    const lowerBand = svg.querySelector('.split-band[data-region="lower"]')!;
+    const upperBand = svg.querySelector('.split-band[data-region="upper"]')!;
+    expect(lowerBand.getAttribute('x')).toBe(String(PAD));
+    expect(lowerBand.getAttribute('width')).toBe(String(27 * SEMITONE));
+    expect(upperBand.getAttribute('x')).toBe(String(PAD + (72 - KEY_LOW) * SEMITONE));
+    expect(upperBand.getAttribute('width')).toBe(String(37 * SEMITONE));
+    expect(handle('lower').querySelector('line')).toBeNull();
+    expect(handle('upper').querySelector('line')).toBeNull();
+  });
+
   it('ignores input while disabled', () => {
     const { onChange, keyboard, svg, handle } = setup();
     keyboard.setDisabled(true);
