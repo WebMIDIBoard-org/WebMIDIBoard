@@ -75,8 +75,7 @@
           <li><a class="nav-link" data-route="master" aria-current="page">Master Parameters</a></li>
           <li><a class="nav-link" data-route="setups">Setups</a></li>
           <li><a class="nav-link" data-route="instruments">Instruments</a></li>
-          <li><a class="nav-link" data-route="midi-lists">MIDI Lists</a></li>
-          <li><a class="nav-link" data-route="arp-lists">Arp Note Lists</a></li>
+          <li><a class="nav-link" data-route="lists">Lists</a></li>
         </ul>
       </section>
       <section>
@@ -135,18 +134,6 @@
         <section id="arp-roll"></section>
         <form method="dialog" class="row">
           <button class="button" value="close">Close preview</button>
-        </form>
-      </section>
-    </dialog>
-
-    <dialog class="dialog" id="note-dialog" data-size="wide" aria-labelledby="note-title">
-      <section class="module-body">
-        <h2 id="note-title">Enter notes</h2>
-        <p id="note-count"></p>
-        <p class="hint">Click to add a note; click it again to remove it; double-click it to set velocity. Keyboard: up and down choose a pitch, Enter adds it, Backspace removes the last note, left and right pick a note and V sets its velocity.</p>
-        <section id="note-roll"></section>
-        <form method="dialog" class="row">
-          <button class="button" value="close" data-variant="primary">Done</button>
         </form>
       </section>
     </dialog>

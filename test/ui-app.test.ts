@@ -69,7 +69,7 @@ describe('application shell', () => {
     ]);
     const editorRoutes = [...sections[0]!.querySelectorAll('.nav-link')].map((a) => a.getAttribute('data-route'));
     const toolRoutes = [...sections[1]!.querySelectorAll('.nav-link')].map((a) => a.getAttribute('data-route'));
-    expect(editorRoutes).toEqual(['master', 'setups', 'instruments', 'midi-lists', 'arp-lists']);
+    expect(editorRoutes).toEqual(['master', 'setups', 'instruments', 'lists']);
     expect(toolRoutes).toEqual(['import-export', 'diagnostics']);
     expect(sections[1]!.querySelector('[data-route="diagnostics"]')?.textContent).toBe('Diagnostic');
 
@@ -88,6 +88,21 @@ describe('application shell', () => {
     expect(masterUnitId.min).toBe('0');
     expect(masterUnitId.max).toBe('127');
 
+    controller.close();
+  });
+
+  it('redirects a former list-page bookmark to the matching list type', () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    window.location.hash = '#/arp-lists';
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    expect(window.location.hash).toBe('#/lists');
+    expect(document.body.dataset.route).toBe('lists');
+    expect(document.querySelector<HTMLInputElement>('input[value="arp"]')!.checked).toBe(true);
+    window.location.hash = '#/';
     controller.close();
   });
 

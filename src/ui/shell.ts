@@ -1,6 +1,6 @@
 import type { MidiTransportState } from '../transport';
 
-export type ShellRoute = 'master' | 'setups' | 'instruments' | 'midi-lists' | 'arp-lists'
+export type ShellRoute = 'master' | 'setups' | 'instruments' | 'lists'
   | 'import-export' | 'diagnostics';
 
 export interface ShellNavigationItem {
@@ -13,14 +13,22 @@ export const SHELL_NAVIGATION: readonly ShellNavigationItem[] = [
   { route: 'master', href: '#/', label: 'Master Parameters' },
   { route: 'setups', href: '#/setups', label: 'Setups' },
   { route: 'instruments', href: '#/instruments', label: 'Instruments' },
-  { route: 'midi-lists', href: '#/midi-lists', label: 'MIDI Lists' },
-  { route: 'arp-lists', href: '#/arp-lists', label: 'Arp Note Lists' },
+  { route: 'lists', href: '#/lists', label: 'Lists' },
   { route: 'import-export', href: '#/import-export', label: 'Import/Export' },
   { route: 'diagnostics', href: '#/diagnostics', label: 'Diagnostic' },
 ];
 
+export type ListMode = 'midi' | 'arp';
+
+/** The list type named by a bookmark of one of the two former list pages, else null. */
+export function legacyListMode(hash: string): ListMode | null {
+  if (hash === '#/midi-lists') return 'midi';
+  return hash === '#/arp-lists' ? 'arp' : null;
+}
+
 export function shellRouteFromHash(hash: string): ShellRoute {
   if (hash === '#/backup') return 'import-export';
+  if (legacyListMode(hash)) return 'lists';
   return SHELL_NAVIGATION.find(item => item.href === hash)?.route ?? 'master';
 }
 

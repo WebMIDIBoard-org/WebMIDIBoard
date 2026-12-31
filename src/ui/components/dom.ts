@@ -59,7 +59,7 @@ export interface Frame {
   readonly emptyAction: HTMLButtonElement;
 }
 
-export function createFrame(title: string): Frame {
+export function createFrame(title: string, heading: 'h1' | 'h2' = 'h1'): Frame {
   const actions = h('span', { class: 'row' });
   const message = h('p', { class: 'message', role: 'status' });
   const body = h('section', { class: 'module-grid' });
@@ -67,7 +67,7 @@ export function createFrame(title: string): Frame {
   const emptyAction = h('button', { type: 'button', class: 'button', hidden: '' });
   const empty = h('section', { class: 'empty' }, h('h2', {}, 'Nothing to edit yet'), emptyText, emptyAction);
   const element = h('section', { class: 'page' },
-    h('header', { class: 'page-header' }, h('h1', {}, title), actions), message, empty, body);
+    h('header', { class: 'page-header' }, h(heading, {}, title), actions), message, empty, body);
   return {
     element, actions, message, body, emptyAction,
     setEmpty(text) {

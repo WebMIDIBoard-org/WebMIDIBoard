@@ -5,6 +5,8 @@ import { createDemoImage } from '../src/ui/demo-memory';
 import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
 import type { MidiList } from '../src/model/models';
 import { createArpListsPage } from '../src/ui/pages/arp-lists';
+import { createListsPage } from '../src/ui/pages/lists';
+import type { ListsPage } from '../src/ui/pages/lists';
 import type { Page, PageContext } from '../src/ui/pages/context';
 import { firstUnreferencedInstrument } from '../src/ui/instrument-editor';
 import { createInstrumentsPage } from '../src/ui/pages/instruments';
@@ -302,14 +304,6 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
-  it('styles a failed Program Change send as a failure', async () => {
-    const { controller, root } = await open(createMasterPage);
-    vi.spyOn(controller, 'sendProgramChange').mockImplementation(() => { throw new Error('send failed'); });
-    byLabel<HTMLButtonElement>(root, 'Bank 1, bin 2: Select on unit').click();
-    expect(root.querySelector('[role="status"]')?.getAttribute('data-tone')).toBe('danger');
-    controller.close();
-  }, 20000);
-
   it('warns when Save as new number discards a dirty target draft', async () => {
     const confirm = vi.fn(async (_prompt: Parameters<PageContext['confirm']>[0]) => false);
     const { controller, root } = await open(createInstrumentsPage, confirm);
@@ -324,12 +318,93 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
-  it('selects a bin Setup on the unit without writing', async () => {
+  it('renders no Select buttons in the bin editor', async () => {
     const { controller, root } = await open(createMasterPage);
-    const before = Uint8Array.from(controller.snapshot.raw!);
-    byLabel<HTMLButtonElement>(root, 'Bank 1, bin 2: Select on unit').click();
-    expect(root.querySelector('#bin-bank-status')!.textContent).toContain('to select Setup 2.');
-    expect(controller.snapshot.raw).toEqual(before);
+    expect(byText(root, 'Select')).toBeUndefined();
+    expect(root.querySelectorAll('.bin-grid select')).toHaveLength(30);
+    controller.close();
+  }, 20000);
+
+  it('switches list type, showing one panel at a time', async () => {
+    const { controller, page, root } = await open(createListsPage);
+    const panels = (): boolean[] => [...root.querySelectorAll<HTMLElement>(':scope > .page')].map(p => p.hidden === true);
+    expect(panels()).toEqual([false, true]);
+    await (page as ListsPage).setMode('arp');
+    expect(panels()).toEqual([true, false]);
+    expect(root.querySelector<HTMLInputElement>('input[value="arp"]')!.checked).toBe(true);
+    controller.close();
+  }, 20000);
+
+  it('keeps unsaved list edits unless the switch is confirmed', async () => {
+    const confirm = vi.fn(async (_prompt: Parameters<PageContext['confirm']>[0]) => false);
+    const { controller, page } = await open(createListsPage, confirm);
+    const lists = page as ListsPage;
+    await lists.setMode('arp');
+    change(byLabel<HTMLSelectElement>(page.element, 'Note 1'), '60');
+    await lists.setMode('midi');
+    expect(lists.mode()).toBe('arp');
+    expect(lists.isDirty()).toBe(true);
+    confirm.mockResolvedValue(true);
+    await lists.setMode('midi');
+    expect(lists.mode()).toBe('midi');
+    expect(lists.isDirty()).toBe(false);
+    controller.close();
+  }, 20000);
+
+  it('shows the arp piano roll at once and keeps the slot pop-up in step', async () => {
+    const { controller, root } = await open(createArpListsPage);
+    const roll = root.querySelector('.pianoroll')!;
+    const bars = (): string[] => [...roll.querySelectorAll('.pianoroll-note')].map(n => n.textContent!);
+    expect(roll.closest('dialog')).toBeNull();
+    const dialog = root.querySelector<HTMLDialogElement>('#arp-slot-dialog')!;
+    expect(dialog.open).toBe(false);
+    byText(root, 'Edit note slots').click();
+    expect(dialog.open).toBe(true);
+    // Pop-up to roll.
+    change(byLabel<HTMLSelectElement>(root, 'Note 1'), '60');
+    expect(bars()[0]).toBe('C4');
+    // Roll to pop-up.
+    roll.querySelector('.pianoroll-viewport')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }));
+    expect(byLabel<HTMLSelectElement>(root, 'Note 4').value).toBe('0');
+    expect(bars()).toHaveLength(3);
+    controller.close();
+  }, 20000);
+
+  it('edits MIDI list bytes in a two-column table', async () => {
+    const { controller, root } = await open(createMidiListsPage);
+    change(byLabel<HTMLSelectElement>(root, 'MIDI list number'), '91');
+    const table = root.querySelector('.byte-table')!;
+    expect([...table.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['byte', 'value']);
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(28);
+    change(byLabel<HTMLInputElement>(root, 'Message byte 2'), 'B0');
+    const row = table.querySelectorAll('tbody tr')[1];
+    expect(row.querySelector('input')!.value).toBe('B0H');
+    expect(row.textContent).toContain('Control Change');
+    controller.close();
+  }, 20000);
+
+  it('holds every arpeggiator parameter in one card', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    const card = root.querySelector('#setup-P20')!.closest('.module')!;
+    for (const id of ['P21', 'P22', 'P23', 'P24', 'P25', 'P27', 'P28', 'P29', 'P30']) {
+      expect(card.querySelector(`#setup-${id}`), id).not.toBeNull();
+    }
+    expect(card.querySelector('#setup-tempo-source')).not.toBeNull();
+    expect([...root.querySelectorAll('.module-title')].map(t => t.textContent))
+      .not.toContain('Arpeggiator note shift');
+    controller.close();
+  }, 20000);
+
+  it('keeps the split keyboard, numeric fields and draft in step', async () => {
+    const { controller, page, root } = await open(createSetupsPage);
+    const handle = (which: string): Element => root.querySelector(`[data-handle="${which}"]`)!;
+    change(root.querySelector<HTMLInputElement>('#setup-P1')!, '48');
+    change(root.querySelector<HTMLInputElement>('#setup-P2')!, '72');
+    expect(handle('lower').getAttribute('aria-valuetext')).toBe('C3');
+    expect(root.querySelectorAll('.split-key[data-selected="true"]')).toHaveLength(24);
+    handle('upper').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(root.querySelector<HTMLInputElement>('#setup-P2')!.value).toBe('73');
+    expect(page.isDirty()).toBe(true);
     controller.close();
   }, 20000);
 });

@@ -3,9 +3,8 @@ import { validateMaster } from '../../model/models';
 import { button, createFrame, createModule, h, selectBox, setChoices, setMessage } from '../components/dom';
 import type { Tone } from '../components/dom';
 import { selectField, sliderField } from '../components/fields';
-import { binEditorStatusText, binViewFromRaw, selectChannel } from '../bin-banks';
+import { binEditorStatusText } from '../bin-banks';
 import { DraftRegistry, draftValuesEqual } from '../drafts';
-import { buildProgramChangeMessage, isSendableTransportState, programChangeDescription } from '../program-change';
 import { receiveProgramChangePreview } from '../master-editor';
 import { EMPTY_TEXT, canWrite, memoryView, savedText, writeWarning } from './context';
 import type { Page, PageContext } from './context';
@@ -19,7 +18,6 @@ export function createMasterPage(ctx: PageContext): Page {
   const bins = new DraftRegistry<readonly BinBank[]>();
   const frame = createFrame('Master Parameters');
   let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
-  let lastSent: string | null = null;
   let workspaceId = controller.snapshot.workspaceId;
 
   const global = createModule('Global parameters');
@@ -45,9 +43,8 @@ export function createMasterPage(ctx: PageContext): Page {
   const selects: HTMLSelectElement[] = [];
   const setupChoices = Array.from({ length: 99 }, (_, i) => ({ value: i + 1, label: `Setup ${i + 1}` }));
   const binStatus = h('p', { class: 'hint', id: 'bin-bank-status' });
-  const sends: HTMLButtonElement[] = [];
   binModule.body.append(h('p', { class: 'hint' },
-    'Each bin on the unit recalls one Setup. Select sends that Setup to the unit as a Program Change and writes no memory.'), binStatus);
+    'Each bin on the unit recalls one Setup.'), binStatus);
   for (let bank = 0; bank < 3; bank++) {
     const grid = h('section', { class: 'bin-grid' });
     for (let bin = 0; bin < 10; bin++) {
@@ -55,37 +52,17 @@ export function createMasterPage(ctx: PageContext): Page {
       select.className = 'select input';
       setChoices(select, setupChoices);
       selects.push(select);
-      const send = button('Select', () => selectOnUnit(Number(select.value)));
-      send.setAttribute('aria-label', `Bank ${bank + 1}, bin ${bin + 1}: Select on unit`);
-      sends.push(send);
-      grid.append(h('span', { class: 'cell bin-cell' }, `Bin ${bin + 1}`, select, send));
+      grid.append(h('label', { class: 'cell' }, `Bin ${bin + 1}`, select));
     }
     binModule.body.append(h('h3', {}, `Bank ${bank + 1}`), grid);
   }
   const saveBins = button('Save bin banks', () => void onSaveBins(), 'primary');
   const discardBins = button('Refresh', () => {
-    lastSent = null;
     if (bins.isDirty(BINS_KEY)) void discard(bins, BINS_KEY);
     else render();
   });
   binModule.body.append(h('p', { class: 'row' }, saveBins, discardBins));
   frame.body.append(global.element, binModule.element);
-
-  function selectOnUnit(setup: number): void {
-    const channel = selectChannel(binViewFromRaw(controller.snapshot.raw).mp1 ?? 0);
-    if (channel === null) return;
-    try {
-      controller.sendProgramChange(buildProgramChangeMessage(channel, setup));
-      lastSent = `Sent ${programChangeDescription(channel, setup)} to select Setup ${setup}. The unit sends no reply; check its display.`;
-      status = { text: '', tone: 'success' };
-    } catch {
-      status = {
-        text: 'The unit is not available to receive the select. Reconnect, or wait for the current operation.',
-        tone: 'danger',
-      };
-    }
-    render();
-  }
 
   function edit(id: 'MP1' | 'MP2', value: number): void {
     const draft = master.get(MASTER_KEY);
@@ -162,7 +139,6 @@ export function createMasterPage(ctx: PageContext): Page {
       workspaceId = snapshot.workspaceId;
       master.clear();
       bins.clear();
-      lastSent = null;
       status = { text: '', tone: 'success' };
     }
     const view = memoryView(snapshot.raw);
@@ -199,11 +175,9 @@ export function createMasterPage(ctx: PageContext): Page {
     });
     saveBins.disabled = !writable || !bins.isDirty(BINS_KEY);
     discardBins.disabled = snapshot.busy;
-    const ready = isSendableTransportState(snapshot.transportState);
-    const selectable = !offline && !snapshot.busy && ready && snapshot.rawCurrent && selectChannel(MP1) !== null;
-    for (const send of sends) send.disabled = !selectable;
-    binStatus.textContent = binEditorStatusText({ busy: snapshot.busy, offline, ready, hasBins: true,
-      mp1: MP1, error: null, unsaved: bins.isDirty(BINS_KEY), lastSent });
+    binStatus.textContent = binEditorStatusText({ busy: snapshot.busy, offline,
+      ready: snapshot.transportState === 'ready', unsaved: bins.isDirty(BINS_KEY) });
+    binStatus.hidden = binStatus.textContent === '';
     const stale = (master.isDirty(MASTER_KEY) && !draftValuesEqual(view.memory.master, m.original)) ||
       (bins.isDirty(BINS_KEY) && !draftValuesEqual(view.memory.binBanks, b.original));
     const warning = stale

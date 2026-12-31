@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { BLACK_LENGTH, KEY_HIGH, KEY_LOW, PAD, SEMITONE, WHITE_LENGTH, createSplitKeyboard,
+  keyExtent, laneCentre } from '../src/ui/components/split-keyboard';
+
+/** jsdom has no PointerEvent and no layout: clientX and clientY are drawing units. */
+function pointer(target: Element, type: string, x: number, y = 90): void {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 });
+  Object.defineProperty(event, 'pointerId', { value: 1 });
+  target.dispatchEvent(event);
+}
+
+function setup() {
+  const onChange = vi.fn();
+  const keyboard = createSplitKeyboard(onChange);
+  keyboard.set(48, 72);
+  const svg = keyboard.element.querySelector('svg')!;
+  const handle = (which: string): Element => svg.querySelector(`[data-handle="${which}"]`)!;
+  return { onChange, keyboard, svg, handle };
+}
+
+describe('split keyboard', () => {
+  it('draws 88 named keys', () => {
+    const { svg } = setup();
+    const names = [...svg.querySelectorAll('.split-key-name')].map(n => n.textContent);
+    expect(names).toHaveLength(88);
+    expect(names).toContain('A0');
+    expect(names).toContain('C#4');
+    expect(names).toContain('C8');
+  });
+
+  it('uses the piano roll key proportions', () => {
+    const css = readFileSync('src/ui/piano-roll/piano-roll.css', 'utf8');
+    const tokens = readFileSync('src/styles/tokens.css', 'utf8');
+    expect(css).toContain(`--zoom-y: ${SEMITONE};`);
+    expect(tokens).toContain(`--roll-keyboard-width: ${WHITE_LENGTH}px;`);
+    expect(tokens).toContain(`--roll-black-inset: ${WHITE_LENGTH - BLACK_LENGTH}px;`);
+    expect(keyExtent(60).width).toBeCloseTo(SEMITONE * 5 / 3);
+    expect(keyExtent(65).width).toBeCloseTo(SEMITONE * 7 / 4);
+    expect(keyExtent(61)).toMatchObject({ width: SEMITONE, black: true });
+    expect(keyExtent(KEY_LOW).x).toBe(PAD);
+    const last = keyExtent(KEY_HIGH);
+    expect(last.x + last.width).toBeCloseTo(PAD + 88 * SEMITONE);
+  });
+
+  it('drags a handle by its tag, keeping the grab offset', () => {
+    const { onChange, svg, handle } = setup();
+    const start = laneCentre(48) - 40; // on the lower tag, left of the note
+    pointer(handle('lower').querySelector('rect')!, 'pointerdown', start);
+    expect(onChange).not.toHaveBeenCalled();
+    pointer(svg, 'pointermove', start + SEMITONE * 2);
+    expect(onChange).toHaveBeenLastCalledWith('lower', 50);
+    pointer(svg, 'pointerup', start);
+    pointer(svg, 'pointermove', start + SEMITONE * 5);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('jumps the nearer handle to a press on the rail, and ignores presses on keys', () => {
+    const { onChange, svg } = setup();
+    pointer(svg, 'pointerdown', laneCentre(84));
+    expect(onChange).toHaveBeenLastCalledWith('upper', 84);
+    pointer(svg, 'pointerup', 0);
+    pointer(svg, 'pointerdown', laneCentre(30), 20);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops one handle at the other', () => {
+    const { onChange, handle } = setup();
+    handle('lower').dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+    expect(onChange).toHaveBeenLastCalledWith('lower', 72);
+    expect(handle('upper').getAttribute('aria-valuenow')).toBe('72');
+    handle('upper').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores input while disabled', () => {
+    const { onChange, keyboard, svg, handle } = setup();
+    keyboard.setDisabled(true);
+    handle('lower').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    pointer(svg, 'pointerdown', laneCentre(30));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(handle('lower').getAttribute('aria-disabled')).toBe('true');
+  });
+});

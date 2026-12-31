@@ -19,14 +19,15 @@ export function createMidiListsPage(ctx: PageContext): Page {
     value => { number = Number(value); page.report(''); });
 
   const page = createRecordPage<MidiList>(ctx, {
-    title: 'MIDI Lists',
+    title: 'MIDI List',
+    heading: 'h2',
     key: () => midiListDraftKey(bank, number),
     label: () => `MIDI list ${bank === 'main' ? 'Main' : 'Aux'} ${number}`,
     read: memory => {
       const list = memory.lists.find(l => l.bank === bank && l.number === number);
       return list?.kind === 'midi' ? list : null;
     },
-    unavailable: () => 'This slot holds an arpeggiator note list. In an offline image, use "Create empty MIDI list in this slot" to replace it, or edit it on the Arp Note Lists page.',
+    unavailable: () => 'This slot holds an arpeggiator note list. In an offline image, use "Create empty MIDI list in this slot" to replace it, or set List type to Arp Note List to edit it.',
     errors: draft => midiListParameterErrors(draft),
     record: () => ({ kind: 'list', number, bank }),
     create: {
@@ -45,8 +46,8 @@ export function createMidiListsPage(ctx: PageContext): Page {
         input.value = formatHexByte(byte);
         input.disabled = view.busy;
         input.title = hint ?? '';
-        captions[i].textContent = `Byte ${i + 1}${hint ? ` (${hint})` : ''}`;
-        captions[i].parentElement!.dataset.active = String(i < view.draft.params.P1);
+        hints[i].textContent = hint ?? '';
+        rows[i].dataset.active = String(i < view.draft.params.P1);
       });
       for (const helper of helpers) helper.disabled = view.busy;
       const preview = midiListParameterErrors(view.draft).length ? '' : midiListRecallPreview(view.draft).hexStream;
@@ -66,22 +67,27 @@ export function createMidiListsPage(ctx: PageContext): Page {
   const stream = h('output', { class: 'stream' });
   settings.body.append(count.element, modifier.element, h('h3', {}, 'Sent when a Setup selects this list'), stream);
 
-  const bytes = createModule('Message bytes', 'full');
+  const bytes = createModule('Message bytes');
   const helpers = CHANNEL_1_STATUS_BYTES.map(entry =>
     button(`${entry.label} (${entry.hex})`, () => set(`P${selected + 3}`, entry.byte)));
-  const captions: HTMLSpanElement[] = [];
+  const hints: HTMLSpanElement[] = [];
   const inputs = Array.from({ length: 28 }, (_, i) => {
     const input = h('input', { type: 'text', class: 'input', maxlength: '4', 'aria-label': `Message byte ${i + 1}` });
     input.addEventListener('focus', () => { selected = i; });
     input.addEventListener('change', () => page.edit(draft =>
       updateMidiListParameter(draft, `P${i + 3}`, parseHexByte(input.value))));
-    captions.push(h('span'));
+    hints.push(h('span', { class: 'byte-hint' }));
     return input;
   });
+  const rows = inputs.map((input, i) => h('tr', {},
+    h('th', { scope: 'row' }, String(i + 1)),
+    h('td', {}, h('span', { class: 'row' }, input, hints[i]))));
   bytes.body.append(
-    h('p', { class: 'hint' }, 'A helper button writes its status byte into the last focused box.'),
+    h('p', { class: 'hint' }, 'A helper button writes its status byte into the last focused box. Dashed boxes are past the byte count and are not sent.'),
     h('p', { class: 'row' }, ...helpers),
-    h('section', { class: 'hex-grid' }, ...inputs.map((input, i) => h('label', { class: 'cell' }, captions[i], input))));
+    h('section', { class: 'byte-scroll' }, h('table', { class: 'byte-table' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'byte'), h('th', { scope: 'col' }, 'value'))),
+      h('tbody', {}, ...rows))));
   page.frame.body.append(settings.element, bytes.element);
 
   async function onSave(): Promise<void> {

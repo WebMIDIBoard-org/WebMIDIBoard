@@ -1,10 +1,9 @@
-// The two pop-outs that use the piano roll: #arp-dialog (preview) and #note-dialog (entry).
+// The arpeggio preview pop-out (#arp-dialog). Note entry is embedded in the Lists page.
 import type { ArpNoteList, DeviceMemory, Setup } from '../../model/models';
 import { arpNoteEntries, isPlayableArpNote } from '../arp-list-editor';
 import { openModal } from '../components/dialog';
 import { setChoices } from '../components/dom';
 import { noteName } from '../components/labels';
-import { readArpSlots } from '../pages/arp-slots';
 import { arpeggiate } from './arp-engine';
 import { createPianoRoll } from './piano-roll';
 import type { PianoRoll } from './piano-roll';
@@ -49,38 +48,4 @@ export function openArpPreview(setup: Setup, memory: DeviceMemory): void {
   previewSetup = setup;
   openModal(dialog);
   drawPreview();
-}
-
-export interface NoteDialog {
-  open(): void;
-  update(list: ArpNoteList): void;
-}
-
-export function createNoteDialog(
-  onToggle: (pitch: number, time: number) => void,
-  onRemoveLast: () => void,
-  onVelocity: (time: number, level: number) => void,
-): NoteDialog {
-  const roll = createPianoRoll({ label: 'Note list entry', columns: 16, numbered: true, onToggle, onRemoveLast, onVelocity });
-  const dialog = (): HTMLDialogElement => document.querySelector<HTMLDialogElement>('#note-dialog')!;
-  let attached = false;
-  return {
-    open() {
-      if (!attached) {
-        dialog().querySelector('#note-roll')!.replaceChildren(roll.element);
-        dialog().addEventListener('close', () => roll.finish());
-        attached = true;
-      }
-      openModal(dialog());
-      roll.centre();
-    },
-    update(list) {
-      const notes = readArpSlots(list)
-        .map((slot, time) => ({ pitch: slot.note, time, velocity: slot.velocity }))
-        .filter(n => isPlayableArpNote(n.pitch));
-      roll.setNotes(notes);
-      const count = dialog()?.querySelector('#note-count');
-      if (count) count.textContent = `${notes.length} of 16 notes. Columns are the order played.`;
-    },
-  };
 }

@@ -19,6 +19,8 @@ export interface RecordView<T> {
 
 export interface RecordOptions<T> {
   readonly title: string;
+  /** `h2` when the page is a panel inside another page. */
+  readonly heading?: 'h1' | 'h2';
   readonly key: () => string;
   readonly label: () => string;
   /** The stored record for the current picker selection, or null if this page cannot edit it. */
@@ -47,7 +49,7 @@ export interface RecordPage<T> {
 }
 
 export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>): RecordPage<T> {
-  const frame = createFrame(options.title);
+  const frame = createFrame(options.title, options.heading);
   const drafts = new DraftRegistry<T>();
   let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
   let workspaceId = ctx.controller.snapshot.workspaceId;
