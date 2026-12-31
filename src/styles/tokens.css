@@ -100,7 +100,10 @@
     --roll-keyboard-width: 60px;
     --roll-black-inset: 20px;
 
-    /* Selected range on the split keyboard (black keys use the accent) */
-    --split-range-white: #a8d4f0;
+    /* Lower and Upper split highlights on the split keyboard */
+    --split-lower: var(--accent-primary);
+    --split-lower-white: #a8d4f0;
+    --split-upper: #a93400;
+    --split-upper-white: #f4c6ae;
   }
 }

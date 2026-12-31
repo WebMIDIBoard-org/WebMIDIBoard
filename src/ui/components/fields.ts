@@ -17,6 +17,8 @@ export interface FieldOptions {
   readonly labels?: Readonly<Record<number, string>>;
   /** Extra readout beside a slider, e.g. a note name. */
   readonly format?: (value: number) => string;
+  /** Include a range slider alongside the numeric input (default true). */
+  readonly slider?: boolean;
 }
 
 function row(id: string, label: string, control: HTMLElement): HTMLElement {
@@ -54,16 +56,23 @@ export function selectField(id: string, label: string, choices: readonly { value
   };
 }
 
-export function sliderField(id: string, label: string, min: number, max: number,
-  onChange: (value: number) => void, format?: (value: number) => string): Field {
-  const range = h('input', { type: 'range', class: 'slider', min: String(min), max: String(max), 'aria-label': `${label} slider` });
+function numericField(id: string, label: string, min: number, max: number,
+  onChange: (value: number) => void, options: { format?: (value: number) => string; slider?: boolean } = {}): Field {
+  const withSlider = options.slider ?? true;
+  const range = withSlider
+    ? h('input', { type: 'range', class: 'slider', min: String(min), max: String(max), 'aria-label': `${label} slider` })
+    : null;
   const number = h('input', { type: 'number', class: 'input', id, min: String(min), max: String(max) });
   const readout = h('output', { class: 'readout' });
-  readout.hidden = !format;
-  const show = (value: number): void => { if (format) readout.textContent = format(value); };
-  const set = (value: number): void => { range.value = String(value); number.value = String(value); show(value); };
-  range.addEventListener('input', () => { number.value = range.value; show(Number(range.value)); });
-  range.addEventListener('change', () => onChange(Number(range.value)));
+  readout.hidden = !options.format;
+  const show = (value: number): void => { if (options.format) readout.textContent = options.format(value); };
+  const set = (value: number): void => {
+    if (range) range.value = String(value);
+    number.value = String(value);
+    show(value);
+  };
+  range?.addEventListener('input', () => { number.value = range.value; show(Number(range.value)); });
+  range?.addEventListener('change', () => onChange(Number(range.value)));
   number.addEventListener('change', () => {
     // Clamp typed entries so an out-of-range value never reaches a draft.
     const value = Math.min(max, Math.max(min, Math.round(Number(number.value) || 0)));
@@ -71,9 +80,14 @@ export function sliderField(id: string, label: string, min: number, max: number,
     onChange(value);
   });
   return {
-    element: row(id, label, h('span', { class: 'field-control' }, range, number, readout)),
-    set, setDisabled: d => { range.disabled = d; number.disabled = d; },
+    element: row(id, label, h('span', { class: 'field-control' }, ...(range ? [range] : []), number, readout)),
+    set, setDisabled: d => { if (range) range.disabled = d; number.disabled = d; },
   };
+}
+
+export function sliderField(id: string, label: string, min: number, max: number,
+  onChange: (value: number) => void, format?: (value: number) => string): Field {
+  return numericField(id, label, min, max, onChange, { format, slider: true });
 }
 
 /** Pick toggle, select or slider from the schema descriptor. */
@@ -90,7 +104,7 @@ export function paramField(descriptor: Descriptor, prefix: string, onChange: (va
     const choices = Object.entries(labels).map(([value, text]) => ({ value: Number(value), label: text }));
     return selectField(id, label, choices, onChange);
   }
-  return sliderField(id, label, min, max, onChange, options.format);
+  return numericField(id, label, min, max, onChange, { format: options.format, slider: options.slider });
 }
 
 /**

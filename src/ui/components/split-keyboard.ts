@@ -80,7 +80,8 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
     (black ? blacks : whites).push(key);
   }
 
-  const band = s('rect', { class: 'split-band', y: 0, height: BAND - 2 });
+  const lowerBand = s('rect', { class: 'split-band', 'data-region': 'lower', x: PAD, y: 0, height: BAND - 2 });
+  const upperBand = s('rect', { class: 'split-band', 'data-region': 'upper', y: 0, height: BAND - 2 });
 
   // Each handle lies wholly to one side of its note, so equal splits never hide one.
   const handle = (which: SplitHandle): { node: SVGElement; text: SVGElement } => {
@@ -91,7 +92,6 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
       'aria-label': which === 'lower' ? 'Lower split' : 'Upper split',
       'aria-valuemin': KEY_LOW, 'aria-valuemax': KEY_HIGH,
     },
-    s('line', { x1: 0, x2: 0, y1: KEYS_BOTTOM, y2: RAIL_Y + TAG_HEIGHT / 2 }),
     s('rect', { x: left, y: RAIL_Y - TAG_HEIGHT / 2, width: TAG_WIDTH, height: TAG_HEIGHT, rx: 3 }),
     text);
     return { node, text };
@@ -100,7 +100,7 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
 
   const svg = s('svg', { width: WIDTH, height: HEIGHT, viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
     role: 'group', 'aria-label': 'Keyboard split points' },
-  ...whites, ...blacks, band,
+  ...whites, ...blacks, lowerBand, upperBand,
   s('line', { class: 'split-rail', x1: PAD, x2: WIDTH - PAD, y1: RAIL_Y, y2: RAIL_Y }),
   handles.lower.node, handles.upper.node) as SVGSVGElement;
   const element = h('section', { class: 'split-keyboard' });
@@ -117,10 +117,13 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
       node.setAttribute('aria-valuetext', noteName(value));
       text.textContent = `${which === 'lower' ? 'Lower' : 'Upper'} ${noteName(value)}`;
     }
-    // The selected range is the middle region: from the lower split up to, not including, the upper.
-    band.setAttribute('x', String(PAD + (lower - KEY_LOW) * SEMITONE));
-    band.setAttribute('width', String(Math.max(0, upper - lower) * SEMITONE));
-    for (const [midi, key] of keys) key.setAttribute('data-selected', String(midi >= lower && midi < upper));
+    // Highlight Lower (< lower) and Upper (>= upper) splits; Middle remains unhighlighted.
+    lowerBand.setAttribute('width', String(Math.max(0, lower - KEY_LOW) * SEMITONE));
+    upperBand.setAttribute('x', String(PAD + (upper - KEY_LOW) * SEMITONE));
+    upperBand.setAttribute('width', String(Math.max(0, KEY_HIGH + 1 - upper) * SEMITONE));
+    for (const [midi, key] of keys) {
+      key.setAttribute('data-region', midi < lower ? 'lower' : midi >= upper ? 'upper' : 'middle');
+    }
   }
 
   function move(which: SplitHandle, note: number): void {

@@ -715,12 +715,13 @@
   .split-key[data-color='white'] text { fill: var(--roll-key-black); }
   .split-key[data-color='black'] rect { fill: var(--roll-key-black); }
   .split-key[data-color='black'] text { fill: var(--roll-key-white); dominant-baseline: central; }
-  .split-key[data-color='white'][data-selected='true'] rect { fill: var(--split-range-white); }
-  .split-key[data-color='black'][data-selected='true'] rect { fill: var(--accent-primary); }
+  .split-key[data-color='white'][data-region='lower'] rect { fill: var(--split-lower-white); }
+  .split-key[data-color='black'][data-region='lower'] rect { fill: var(--split-lower); }
+  .split-key[data-color='white'][data-region='upper'] rect { fill: var(--split-upper-white); }
+  .split-key[data-color='black'][data-region='upper'] rect { fill: var(--split-upper); }
 
-  .split-band {
-    fill: var(--accent-primary);
-  }
+  .split-band[data-region='lower'] { fill: var(--split-lower); }
+  .split-band[data-region='upper'] { fill: var(--split-upper); }
 
   .split-rail {
     stroke: var(--border-strong);
@@ -733,16 +734,13 @@
     font-size: var(--text-xs);
   }
 
-  .split-handle line {
-    stroke: var(--accent-primary);
-    stroke-width: var(--focus-width);
-  }
-
   .split-handle rect {
-    fill: var(--accent-primary);
     stroke: var(--bg-surface);
     stroke-width: var(--line);
   }
+
+  .split-handle[data-handle='lower'] rect { fill: var(--split-lower); }
+  .split-handle[data-handle='upper'] rect { fill: var(--split-upper); }
 
   .split-handle text {
     fill: var(--text-inverse);
