@@ -826,10 +826,10 @@ what the MIDIBoard outputs with it.
 | SETUP PARAMETER EDIT (3.3, 4.1) | **Setup parameter panel** — split points with region preview, five sliders, full arpeggiator group; draft + explicit Save (SysEx write) |
 | INSTRUMENT EDIT (3.4, 4.2) | **Instrument editor UI** — 48-parameter form, draft buffer with A/B preview via temporary device writes, "save as new number" clone (recommended default) |
 | MASTER PARAMETER EDIT (3.5, 4.3) | **Master parameter panel** — receive-PC mapping (with preview of what triggers which Setup), SysEx unit ID |
-| MIDI LIST EDIT (3.5, 4.4) | **List editor UI** — hex byte grid with channel-1-form status helpers + modifier; preview of the recall stream the device will send |
+| MIDI LIST EDIT (3.5, 4.4) | **List editor UI** — two-column byte/value table with channel-1-form status helpers + modifier; preview of the recall stream the device will send |
 | Arp note-list capture (3.6, 4.5) | **Arp list editor** — enter/generate ≤16 notes + velocity nibbles, or record from a connected MIDI input device, into the 27-parameter record; flag-99 guard (the on-device capture flow runs from the MIDIBoard's own keyboard, which a remote app cannot drive) |
-| Bin banks (3.7) | **Bin editor** — three banks of ten Setup pickers (1–99); per-bin Select on unit sends that Setup as a Program Change (data byte `setup − 1`) on the unit's receive-Program-Change channel (MP1), or channel 1 when MP1 = 99, session-only; Save bins writes all 30 bins in one guarded, full-image-verified write; Refresh re-derives the pickers from the last full read; Select is locked when MP1 = 0, the unit is not ready, or the app is busy |
-| Immediate Access (3.8, 5.6) | No web equivalent — per-channel Immediate Access is session-only program state on the hardware; sending a Program Change is covered by the bin editor's Select on unit |
+| Bin banks (3.7) | **Bin editor** — three banks of ten Setup pickers (1–99); Save bins writes all 30 bins in one guarded, full-image-verified write; Refresh discards unsaved edits |
+| Immediate Access (3.8, 5.6) | No web equivalent — per-channel Immediate Access is session-only program state on the hardware |
 | Validation rules (7) | **Validation engine** — one place encoding all ranges/conditions; runs in every editor UI and before any device write |
 | SysEx formats (6.4) | **SysEx I/O** — the app's core transport: WebMIDI Read/Write/Acknowledge live sync (MERGE on), bulk dump encode/decode + checksum, nybble packing; file backup/restore |
 | MIDIscope (8) | **Live monitor** — WebMIDI in/out inspector of the device's traffic, 100-event ring buffer, SysEx window |

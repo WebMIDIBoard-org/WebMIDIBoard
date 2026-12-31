@@ -123,12 +123,13 @@ replacing the slot; Save as new number also warns if the target has unsaved
 draft edits.
 
 The bin editor shows the three banks of ten bins with Setup pickers (1–99).
-Per-bin Select on unit sends that Setup as a Program Change on the unit's
-receive-Program-Change channel (MP1), or channel 1 when MP1 = 99, without
-writing memory; Save bins writes all 30 bins through the guarded write path,
-and Refresh discards unsaved edits and re-derives the pickers from the last
-full read. Select on unit is locked when MP1 is disabled (0), the unit is not
-ready, or the app is busy.
+Save bin banks writes all 30 bins through the guarded write path, and Refresh
+discards unsaved edits.
+
+The Lists page switches between MIDI Lists, edited as a byte and value table,
+and Arpeggiator Note Lists, edited on a piano roll with a pop-up slot editor.
+The Setups page shows the keyboard splits on an 88-key display with a draggable
+handle for each split point.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
 After an initial full read, refreshing an individual Setup, Instrument, Master,
