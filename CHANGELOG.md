@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Show note names on every piano roll key (#109) and slot numbers above the
+  note list roll (#110).
+- Shade note bars by velocity and edit velocity on the roll by double-clicking
+  a note (#111).
+- Limit the piano rolls to A0–C8.
 - Split the arpeggiator tempo control into a tempo source choice (front panel
   source, external source, or fixed rate) followed by the matching control:
   front panel slider or pedal, an external MIDI clock rate of 96–1 cpb, or a

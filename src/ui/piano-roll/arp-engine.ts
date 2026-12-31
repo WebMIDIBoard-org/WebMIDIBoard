@@ -1,7 +1,18 @@
 // Illustrative arpeggiator for the preview (rules: docs/editing-capabilities.md §5.5).
 // Pure. Seeded, so the same settings always draw the same picture.
 
-export interface RollNote { readonly pitch: number; readonly time: number }
+export interface RollNote {
+  readonly pitch: number;
+  readonly time: number;
+  /** Stored 4-bit velocity level (0–15). Absent in the read-only preview. */
+  readonly velocity?: number;
+}
+
+// The unit stores one of 16 velocity levels per note (docs/memory-layout.md §2.4.24).
+// The roll shows them as MIDI 1–127, with the same mapping as the MIDI import and export.
+export const clampMidiVelocity = (value: number): number => Math.min(127, Math.max(1, Math.round(value)));
+export const levelToMidi = (level: number): number => Math.max(1, Math.round((level / 15) * 127));
+export const midiToLevel = (midi: number): number => Math.round((clampMidiVelocity(midi) / 127) * 15);
 
 export interface ArpSettings {
   readonly order: number; // P23

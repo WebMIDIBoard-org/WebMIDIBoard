@@ -66,6 +66,10 @@
     --dialog-width: 30rem;
     --dialog-wide: 70rem;
     --roll-height: 24rem;
+    --roll-head-height: 1.25rem;
+    --roll-key-font: 0.5625rem;
+    --roll-popup-room: 4.5rem;
+    --roll-slider-length: 7rem;
     --icon-size: 1rem;
     --icon-large: 1.5rem;
     --toggle-width: 2.75rem;
@@ -87,6 +91,10 @@
     --roll-bar-line: #9db3ac;
     --roll-beat-line: #d0ddd8;
     --roll-note: #e69f00;
+    --roll-vel-low: #fff0c7;
+    --roll-vel-high: #5c3600;
+    --roll-vel-text-dark: #000000;
+    --roll-vel-text-light: #ffffff;
     --roll-note-border: #11201e;
     --roll-cursor: #005e93;
     --roll-keyboard-width: 60px;

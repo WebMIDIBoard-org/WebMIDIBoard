@@ -4,6 +4,7 @@ import { arpNoteEntries, isPlayableArpNote } from '../arp-list-editor';
 import { openModal } from '../components/dialog';
 import { setChoices } from '../components/dom';
 import { noteName } from '../components/labels';
+import { readArpSlots } from '../pages/arp-slots';
 import { arpeggiate } from './arp-engine';
 import { createPianoRoll } from './piano-roll';
 import type { PianoRoll } from './piano-roll';
@@ -55,21 +56,28 @@ export interface NoteDialog {
   update(list: ArpNoteList): void;
 }
 
-export function createNoteDialog(onToggle: (pitch: number, time: number) => void, onRemoveLast: () => void): NoteDialog {
-  const roll = createPianoRoll({ label: 'Note list entry', columns: 16, onToggle, onRemoveLast });
+export function createNoteDialog(
+  onToggle: (pitch: number, time: number) => void,
+  onRemoveLast: () => void,
+  onVelocity: (time: number, level: number) => void,
+): NoteDialog {
+  const roll = createPianoRoll({ label: 'Note list entry', columns: 16, numbered: true, onToggle, onRemoveLast, onVelocity });
   const dialog = (): HTMLDialogElement => document.querySelector<HTMLDialogElement>('#note-dialog')!;
   let attached = false;
   return {
     open() {
       if (!attached) {
         dialog().querySelector('#note-roll')!.replaceChildren(roll.element);
+        dialog().addEventListener('close', () => roll.finish());
         attached = true;
       }
       openModal(dialog());
       roll.centre();
     },
     update(list) {
-      const notes = arpNoteEntries(list).map((pitch, time) => ({ pitch, time })).filter(n => isPlayableArpNote(n.pitch));
+      const notes = readArpSlots(list)
+        .map((slot, time) => ({ pitch: slot.note, time, velocity: slot.velocity }))
+        .filter(n => isPlayableArpNote(n.pitch));
       roll.setNotes(notes);
       const count = dialog()?.querySelector('#note-count');
       if (count) count.textContent = `${notes.length} of 16 notes. Columns are the order played.`;

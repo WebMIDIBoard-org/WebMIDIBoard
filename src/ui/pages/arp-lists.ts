@@ -65,7 +65,8 @@ export function createArpListsPage(ctx: PageContext): Page {
     page.edit(draft => writeArpSlots(draft, next(readArpSlots(draft))));
   const dialog = createNoteDialog(
     (pitch, time) => change(slots => toggleArpNote(slots, pitch, time)),
-    () => change(slots => slots.slice(0, -1)));
+    () => change(slots => slots.slice(0, -1)),
+    (time, velocity) => change(slots => slots.map((s, j) => j === time ? { ...s, velocity } : s)));
 
   const notes = createModule('Notes in the order played', 'full');
   const open = button('Open piano roll', () => { dialog.open(); });

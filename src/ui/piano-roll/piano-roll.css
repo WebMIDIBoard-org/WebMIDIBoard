@@ -4,6 +4,17 @@
  * GPL-3.0-or-later. Modified 2026 for WebMIDIBoard: ported from Stylus to CSS, colours moved
  * to tokens, dragging/resizing removed, notes placed on a grid. See third-party/piano-roll/.
  */
+/*
+ * Key geometry (reuse for any other keyboard, e.g. a horizontal split preview):
+ *   --zoom-y                 height of one semitone row, in px
+ *   octave                   12 rows
+ *   white keys, in rows      C, D, E: 5/3 each; F, G, A, B: 7/4 each
+ *   black keys               one row each, at semitones 1, 3, 6, 8 and 10
+ *   --roll-keyboard-width    white key length
+ *   --roll-black-inset       white key length left showing past a black key
+ * Labels sit on the note's own row, which always falls inside its key, so they line up
+ * with the grid lanes (tools/gen-roll-positions.mjs).
+ */
 @layer components {
   .pianoroll {
     position: relative;
@@ -13,13 +24,53 @@
     --zoom-x: 40; /* column width in px */
     --zoom-y: 16; /* key height in px */
     --x-sub: 4;
-    --key-count: 127;
+    --key-count: 88; /* A0 to C8 */
+    --key-low: 21; /* MIDI number of the bottom row */
   }
 
   .pianoroll-viewport {
     position: absolute;
     inset: 0;
     overflow: hidden auto;
+  }
+
+  .pianoroll[data-numbered='true'] {
+    height: calc(var(--roll-height) + var(--roll-head-height));
+  }
+
+  .pianoroll[data-numbered='true'] .pianoroll-viewport {
+    top: var(--roll-head-height);
+  }
+
+  .pianoroll-head {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: var(--roll-keyboard-width);
+    height: var(--roll-head-height);
+    overflow: hidden;
+  }
+
+  .pianoroll-head-cols {
+    display: grid;
+    width: max-content;
+    /* extra room so the strip can always scroll as far as the roll below it */
+    padding-right: calc(var(--roll-popup-room) + var(--space-8));
+    grid-template-columns: repeat(16, calc(var(--zoom-x) * 1px));
+  }
+
+  .pianoroll-head-col {
+    height: var(--roll-head-height);
+    border-bottom: var(--line) dashed var(--border-strong);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: var(--roll-head-height);
+    text-align: center;
+  }
+
+  .pianoroll-head-col[data-filled='true'] {
+    border-bottom: var(--line-thick) solid var(--roll-note);
+    font-weight: 700;
   }
 
   .pianoroll-viewport:focus-visible {
@@ -40,9 +91,26 @@
     --white-keys-split: repeating-linear-gradient(to top, var(--roll-key-line), var(--roll-key-line) var(--line), transparent 0, transparent var(--octave-size));
     --black-keys-bg: repeating-linear-gradient(to top, var(--roll-key-black) 0, var(--roll-key-black) var(--key-size), transparent 0, transparent var(--octave-size));
     position: relative;
+    overflow: hidden;
     width: var(--roll-keyboard-width);
     height: var(--keyboard-height);
     background-color: var(--roll-key-white);
+    border-right: var(--line) solid var(--roll-key-black);
+  }
+
+  /* The gradients count from C-1, so draw from there and clip everything below A0. */
+  .pianoroll-keyboard::before,
+  .pianoroll-roll-keys::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    left: 0;
+    bottom: calc(var(--key-size) * var(--key-low) * -1);
+    height: calc(var(--key-size) * (var(--key-low) + var(--key-count)));
+    background-repeat: no-repeat;
+  }
+
+  .pianoroll-keyboard::before {
     background-image:
       var(--octaves-split), var(--black-keys-bg), var(--white-keys-split), var(--black-keys-bg),
       var(--white-keys-split), var(--white-keys-split), var(--black-keys-bg), var(--white-keys-split),
@@ -61,7 +129,30 @@
       right 0 bottom calc(var(--key-size) * (5 + 7 / 4 * 2)),
       right var(--roll-black-inset) bottom calc(var(--key-size) * 10),
       right 0 bottom calc(var(--key-size) * (5 + 7 / 4 * 3));
-    border-right: var(--line) solid var(--roll-key-black);
+  }
+
+  /* Labels are absolute, so they never change key size or spacing. */
+  .pianoroll-key-name {
+    position: absolute;
+    bottom: calc(var(--octave-size) * var(--octave) + var(--key-size) * (var(--semitone) - var(--key-low)));
+    display: flex;
+    align-items: center;
+    height: var(--key-size);
+    font-family: var(--font-mono);
+    font-size: var(--roll-key-font);
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .pianoroll-key-name[data-key='white'] {
+    right: var(--line);
+    color: var(--roll-key-black);
+  }
+
+  .pianoroll-key-name[data-key='black'] {
+    left: var(--space-1);
+    color: var(--roll-key-white);
   }
 
   .pianoroll-roll-viewport {
@@ -95,10 +186,14 @@
   }
 
   .pianoroll-roll-keys {
+    overflow: hidden;
     --bg: repeating-linear-gradient(to top, var(--roll-lane-black) 0, var(--roll-lane-black) var(--key-size), transparent 0, transparent var(--octave-size));
     --sep: repeating-linear-gradient(to top, var(--roll-lane-black), var(--roll-lane-black) var(--line), transparent 0, transparent var(--octave-size));
     --sep-dark: repeating-linear-gradient(to top, var(--roll-octave-line), var(--roll-octave-line) var(--line), transparent 0, transparent var(--octave-size));
     background-color: var(--roll-lane-white);
+  }
+
+  .pianoroll-roll-keys::before {
     background-image: var(--sep-dark), var(--sep), var(--bg), var(--bg), var(--bg), var(--bg), var(--bg);
     background-position:
       left 0 bottom 0,
@@ -133,6 +228,80 @@
     font-size: var(--text-xs);
     line-height: 1;
     white-space: nowrap;
+  }
+
+  /* Room past the last column for the velocity slider. */
+  .pianoroll[data-editable='true'] .pianoroll-roll-page::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 100%;
+    width: var(--roll-popup-room);
+    height: var(--line);
+  }
+
+  .pianoroll[data-editable='true'] .pianoroll-note {
+    touch-action: manipulation;
+  }
+
+  .pianoroll-velocity {
+    position: relative;
+    z-index: 2;
+  }
+
+  .pianoroll-velocity-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: var(--focus-width) solid var(--roll-cursor);
+    background: var(--roll-lane-white);
+    color: var(--roll-key-black);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1;
+    text-align: center;
+  }
+
+  .pianoroll-velocity-pop {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--focus-width));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    transform: translateY(-50%);
+    border: var(--line) solid var(--roll-note-border);
+    border-radius: var(--radius-md);
+    background: var(--roll-lane-white);
+    color: var(--roll-key-black);
+  }
+
+  .pianoroll-velocity-slider {
+    height: var(--roll-slider-length);
+    writing-mode: vertical-lr;
+    direction: rtl;
+    accent-color: var(--roll-cursor);
+    cursor: pointer;
+  }
+
+  .pianoroll-velocity-stored {
+    font-family: var(--font-mono);
+    font-size: var(--roll-key-font);
+  }
+
+  .pianoroll-velocity[data-edge='top'] .pianoroll-velocity-pop {
+    top: 0;
+    transform: none;
+  }
+
+  .pianoroll-velocity[data-edge='bottom'] .pianoroll-velocity-pop {
+    top: auto;
+    bottom: 0;
+    transform: none;
   }
 
   .pianoroll-cursor {
