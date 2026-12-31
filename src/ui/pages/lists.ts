@@ -32,7 +32,7 @@ export function createListsPage(ctx: PageContext): ListsPage {
   });
   const selector = h('fieldset', { class: 'segmented' }, h('legend', {}, 'List type'),
     ...MODES.map((entry, i) => h('label', {}, radios[i], h('span', {}, entry.label))));
-  const browser = createBrowserDialog('Lists browser', LISTS_BROWSER_COLUMNS);
+  const browser = createBrowserDialog('Lists browser', LISTS_BROWSER_COLUMNS, 2);
   const browseButton = button('Lists browser', () => {
     const { memory } = memoryView(ctx.controller.snapshot.raw);
     if (memory) browser.open(buildListsBrowserRows(memory));

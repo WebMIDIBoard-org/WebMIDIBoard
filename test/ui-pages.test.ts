@@ -435,6 +435,7 @@ describe('memory browsers', () => {
     expect(dialog.open).toBe(true);
     expect([...dialog.querySelectorAll('thead th')].map(th => th.textContent))
       .toEqual([...SETUPS_BROWSER_COLUMNS]);
+    expect(dialog.querySelector('table')!.getAttribute('data-fixed-columns')).toBe('1');
     expect(dialog.querySelectorAll('tbody tr')).toHaveLength(99);
     controller.close();
   }, 20000);
@@ -447,6 +448,7 @@ describe('memory browsers', () => {
     expect(dialog.open).toBe(true);
     expect([...dialog.querySelectorAll('thead th')].map(th => th.textContent))
       .toEqual([...INSTRUMENTS_BROWSER_COLUMNS]);
+    expect(dialog.querySelector('table')!.getAttribute('data-fixed-columns')).toBe('2');
     expect(dialog.querySelectorAll('tbody tr')).toHaveLength(178);
     controller.close();
   }, 20000);
@@ -459,6 +461,7 @@ describe('memory browsers', () => {
     expect(dialog.open).toBe(true);
     expect([...dialog.querySelectorAll('thead th')].map(th => th.textContent))
       .toEqual([...LISTS_BROWSER_COLUMNS]);
+    expect(dialog.querySelector('table')!.getAttribute('data-fixed-columns')).toBe('2');
     expect(dialog.querySelectorAll('tbody tr')).toHaveLength(20);
     controller.close();
   }, 20000);

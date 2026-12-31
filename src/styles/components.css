@@ -876,7 +876,8 @@
 
   .browser-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: var(--text-sm);
     white-space: nowrap;
   }
@@ -906,6 +907,24 @@
   }
 
   .browser-table thead th:first-child {
+    z-index: 3;
+  }
+
+  /* Banked tables also pin Main/Aux. Its offset is the fixed first-column width. */
+  .browser-table[data-fixed-columns='2'] tr > :first-child {
+    width: 11rem;
+    min-width: 11rem;
+  }
+
+  .browser-table[data-fixed-columns='2'] tr > :nth-child(2) {
+    position: sticky;
+    left: 11rem;
+    z-index: 1;
+    background: var(--bg-surface);
+    border-right: var(--line) solid var(--border-subtle);
+  }
+
+  .browser-table[data-fixed-columns='2'] thead th:nth-child(2) {
     z-index: 3;
   }
 }

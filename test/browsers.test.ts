@@ -199,7 +199,7 @@ describe('buildInstrumentsBrowserRows', () => {
     expect(single[13]).toBe('MIDI CC 11 · Expression');
   });
 
-  it('formats discrete button and pedal destinations and fixed momentary switch pedals', () => {
+  it('formats discrete button and pedal destinations and fixed momentary right and left pedals', () => {
     const row = buildInstrumentsBrowserRows(memory(instruments([[
       'main', 1, { P21: 0, P22: 0, P25: 1, P26: 65, P29: 0, P30: 128, P33: 0, P34: 7, P37: 65, P40: 66,
     }]]))).at(0)!;

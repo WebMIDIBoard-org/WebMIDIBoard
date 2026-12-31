@@ -58,10 +58,10 @@ export const INSTRUMENTS_BROWSER_COLUMNS: readonly string[] = [
   'Button 3 Destination',
   'Button 4 Mode',
   'Button 4 Destination',
-  'Switch Pedal 1 Mode',
-  'Switch Pedal 1 Destination',
-  'Switch Pedal 2 Mode',
-  'Switch Pedal 2 Destination',
+  'Right Pedal Mode',
+  'Right Pedal Destination',
+  'Left Pedal Mode',
+  'Left Pedal Destination',
 ];
 
 export const LISTS_BROWSER_COLUMNS: readonly string[] = [

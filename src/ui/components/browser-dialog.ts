@@ -8,11 +8,13 @@ export interface BrowserDialog {
 }
 
 /** A self-contained, wide read-only table dialog for the memory browsers. */
-export function createBrowserDialog(title: string, columns: readonly string[]): BrowserDialog {
+export function createBrowserDialog(
+  title: string, columns: readonly string[], fixedColumns: 1 | 2 = 1,
+): BrowserDialog {
   const titleId = `browser-title-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const tbody = h('tbody');
   const thead = h('thead', {}, h('tr', {}, ...columns.map(col => h('th', { scope: 'col' }, col))));
-  const table = h('table', { class: 'browser-table' }, thead, tbody);
+  const table = h('table', { class: 'browser-table', 'data-fixed-columns': String(fixedColumns) }, thead, tbody);
   const scroll = h('div', { class: 'browser-scroll' }, table);
 
   const dialog = h('dialog', {
