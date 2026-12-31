@@ -292,6 +292,11 @@
     color: var(--status-danger);
   }
 
+  /* The tap tempo button in the fixed-rate tempo row keeps its own width */
+  .tap-tempo {
+    flex: none;
+  }
+
   .select,
   .input {
     min-height: var(--control-height);
