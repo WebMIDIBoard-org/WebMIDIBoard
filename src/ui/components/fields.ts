@@ -1,5 +1,6 @@
 // Parameter controls, built once and updated in place so keyboard focus survives.
 import type { Descriptor } from '../../schema/descriptor';
+import { tempo } from '../../schema/setup';
 import { descriptorToControl } from '../forms';
 import { createTapTempoButton } from '../tap-tempo';
 import { h, setChoices } from './dom';
@@ -8,6 +9,7 @@ export interface Field {
   readonly element: HTMLElement;
   set(value: number): void;
   setDisabled(disabled: boolean): void;
+  reset?(): void;
 }
 
 export interface FieldOptions {
@@ -106,26 +108,28 @@ export function tempoField(descriptor: Descriptor, prefix: string, onChange: (va
   const fixed = { label: 'Fixed rate (bpm)', min: 40, max: 999, default: 120 };
   const modes = [frontPanel, external, fixed] as const;
 
-  let last = frontPanel.default;
+  const snap = (value: number): number => tempo.decode(tempo.encode(value));
+  const tap = createTapTempoButton(value => onChange(snap(value)));
 
   const source = selectField(`${prefix}-tempo-source`, 'Tempo source',
     modes.map((mode, i) => ({ value: i, label: mode.label })), modeId => {
+      tap.reset();
       const mode = modes[modeId] ?? frontPanel;
-      // Keep the current value when it is valid for the new mode, otherwise start at the mode default.
-      onChange(last >= mode.min && last <= mode.max ? last : mode.default);
+      onChange(mode.default);
     });
   const front = selectField(`${prefix}-tempo-front`, 'Front panel source',
     choices(frontPanel.min, frontPanel.max), onChange);
   const cpb = selectField(`${prefix}-tempo-cpb`, external.label,
     choices(external.min, external.max), onChange);
-  const bpm = sliderField(`${prefix}-tempo-bpm`, fixed.label, fixed.min, fixed.max, onChange);
-  const tap = createTapTempoButton(onChange);
-  (bpm.element.querySelector('.field-control') as HTMLElement | null)?.append(tap);
+  const bpm = sliderField(`${prefix}-tempo-bpm`, fixed.label, fixed.min, fixed.max, value => {
+    tap.reset();
+    onChange(snap(value));
+  });
+  (bpm.element.querySelector('.field-control') as HTMLElement | null)?.append(tap.button);
 
   const element = h('fieldset', { class: 'field-group' }, source.element, front.element, cpb.element, bpm.element);
 
   function set(value: number): void {
-    last = value;
     const modeId = value <= frontPanel.max ? 0 : value <= external.max ? 1 : 2;
     source.set(modeId);
     front.element.hidden = modeId !== 0;
@@ -144,6 +148,8 @@ export function tempoField(descriptor: Descriptor, prefix: string, onChange: (va
       front.setDisabled(d);
       cpb.setDisabled(d);
       bpm.setDisabled(d);
+      tap.button.disabled = d;
     },
+    reset: tap.reset,
   };
 }

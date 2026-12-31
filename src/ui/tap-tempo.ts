@@ -82,15 +82,18 @@ export function createTapTempoButton(
   onBpm: (bpm: number) => void,
   now: () => number = () => performance.now(),
   config: TapTempoConfig = TAP_TEMPO_CONFIG,
-): HTMLButtonElement {
+): { button: HTMLButtonElement; reset: () => void } {
   const tracker = new TapTempoTracker(config);
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'button tap-tempo';
   button.textContent = 'Tap tempo';
+  button.addEventListener('keydown', event => {
+    if (event.repeat) event.preventDefault();
+  });
   button.addEventListener('click', () => {
     const bpm = tracker.tap(now());
     if (tracker.hasSample) onBpm(bpm);
   });
-  return button;
+  return { button, reset: () => tracker.reset() };
 }

@@ -30,6 +30,7 @@ const change = (control: HTMLSelectElement, value: number | string): void => {
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.restoreAllMocks();
 });
 
 describe('tempoField', () => {
@@ -103,13 +104,13 @@ describe('tempoField', () => {
     expect(onChange).toHaveBeenCalledWith(1);
   });
 
-  it('switching between 1–4 and 5–14 modes keeps the current value when valid', () => {
+  it('switching between 1–4 and 5–14 modes uses the mode default', () => {
     const { field, onChange } = mount();
     field.set(7);
-    change(select(field.element, 'setup-tempo-source'), 0); // 7 is not a front value -> default
+    change(select(field.element, 'setup-tempo-source'), 0);
     expect(onChange).toHaveBeenLastCalledWith(1);
     onChange.mockClear();
-    change(select(field.element, 'setup-tempo-source'), 1); // keep last (1 is external-invalid -> 7)
+    change(select(field.element, 'setup-tempo-source'), 1);
     expect(onChange).toHaveBeenLastCalledWith(7);
   });
 
@@ -124,21 +125,74 @@ describe('tempoField', () => {
     expect(onChange).toHaveBeenCalledWith(14);
   });
 
-  it('typed bpm entries are clamped before reaching the draft', () => {
+  it('snaps typed and slider bpm entries to stored tempo values', () => {
     const { field, onChange } = mount();
     field.set(120);
     const number = field.element.querySelector<HTMLInputElement>('#setup-tempo-bpm')!;
+    const slider = field.element.querySelector<HTMLInputElement>('input[type="range"]')!;
+    for (const [value, expected] of [[121, 122], [253, 255], [505, 510], [999, 999]]) {
+      number.value = String(value);
+      number.dispatchEvent(new Event('change'));
+      expect(onChange).toHaveBeenLastCalledWith(expected);
+      slider.value = String(value);
+      slider.dispatchEvent(new Event('change'));
+      expect(onChange).toHaveBeenLastCalledWith(expected);
+    }
+
     number.value = '5000';
     number.dispatchEvent(new Event('change'));
-    expect(onChange).toHaveBeenCalledWith(999);
-    expect(number.value).toBe('999');
+    expect(onChange).toHaveBeenLastCalledWith(999);
+  });
+
+  it('resets the tap sequence after BPM and source changes', () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { field, onChange } = mount();
+    const tap = field.element.querySelector<HTMLButtonElement>('.tap-tempo')!;
+    const number = field.element.querySelector<HTMLInputElement>('#setup-tempo-bpm')!;
+    const slider = field.element.querySelector<HTMLInputElement>('input[type="range"]')!;
+
+    tap.click();
+    now = 500;
+    tap.click();
+    expect(onChange).toHaveBeenLastCalledWith(120);
+    number.value = '253';
+    number.dispatchEvent(new Event('change'));
+    expect(onChange).toHaveBeenLastCalledWith(255);
+    onChange.mockClear();
+    now = 1000;
+    tap.click();
+    expect(onChange).not.toHaveBeenCalled();
+
+    now = 1500;
+    tap.click();
+    now = 2000;
+    tap.click();
+    slider.value = '121';
+    slider.dispatchEvent(new Event('change'));
+    expect(onChange).toHaveBeenLastCalledWith(122);
+    onChange.mockClear();
+    now = 2500;
+    tap.click();
+    expect(onChange).not.toHaveBeenCalled();
+
+    now = 3000;
+    tap.click();
+    now = 3500;
+    tap.click();
+    change(select(field.element, 'setup-tempo-source'), 0);
+    expect(onChange).toHaveBeenLastCalledWith(1);
+    onChange.mockClear();
+    now = 4000;
+    tap.click();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('disables every control at once', () => {
     const { field } = mount();
     field.set(1);
     field.setDisabled(true);
-    for (const control of field.element.querySelectorAll('select, input')) {
+    for (const control of field.element.querySelectorAll('select, input, button')) {
       expect((control as HTMLInputElement).disabled).toBe(true);
     }
   });

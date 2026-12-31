@@ -88,7 +88,7 @@ describe('createTapTempoButton', () => {
   it('reports the derived bpm on each tap after the first', () => {
     let now = 0;
     const seen: number[] = [];
-    const button = createTapTempoButton(bpm => seen.push(bpm), () => now);
+    const { button } = createTapTempoButton(bpm => seen.push(bpm), () => now);
     button.click();
     expect(seen).toEqual([]);
     now = 500;
@@ -96,8 +96,28 @@ describe('createTapTempoButton', () => {
     expect(seen).toEqual([120]);
   });
 
+  it('resets the sequence on request', () => {
+    let now = 0;
+    const seen: number[] = [];
+    const tap = createTapTempoButton(bpm => seen.push(bpm), () => now);
+    tap.button.click();
+    now = 500;
+    tap.button.click();
+    tap.reset();
+    now = 1000;
+    tap.button.click();
+    expect(seen).toEqual([120]);
+  });
+
+  it('cancels repeated keydown events', () => {
+    const { button } = createTapTempoButton(() => {});
+    const event = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+    button.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('is a clickable button', () => {
-    const button = createTapTempoButton(() => {});
+    const { button } = createTapTempoButton(() => {});
     expect(button.tagName).toBe('BUTTON');
     expect(button.type).toBe('button');
     expect(button.textContent).toBe('Tap tempo');
