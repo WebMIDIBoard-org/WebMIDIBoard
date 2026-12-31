@@ -14,6 +14,10 @@ export interface Page {
   readonly element: HTMLElement;
   isDirty(): boolean;
   clearDrafts(): void;
+  /** The page or panel has just become visible. */
+  shown?(): void;
+  /** It is about to be hidden: commit pending edits and close its own pop-ups. */
+  hidden?(): void;
 }
 
 export interface MemoryView { readonly memory: DeviceMemory | null; readonly problem: string | null }

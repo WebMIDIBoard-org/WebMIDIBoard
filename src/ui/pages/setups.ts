@@ -5,6 +5,7 @@ import { button, createModule, h, selectBox, setChoices } from '../components/do
 import { paramField, tempoField } from '../components/fields';
 import type { Field } from '../components/fields';
 import { noteName } from '../components/labels';
+import { createSplitKeyboard } from '../components/split-keyboard';
 import { openArpPreview } from '../piano-roll/dialogs';
 import { addSetupItem, buildSetupSlotViews, deleteSetupItem, setupParameterErrors,
   splitPreview, updateSetupParameter } from '../setup-editor';
@@ -13,11 +14,18 @@ import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 import { moveSetupItem } from './setup-order';
 
-const MODULES: readonly { title: string; ids: readonly string[] }[] = [
+interface ModuleSpec {
+  readonly title: string;
+  readonly ids: readonly string[];
+  /** A titled group at the foot of the same card. */
+  readonly section?: { readonly title: string; readonly ids: readonly string[] };
+}
+
+const MODULES: readonly ModuleSpec[] = [
   { title: 'Keyboard splits', ids: ['P1', 'P2'] },
   { title: 'Performance sliders', ids: ['P10', 'P11', 'P12', 'P13', 'P14'] },
-  { title: 'Arpeggiator', ids: ['P20', 'P21', 'P22', 'P23', 'P24', 'P26', 'P27', 'P28'] },
-  { title: 'Arpeggiator note shift', ids: ['P25', 'P29', 'P30'] },
+  { title: 'Arpeggiator', ids: ['P20', 'P21', 'P22', 'P23', 'P24', 'P26', 'P27', 'P28'],
+    section: { title: 'Note shift', ids: ['P25', 'P29', 'P30'] } },
 ];
 
 const bankName = (bank: Bank): string => bank === 'main' ? 'Main' : 'Aux';
@@ -42,6 +50,8 @@ export function createSetupsPage(ctx: PageContext): Page {
         field.setDisabled(view.busy);
       }
       const { P1, P2 } = view.draft.params;
+      keyboard.set(P1, P2);
+      keyboard.setDisabled(view.busy);
       splits.textContent = splitPreview(P1, P2)
         .map(r => r.last < r.first ? `${r.region}: empty` : `${r.region}: ${noteName(r.first)}–${noteName(r.last)}`).join('. ');
       const stored = view.memory.setups.find(setup => setup.number === number)!;
@@ -123,19 +133,30 @@ export function createSetupsPage(ctx: PageContext): Page {
   page.frame.body.append(items.element);
 
   const splits = h('p', { class: 'hint' });
+  const keyboard = createSplitKeyboard((handle, note) =>
+    page.edit(draft => updateSetupParameter(draft, handle === 'lower' ? 'P1' : 'P2', note)));
+
+  function addField(body: HTMLElement, id: string): void {
+    const descriptor = findDescriptor(SETUP_DESCRIPTORS, id);
+    const onChange = (value: number): void => page.edit(draft => updateSetupParameter(draft, id, value));
+    const format = id === 'P1' || id === 'P2' ? noteName
+      : /^P1[0-4]$/.test(id) ? (v: number) => v === 0 ? 'Physical' : 'Fixed' : undefined;
+    const field = id === 'P26' ? tempoField(descriptor, 'setup', onChange)
+      : paramField(descriptor, 'setup', onChange, { format });
+    fields.set(id, field);
+    body.append(field.element);
+  }
+
   for (const spec of MODULES) {
-    const module = createModule(spec.title);
-    for (const id of spec.ids) {
-      const descriptor = findDescriptor(SETUP_DESCRIPTORS, id);
-      const onChange = (value: number): void => page.edit(draft => updateSetupParameter(draft, id, value));
-      const format = id === 'P1' || id === 'P2' ? noteName
-        : /^P1[0-4]$/.test(id) ? (v: number) => v === 0 ? 'Physical' : 'Fixed' : undefined;
-      const field = id === 'P26' ? tempoField(descriptor, 'setup', onChange)
-        : paramField(descriptor, 'setup', onChange, { format });
-      fields.set(id, field);
-      module.body.append(field.element);
+    const isSplits = spec.title === 'Keyboard splits';
+    const module = createModule(spec.title, isSplits ? 'full' : undefined);
+    if (isSplits) module.body.append(keyboard.element);
+    for (const id of spec.ids) addField(module.body, id);
+    if (isSplits) module.body.append(splits);
+    if (spec.section) {
+      module.body.append(h('h3', {}, spec.section.title));
+      for (const id of spec.section.ids) addField(module.body, id);
     }
-    if (spec.title === 'Keyboard splits') module.body.append(splits);
     if (spec.title === 'Arpeggiator') {
       module.body.append(h('p', { class: 'row' }, button('Preview arpeggio', () => {
         const view = page.view();

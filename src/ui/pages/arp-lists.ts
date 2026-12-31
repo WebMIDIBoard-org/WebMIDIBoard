@@ -1,10 +1,11 @@
 import type { ArpNoteList, Bank } from '../../model/models';
 import { ARP_NOTE_MAX, ARP_NOTE_MIN, arpListDraftKey, arpListParameterErrors,
-  arpListRecallPreview } from '../arp-list-editor';
+  arpListRecallPreview, isPlayableArpNote } from '../arp-list-editor';
 import { button, createModule, h, selectBox } from '../components/dom';
 import { sliderField } from '../components/fields';
 import { noteName } from '../components/labels';
-import { createNoteDialog } from '../piano-roll/dialogs';
+import { closeModal, openModal } from '../components/dialog';
+import { createPianoRoll } from '../piano-roll/piano-roll';
 import { readArpSlots, toggleArpNote, writeArpSlots } from './arp-slots';
 import type { ArpSlot } from './arp-slots';
 import { savedText } from './context';
@@ -14,13 +15,15 @@ import { createRecordPage } from './record-page';
 export function createArpListsPage(ctx: PageContext): Page {
   let bank: Bank = 'main';
   let number = 90;
+  // The roll may still hold a delayed removal or an open velocity box for the list being left.
   const bankSelect = selectBox('Arp list bank', [{ value: 'main', label: 'Main bank' }, { value: 'aux', label: 'Aux bank' }],
-    value => { bank = value as Bank; page.report(''); });
+    value => { roll.finish(); bank = value as Bank; page.report(''); });
   const numberSelect = selectBox('Arp list number', Array.from({ length: 10 }, (_, i) => ({ value: 90 + i, label: `List ${90 + i}` })),
-    value => { number = Number(value); page.report(''); });
+    value => { roll.finish(); number = Number(value); page.report(''); });
 
   const page = createRecordPage<ArpNoteList>(ctx, {
-    title: 'Arp Note Lists',
+    title: 'Arp Note List',
+    heading: 'h2',
     key: () => arpListDraftKey(bank, number),
     label: () => `Arp note list ${bank === 'main' ? 'Main' : 'Aux'} ${number}`,
     read: memory => {
@@ -53,27 +56,49 @@ export function createArpListsPage(ctx: PageContext): Page {
       recent.setDisabled(view.busy);
       open.disabled = view.busy;
       clear.disabled = view.busy || slots.length === 0;
-      dialog.update(view.draft);
+      const notes = slots.map((slot, time) => ({ pitch: slot.note, time, velocity: slot.velocity }))
+        .filter(n => isPlayableArpNote(n.pitch));
+      roll.setNotes(notes);
+      roll.element.toggleAttribute('inert', view.busy);
+      count.textContent = `${notes.length} of 16 notes. Columns are the order played.`;
+      // Centre once per list, and only when the roll is on screen.
+      const shownList = `${ctx.controller.snapshot.workspaceId}:${bank}:${number}`;
+      if (shownList !== centred && roll.element.clientHeight) {
+        centred = shownList;
+        roll.centre();
+      }
       save.disabled = !view.writable || !view.dirty || arpListParameterErrors(view.draft).length > 0;
     },
   });
 
-  const save = button('Save note list', () => void onSave(), 'primary');
+  let centred = '';
+  const save = button('Save note list', () => { roll.finish(); void onSave(); }, 'primary');
   page.frame.actions.append(bankSelect, numberSelect, page.reload, page.discard, save);
 
   const change = (next: (slots: ArpSlot[]) => ArpSlot[]): void =>
     page.edit(draft => writeArpSlots(draft, next(readArpSlots(draft))));
-  const dialog = createNoteDialog(
-    (pitch, time) => change(slots => toggleArpNote(slots, pitch, time)),
-    () => change(slots => slots.slice(0, -1)),
-    (time, velocity) => change(slots => slots.map((s, j) => j === time ? { ...s, velocity } : s)));
+  const roll = createPianoRoll({
+    label: 'Note list entry',
+    columns: 16,
+    numbered: true,
+    onToggle: (pitch, time) => change(slots => toggleArpNote(slots, pitch, time)),
+    onRemoveLast: () => change(slots => slots.slice(0, -1)),
+    onVelocity: (time, velocity) => change(slots => slots.map((s, j) => j === time ? { ...s, velocity } : s)),
+  });
 
   const notes = createModule('Notes in the order played', 'full');
-  const open = button('Open piano roll', () => { dialog.open(); });
+  const count = h('p');
+  const open = button('Edit note slots', () => { roll.finish(); openModal(slotDialog); });
   const clear = button('Clear all notes', () => void (async () => {
+    roll.finish();
     if (await ctx.confirm({ title: 'Clear all notes?', text: 'The list is emptied in your draft. The unit is unchanged until you save.', ok: 'Clear notes' })) change(() => []);
   })(), 'danger');
-  notes.body.append(h('p', { class: 'row' }, open, clear));
+  notes.body.append(count,
+    h('p', { class: 'hint' }, 'Click to add a note; click it again to remove it; double-click it to set velocity. Keyboard: up and down choose a pitch, Enter adds it, Backspace removes the last note, left and right pick a note and V sets its velocity.'),
+    roll.element,
+    h('p', { class: 'row' }, open, clear));
+  const slotRows = h('section', { class: 'module-body' }, h('h2', { id: 'arp-slot-title' }, 'Edit note slots'));
+  const slotDialog = h('dialog', { class: 'dialog', id: 'arp-slot-dialog', 'data-size': 'wide', 'aria-labelledby': 'arp-slot-title' }, slotRows);
   const choices = [{ value: 0, label: 'Empty' }, ...Array.from({ length: ARP_NOTE_MAX - ARP_NOTE_MIN + 1 },
     (_, i) => ({ value: ARP_NOTE_MIN + i, label: noteName(ARP_NOTE_MIN + i) }))];
   const rows = Array.from({ length: 16 }, (_, i) => {
@@ -84,9 +109,12 @@ export function createArpListsPage(ctx: PageContext): Page {
     }));
     const velocity = sliderField(`arp-velocity-${i + 1}`, `Note ${i + 1} velocity`, 0, 15,
       value => change(slots => slots.map((s, j) => j === i ? { ...s, velocity: value } : s)));
-    notes.body.append(h('section', { class: 'note-row' }, h('span', { class: 'slot-index' }, String(i + 1)), note, velocity.element));
+    slotRows.append(h('section', { class: 'note-row' }, h('span', { class: 'slot-index' }, String(i + 1)), note, velocity.element));
     return { note, velocity };
   });
+
+  slotRows.append(h('form', { method: 'dialog', class: 'row' },
+    h('button', { class: 'button', value: 'close', 'data-variant': 'primary' }, 'Done')));
 
   const settings = createModule('List settings');
   const recent = sliderField('arp-P19', 'Most recent velocity', 0, 255,
@@ -94,6 +122,7 @@ export function createArpListsPage(ctx: PageContext): Page {
   const recall = h('p', { class: 'stream' });
   settings.body.append(recent.element, recall);
   page.frame.body.append(notes.element, settings.element);
+  page.frame.element.append(slotDialog);
 
   async function onSave(): Promise<void> {
     const view = page.view();
@@ -108,5 +137,11 @@ export function createArpListsPage(ctx: PageContext): Page {
 
   ctx.controller.onChange(page.refresh);
   page.refresh();
-  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts };
+  return {
+    element: page.frame.element,
+    isDirty: page.isDirty,
+    clearDrafts: page.clearDrafts,
+    shown: () => roll.centre(),
+    hidden: () => { roll.finish(); closeModal(slotDialog); },
+  };
 }

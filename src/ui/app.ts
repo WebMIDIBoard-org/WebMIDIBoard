@@ -4,15 +4,14 @@ import { createConfirm, openModal } from './components/dialog';
 import { h, setChoices } from './components/dom';
 import { createCapturePage } from './diagnostics/capture';
 import type { CaptureController, CaptureSnapshot, CaptureTransport } from './diagnostics/capture';
-import { createArpListsPage } from './pages/arp-lists';
 import type { Page, PageContext } from './pages/context';
 import { createImportExportPage } from './pages/import-export';
 import { createInstrumentsPage } from './pages/instruments';
 import { createMasterPage } from './pages/master';
-import { createMidiListsPage } from './pages/midi-lists';
+import { createListsPage } from './pages/lists';
 import { createSetupsPage } from './pages/setups';
 import { SHELL_NAVIGATION, isShellConnected, isShellSessionActive, shellConnectionStatus, shellIndicatorState, shellNavigationGuard,
-  shellRouteFromHash, shouldPreventUnload } from './shell';
+  legacyListMode, shellRouteFromHash, shouldPreventUnload } from './shell';
 import type { ShellRoute } from './shell';
 
 export const REPO_URL = 'https://github.com/WebMIDIBoard-org/WebMIDIBoard';
@@ -64,8 +63,8 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   pages.set('master', createMasterPage(context));
   pages.set('setups', createSetupsPage(context));
   pages.set('instruments', createInstrumentsPage(context));
-  pages.set('midi-lists', createMidiListsPage(context));
-  pages.set('arp-lists', createArpListsPage(context));
+  const lists = createListsPage(context);
+  pages.set('lists', lists);
   pages.set('import-export', createImportExportPage(context));
   const diagnostics = createCapturePage(transport, { isMock, controller, verification: true });
   pages.set('diagnostics', { element: diagnostics, isDirty: () => false, clearDrafts: () => {} });
@@ -76,15 +75,23 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
 
   function applyRoute(requested: ShellRoute): void {
     const changed = requested !== active;
+    const previous = active;
     active = requested;
     root.dataset.route = requested;
     for (const [route, page] of pages) page.element.hidden = route !== requested;
     for (const [route, link] of links) link.setAttribute('aria-current', route === requested ? 'page' : 'false');
-    if (changed) workspace.scrollTop = 0;
+    if (changed) {
+      workspace.scrollTop = 0;
+      pages.get(previous)!.hidden?.();
+      pages.get(requested)!.shown?.();
+    }
   }
 
   function navigate(): void {
     const requested = shellRouteFromHash(window.location.hash);
+    const legacy = legacyListMode(window.location.hash);
+    // Commit any edit still waiting in the page being left, so the guard below sees it.
+    if (requested !== active) pages.get(active)!.hidden?.();
     if (confirmingNavigation && requested !== active) {
       window.history.replaceState(null, '', SHELL_NAVIGATION.find(i => i.route === active)!.href);
       return;
@@ -107,10 +114,15 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
         for (const page of pages.values()) page.clearDrafts();
         window.history.replaceState(null, '', destination.href);
         applyRoute(requested);
+        if (legacy) void lists.setMode(legacy);
       });
       return;
     }
     applyRoute(requested);
+    if (legacy) {
+      window.history.replaceState(null, '', SHELL_NAVIGATION.find(i => i.route === 'lists')!.href);
+      void lists.setMode(legacy);
+    }
   }
 
   function ports(select: HTMLSelectElement, list: CaptureSnapshot['inputPorts'], selected: string | null): void {

@@ -6,6 +6,7 @@ import {
   shellConnectionStatus,
   shellNavigationGuard,
   shellRouteFromHash,
+  legacyListMode,
 } from '../src/ui/shell';
 
 describe('UI shell navigation', () => {
@@ -14,8 +15,7 @@ describe('UI shell navigation', () => {
       'master',
       'setups',
       'instruments',
-      'midi-lists',
-      'arp-lists',
+      'lists',
       'import-export',
       'diagnostics',
     ]);
@@ -46,6 +46,15 @@ describe('UI shell navigation', () => {
     expect(shellRouteFromHash('#/unknown')).toBe('master');
     expect(shellRouteFromHash('#/backup')).toBe('import-export');
     expect(shellRouteFromHash('#/diagnostics')).toBe('diagnostics');
+  });
+
+  it('sends bookmarks of the former list pages to the Lists page', () => {
+    expect(shellRouteFromHash('#/lists')).toBe('lists');
+    expect(shellRouteFromHash('#/midi-lists')).toBe('lists');
+    expect(shellRouteFromHash('#/arp-lists')).toBe('lists');
+    expect(legacyListMode('#/midi-lists')).toBe('midi');
+    expect(legacyListMode('#/arp-lists')).toBe('arp');
+    expect(legacyListMode('#/lists')).toBeNull();
   });
 
   it('reports connection and busy state', () => {

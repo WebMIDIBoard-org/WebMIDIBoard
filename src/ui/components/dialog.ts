@@ -5,6 +5,12 @@ export function openModal(dialog: HTMLDialogElement): void {
   else dialog.setAttribute('open', '');
 }
 
+export function closeModal(dialog: HTMLDialogElement): void {
+  if (!dialog.open) return;
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+
 export interface ConfirmOptions { readonly title: string; readonly text: string; readonly ok: string }
 
 export type Confirm = (options: ConfirmOptions) => Promise<boolean>;
