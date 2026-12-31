@@ -2,6 +2,7 @@
 import { versionFooterText } from '../version';
 import { createConfirm, openModal } from './components/dialog';
 import { h, setChoices } from './components/dom';
+import { createHistorySplitButton } from './history-dropdown';
 import { createCapturePage } from './diagnostics/capture';
 import type { CaptureController, CaptureSnapshot, CaptureTransport } from './diagnostics/capture';
 import type { Page, PageContext } from './pages/context';
@@ -23,8 +24,20 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   const connect = find<HTMLButtonElement>('#connect');
   const read = find<HTMLButtonElement>('#read-unit');
   const unit = find<HTMLSelectElement>('#unit-id');
-  const undo = find<HTMLButtonElement>('#undo');
-  const redo = find<HTMLButtonElement>('#redo');
+  const undoSplit = createHistorySplitButton({
+    group: find('#undo-group'),
+    action: find<HTMLButtonElement>('#undo'),
+    toggle: find<HTMLButtonElement>('#undo-history-toggle'),
+    menu: find('#undo-history-menu'),
+    onAction: (steps) => controller.undo(steps),
+  });
+  const redoSplit = createHistorySplitButton({
+    group: find('#redo-group'),
+    action: find<HTMLButtonElement>('#redo'),
+    toggle: find<HTMLButtonElement>('#redo-history-toggle'),
+    menu: find('#redo-history-menu'),
+    onAction: (steps) => controller.redo(steps),
+  });
   const writeControls = find<HTMLElement>('#write-controls');
   const immediately = find<HTMLButtonElement>('#write-immediately');
   const writeChanges = find<HTMLButtonElement>('#write-changes');
@@ -145,8 +158,8 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     unit.value = snapshot.selectedUnitId === null ? '' : String(snapshot.selectedUnitId);
     unit.disabled = !snapshot.canSelectUnitId;
     const offline = snapshot.workspaceMode === 'offline';
-    undo.disabled = !snapshot.canUndo;
-    redo.disabled = !snapshot.canRedo;
+    undoSplit.update(snapshot.canUndo, snapshot.undoHistory);
+    redoSplit.update(snapshot.canRedo, snapshot.redoHistory);
     writeControls.hidden = offline;
     immediately.setAttribute('aria-checked', String(snapshot.writeImmediately));
     immediately.disabled = snapshot.busy;
@@ -178,8 +191,6 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   unit.addEventListener('change', () => {
     try { controller.selectUnitId(unit.value === '' ? null : Number(unit.value)); } catch { controller.refresh(); }
   });
-  undo.addEventListener('click', () => void controller.undo());
-  redo.addEventListener('click', () => void controller.redo());
   immediately.addEventListener('click', () => controller.setWriteImmediately(!controller.snapshot.writeImmediately));
   writeChanges.addEventListener('click', () => void controller.writePendingChanges());
   discardPending.addEventListener('click', () => void (async () => {
