@@ -11,6 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shade note bars by velocity and edit velocity on the roll by double-clicking
   a note (#111).
 - Limit the piano rolls to A0–C8.
+- Split the arpeggiator tempo control into a tempo source choice (front panel
+  source, external source, or fixed rate) followed by the matching control:
+  front panel slider or pedal, an external MIDI clock rate of 96–1 cpb, or a
+  BPM entry (#105).
+- Add a tap tempo button beside the BPM entry for fixed-rate tempos: tap in
+  time to set the tempo, with the tap sequence resetting after a short pause
+  and the result clamped to 40–999 bpm (#106).
 - Keep the Connect button available until the MIDIBoard confirms its connection (#123).
 - Replace the starter page with the production editor interface: a top bar with
   MIDI ports, SysEx unit ID, connection status, undo, redo and immediate or

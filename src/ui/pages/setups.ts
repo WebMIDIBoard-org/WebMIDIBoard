@@ -26,7 +26,7 @@ export function createSetupsPage(ctx: PageContext): Page {
   let number = 1;
   const fields = new Map<string, Field>();
   const picker = selectBox('Setup number', Array.from({ length: 99 }, (_, i) => ({ value: i + 1, label: `Setup ${i + 1}` })),
-    value => { number = Number(value); page.report(''); });
+    value => { fields.get('P26')?.reset?.(); number = Number(value); page.report(''); });
 
   const page = createRecordPage<Setup>(ctx, {
     title: 'Setups',
