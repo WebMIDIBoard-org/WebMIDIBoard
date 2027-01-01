@@ -186,9 +186,9 @@
   :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='8'] { background: color-mix(in srgb, var(--roll-vel-high) 53%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
   :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='9'] { background: color-mix(in srgb, var(--roll-vel-high) 60%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
   :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='10'] { background: color-mix(in srgb, var(--roll-vel-high) 67%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
-  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='11'] { background: color-mix(in srgb, var(--roll-vel-high) 73%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
-  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='12'] { background: color-mix(in srgb, var(--roll-vel-high) 80%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
-  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='13'] { background: color-mix(in srgb, var(--roll-vel-high) 87%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
-  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='14'] { background: color-mix(in srgb, var(--roll-vel-high) 93%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
-  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='15'] { background: color-mix(in srgb, var(--roll-vel-high) 100%, var(--roll-vel-low)); color: var(--roll-vel-text-dark); }
+  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='11'] { background: color-mix(in srgb, var(--roll-vel-high) 73%, var(--roll-vel-low)); color: var(--roll-vel-text-light); }
+  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='12'] { background: color-mix(in srgb, var(--roll-vel-high) 80%, var(--roll-vel-low)); color: var(--roll-vel-text-light); }
+  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='13'] { background: color-mix(in srgb, var(--roll-vel-high) 87%, var(--roll-vel-low)); color: var(--roll-vel-text-light); }
+  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='14'] { background: color-mix(in srgb, var(--roll-vel-high) 93%, var(--roll-vel-low)); color: var(--roll-vel-text-light); }
+  :is(.pianoroll-note, .pianoroll-preview, .pianoroll-velocity-input)[data-vel='15'] { background: color-mix(in srgb, var(--roll-vel-high) 100%, var(--roll-vel-low)); color: var(--roll-vel-text-light); }
 }
