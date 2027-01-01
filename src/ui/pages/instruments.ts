@@ -60,7 +60,18 @@ export function createInstrumentsPage(ctx: PageContext): Page {
 
   const saveNew = button('Save as new number', () => void onSaveNew());
   const saveOver = button('Save Instrument', () => void onSaveOver(), 'primary');
-  const browser = createBrowserDialog('Instruments browser', INSTRUMENTS_BROWSER_COLUMNS, 2);
+  const browser = createBrowserDialog('Instruments browser', INSTRUMENTS_BROWSER_COLUMNS, {
+    fixedColumns: 2,
+    selectLabel: row => `Select Instrument ${row[1]} ${row[0]}`,
+    onSelect: row => {
+      bank = row[1] === 'Main' ? 'main' : 'aux';
+      number = Number(row[0]);
+      bankSelect.value = bank;
+      numberSelect.value = row[0]!;
+      page.report('');
+      browser.close();
+    },
+  });
   const browseButton = button('Instruments browser', () => {
     const { memory } = memoryView(ctx.controller.snapshot.raw);
     if (memory) browser.open(buildInstrumentsBrowserRows(memory));

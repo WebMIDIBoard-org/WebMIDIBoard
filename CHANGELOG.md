@@ -33,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   stored Instrument with its channel, regions and control destinations
   (#127), and every stored MIDI and Arp Note List (#136), opened from a
   button in each page's header.
+- Make the item numbers in the Setups, Instruments, and Lists browsers
+  buttons that load the selected record.
 - Align the Program number entry with the other controls on the Instruments
   page and remove the "Used by Setups" listing from that page (#134).
 - Upgrade the Undo and Redo toolbar buttons to split buttons with history

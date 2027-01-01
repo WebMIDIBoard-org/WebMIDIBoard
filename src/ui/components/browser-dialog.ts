@@ -7,14 +7,22 @@ export interface BrowserDialog {
   close(): void;
 }
 
+export interface BrowserDialogOptions {
+  readonly fixedColumns?: 1 | 2;
+  readonly selectLabel: (row: readonly string[]) => string;
+  readonly onSelect: (row: readonly string[]) => void;
+}
+
 /** A self-contained, wide read-only table dialog for the memory browsers. */
 export function createBrowserDialog(
-  title: string, columns: readonly string[], fixedColumns: 1 | 2 = 1,
+  title: string, columns: readonly string[], options: BrowserDialogOptions,
 ): BrowserDialog {
   const titleId = `browser-title-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const tbody = h('tbody');
   const thead = h('thead', {}, h('tr', {}, ...columns.map(col => h('th', { scope: 'col' }, col))));
-  const table = h('table', { class: 'browser-table', 'data-fixed-columns': String(fixedColumns) }, thead, tbody);
+  const table = h('table', {
+    class: 'browser-table', 'data-fixed-columns': String(options.fixedColumns ?? 1),
+  }, thead, tbody);
   const scroll = h('div', { class: 'browser-scroll' }, table);
 
   const dialog = h('dialog', {
@@ -33,8 +41,12 @@ export function createBrowserDialog(
   return {
     element: dialog,
     open(rows) {
-      tbody.replaceChildren(...rows.map(cells =>
-        h('tr', {}, ...cells.map(cell => h('td', {}, cell)))));
+      tbody.replaceChildren(...rows.map(cells => {
+        const number = button(cells[0]!, () => options.onSelect(cells));
+        number.classList.add('browser-number');
+        number.setAttribute('aria-label', options.selectLabel(cells));
+        return h('tr', {}, h('td', {}, number), ...cells.slice(1).map(cell => h('td', {}, cell)));
+      }));
       openModal(dialog);
     },
     close,

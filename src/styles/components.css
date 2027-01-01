@@ -912,6 +912,22 @@
     text-align: left;
   }
 
+  .browser-table .browser-number {
+    justify-content: flex-start;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--accent-primary);
+    text-decoration: underline;
+  }
+
+  .browser-table .browser-number:hover:not(:disabled) {
+    background: transparent;
+    color: var(--accent-hover);
+  }
+
   .browser-table thead th {
     position: sticky;
     top: 0;

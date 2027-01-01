@@ -113,7 +113,15 @@ export function createSetupsPage(ctx: PageContext): Page {
   });
 
   const save = button('Save Setup', () => void onSave(), 'primary');
-  const browser = createBrowserDialog('Setups browser', SETUPS_BROWSER_COLUMNS);
+  const browser = createBrowserDialog('Setups browser', SETUPS_BROWSER_COLUMNS, {
+    selectLabel: row => `Select Setup ${row[0]}`,
+    onSelect: row => {
+      number = Number(row[0]);
+      picker.value = row[0]!;
+      page.report('');
+      browser.close();
+    },
+  });
   const browseButton = button('Setups browser', () => {
     const { memory } = memoryView(ctx.controller.snapshot.raw);
     if (memory) browser.open(buildSetupsBrowserRows(memory));

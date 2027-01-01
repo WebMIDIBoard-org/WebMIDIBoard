@@ -9,7 +9,9 @@ import { savedText } from './context';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 
-export function createMidiListsPage(ctx: PageContext): Page {
+export function createMidiListsPage(ctx: PageContext): Page & {
+  selectRecord(bank: Bank, number: number): void;
+} {
   let bank: Bank = 'main';
   let number = 90;
   let selected = 0;
@@ -103,5 +105,16 @@ export function createMidiListsPage(ctx: PageContext): Page {
 
   ctx.controller.onChange(page.refresh);
   page.refresh();
-  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts };
+  return {
+    element: page.frame.element,
+    isDirty: page.isDirty,
+    clearDrafts: page.clearDrafts,
+    selectRecord(nextBank, nextNumber) {
+      bank = nextBank;
+      number = nextNumber;
+      bankSelect.value = bank;
+      numberSelect.value = String(number);
+      page.report('');
+    },
+  };
 }
