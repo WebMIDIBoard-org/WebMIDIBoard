@@ -4,6 +4,7 @@ import { tempo } from '../../schema/setup';
 import { descriptorToControl } from '../forms';
 import { createTapTempoButton } from '../tap-tempo';
 import { h, setChoices } from './dom';
+import { noteName, parseNoteValue } from './labels';
 
 export interface Field {
   readonly element: HTMLElement;
@@ -108,6 +109,46 @@ function numericField(id: string, label: string, min: number, max: number,
   return {
     element: row(id, label, h('span', { class: 'field-control' }, ...(range ? [range] : []), number, readout)),
     set, setDisabled: d => { if (range) range.disabled = d; number.disabled = d; },
+  };
+}
+
+export function noteField(id: string, label: string, min: number, max: number,
+  onChange: (value: number) => void): Field {
+  const error = h('span', { id: `${id}-error`, class: 'field-error', role: 'alert' },
+    `Enter MIDI ${min}-${max} or a note name from ${noteName(min)} to ${noteName(max)}.`);
+  error.hidden = true;
+  const input = h('input', { type: 'text', class: 'input', id, inputmode: 'text', autocomplete: 'off',
+    'aria-describedby': error.id });
+  const element = row(id, label, h('span', { class: 'field-control' }, input));
+  element.dataset.inline = 'true';
+  element.append(error);
+
+  const clearError = (): void => {
+    input.removeAttribute('aria-invalid');
+    input.setCustomValidity('');
+    error.hidden = true;
+  };
+  const set = (value: number): void => {
+    input.value = String(value);
+    clearError();
+  };
+
+  input.addEventListener('change', () => {
+    const value = parseNoteValue(input.value, min, max);
+    if (value === null) {
+      input.setAttribute('aria-invalid', 'true');
+      input.setCustomValidity(error.textContent ?? 'Invalid note value');
+      error.hidden = false;
+      return;
+    }
+    set(value);
+    onChange(value);
+  });
+
+  return {
+    element,
+    set,
+    setDisabled: disabled => { input.disabled = disabled; },
   };
 }
 

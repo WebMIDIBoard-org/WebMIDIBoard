@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { levelToMidi, midiToLevel } from '../src/ui/piano-roll/arp-engine';
 import { DOUBLE_CLICK_DELAY_MS, createPianoRoll } from '../src/ui/piano-roll/piano-roll';
@@ -61,6 +62,15 @@ describe('piano roll', () => {
     expect(heads.filter(n => n.dataset.filled === 'true')).toHaveLength(1);
   });
 
+  it('does not draw a full-row cursor outline while keeping keyboard announcements', () => {
+    const roll = mount();
+    const viewport = roll.element.querySelector<HTMLElement>('.pianoroll-viewport')!;
+    viewport.focus();
+    expect(roll.element.querySelector('.pianoroll-cursor')).toBeNull();
+    press(viewport, 'ArrowUp');
+    expect(viewport.getAttribute('aria-label')).toContain('Cursor on C#4');
+  });
+
   it('opens velocity editing on a single click without removing the note', () => {
     mount();
     click(bar());
@@ -121,17 +131,22 @@ describe('piano roll', () => {
   it('previews an empty cell but leaves an existing note visually unchanged', () => {
     const roll = mount();
     const page = roll.element.querySelector<HTMLElement>('.pianoroll-roll-page')!;
-    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 640, 1408));
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 384, 1408));
     const pointerMove = (x: number, y: number) =>
       page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
-    pointerMove(60, 48 * 16 + 8);
+    pointerMove(30, 48 * 16 + 8);
     const preview = document.querySelector<HTMLElement>('.pianoroll-preview')!;
     expect(preview.hidden).toBe(false);
     expect(preview.dataset.row).toBe('49');
     expect(preview.dataset.col).toBe('2');
 
-    pointerMove(100, 48 * 16 + 8);
+    page.dispatchEvent(new MouseEvent('mousemove', {
+      bubbles: true,
+      clientX: 60,
+      clientY: 48 * 16 + 8,
+    }));
     expect(preview.hidden).toBe(true);
+    expect(preview.textContent).toBe('');
   });
 
   it('highlights a column edge and inserts at its sequence position', () => {
@@ -140,17 +155,31 @@ describe('piano roll', () => {
     document.body.replaceChildren(roll.element);
     roll.setNotes([{ pitch: 60, time: 0, velocity: 9 }]);
     const page = roll.element.querySelector<HTMLElement>('.pianoroll-roll-page')!;
-    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 640, 1408));
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 384, 1408));
     const y = 48 * 16 + 8;
-    page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: y }));
+    page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 24, clientY: y }));
 
     const preview = document.querySelector<HTMLElement>('.pianoroll-preview')!;
     expect(preview.hidden).toBe(false);
     expect(preview.dataset.insertEdge).toBe('left');
     expect(preview.dataset.col).toBe('2');
-    page.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: y }));
+    expect(preview.textContent).toBe('');
+    page.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 24, clientY: y }));
     expect(onInsert).toHaveBeenCalledWith(60, 1);
     expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it('uses light text only for the darkest velocity shades and keeps the edge marker visible', () => {
+    const positions = readFileSync('src/ui/piano-roll/positions.css', 'utf8');
+    const styles = readFileSync('src/ui/piano-roll/piano-roll.css', 'utf8');
+    const shadeRule = (level: number): string =>
+      positions.split('\n').find(line => line.includes(`[data-vel='${level}']`)) ?? '';
+
+    expect(shadeRule(10)).toContain('--roll-vel-text-dark');
+    expect(shadeRule(11)).toContain('--roll-vel-text-light');
+    expect(styles).toContain('border-left: 3px solid var(--roll-insert-edge);');
+    expect(styles).toContain('border-right: 3px solid var(--roll-insert-edge);');
+    expect(styles).not.toContain('.pianoroll-cursor');
   });
 
   it('appends and removes from the keyboard, and picks a note for velocity', () => {

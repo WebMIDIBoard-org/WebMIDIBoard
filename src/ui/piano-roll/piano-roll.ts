@@ -59,7 +59,6 @@ function keyNames(): HTMLElement[] {
 
 export function createPianoRoll(options: PianoRollOptions): PianoRoll {
   const notes = h('div', { class: 'pianoroll-notes' });
-  const cursor = h('div', { class: 'pianoroll-cursor', hidden: '' });
   const preview = h('div', { class: 'pianoroll-preview', hidden: '', 'aria-hidden': 'true' });
   const page = h('div', { class: 'pianoroll-roll-page', 'data-cols': String(options.columns) },
     h('div', { class: 'pianoroll-roll-keys' }), h('div', { class: 'pianoroll-roll-time' }), notes);
@@ -69,7 +68,7 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
       h('div', { class: 'pianoroll-keyboard', 'aria-hidden': 'true' }, ...keyNames()),
       rollViewport));
   const element = h('figure', { class: 'pianoroll' }, viewport);
-  notes.append(cursor, preview);
+  notes.append(preview);
   const headings: HTMLElement[] = [];
   let current: readonly RollNote[] = [];
   let pitch = 60;
@@ -129,7 +128,7 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
     preview.dataset.row = String(target.row + 1);
     preview.dataset.col = String(displayTime + 1);
     preview.dataset.vel = '9';
-    preview.textContent = noteName(target.pitch);
+    preview.textContent = '';
     if (target.edge) preview.dataset.insertEdge = target.edge;
     else delete preview.dataset.insertEdge;
   };
@@ -227,11 +226,17 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
     const noteAt = (target: EventTarget | null): HTMLElement | null =>
       (target as Element).closest<HTMLElement>('.pianoroll-note');
 
-    page.addEventListener('pointermove', event => {
+    const updatePointer = (event: MouseEvent): void => {
       pointer = { x: event.clientX, y: event.clientY };
       refreshPreview();
-    });
+    };
+    page.addEventListener('pointermove', updatePointer);
+    page.addEventListener('pointerover', updatePointer);
+    page.addEventListener('mousemove', updatePointer);
     page.addEventListener('pointerleave', hidePreview);
+    page.addEventListener('mouseleave', hidePreview);
+    rollViewport.addEventListener('scroll', refreshPreview);
+    viewport.addEventListener('scroll', refreshPreview);
 
     // A press outside an open editor only commits it; it must not also add or remove a note.
     page.ownerDocument.addEventListener('pointerdown', event => {
@@ -278,21 +283,16 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
       options.onToggle!(HIGH + 1 - Number(node.dataset.row), Number(node.dataset.col) - 1);
     });
 
-    const showCursor = (): void => {
-      cursor.hidden = false;
-      cursor.dataset.row = String(HIGH - pitch + 1);
-      if (selected === null) delete cursor.dataset.col;
-      else cursor.dataset.col = String(selected + 1);
+    const announceCursor = (): void => {
       const slot = selected === null ? '' : `, note ${selected + 1}`;
       viewport.setAttribute('aria-label', `${options.label}. Cursor on ${noteName(pitch)}${slot}.`);
     };
-    viewport.addEventListener('focus', showCursor);
-    viewport.addEventListener('blur', () => { cursor.hidden = true; });
+    viewport.addEventListener('focus', announceCursor);
     viewport.addEventListener('keydown', event => {
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         selected = null;
         pitch = Math.max(LOW, Math.min(HIGH, pitch + (event.key === 'ArrowUp' ? 1 : -1)));
-        showCursor();
+        announceCursor();
         scrollToPitch(pitch);
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         if (!current.length) return;
@@ -301,7 +301,7 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
           : Math.max(0, Math.min(current.length - 1, at + (event.key === 'ArrowRight' ? 1 : -1)));
         selected = current[next].time;
         pitch = current[next].pitch;
-        showCursor();
+        announceCursor();
         scrollToPitch(pitch);
       } else if (event.key === 'Enter' || event.key === ' ') options.onToggle!(pitch, current.length);
       else if (event.key === 'Backspace') options.onRemoveLast?.();

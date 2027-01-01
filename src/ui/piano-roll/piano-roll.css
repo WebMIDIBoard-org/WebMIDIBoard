@@ -21,7 +21,7 @@
     height: var(--roll-height);
     user-select: none;
     border: var(--line) solid var(--border-strong);
-    --zoom-x: 40; /* column width in px */
+    --zoom-x: 24; /* column width in px */
     --zoom-y: 16; /* key height in px */
     --x-sub: 4;
     --key-count: 88; /* A0 to C8 */
@@ -239,12 +239,22 @@
     white-space: nowrap;
   }
 
-  .pianoroll-preview[data-insert-edge='left'] {
-    border-left: 3px solid #E6D0A0;
+  .pianoroll-notes > .pianoroll-preview[data-insert-edge='left'] {
+    background: transparent;
+    border-top-color: transparent;
+    border-right-color: transparent;
+    border-bottom-color: transparent;
+    border-left: 3px solid var(--roll-insert-edge);
+    opacity: 1;
   }
 
-  .pianoroll-preview[data-insert-edge='right'] {
-    border-right: 3px solid #E6D0A0;
+  .pianoroll-notes > .pianoroll-preview[data-insert-edge='right'] {
+    background: transparent;
+    border-top-color: transparent;
+    border-left-color: transparent;
+    border-bottom-color: transparent;
+    border-right: 3px solid var(--roll-insert-edge);
+    opacity: 1;
   }
 
   /* Room past the last column for the velocity slider. */
@@ -316,9 +326,4 @@
     transform: none;
   }
 
-  .pianoroll-cursor {
-    grid-column: 1 / -1;
-    border: var(--focus-width) solid var(--roll-cursor);
-    pointer-events: none;
-  }
 }

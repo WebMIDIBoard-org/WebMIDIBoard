@@ -71,14 +71,17 @@ between identical device/offline images. The generated starter is synthetic
 and has not been verified on hardware. UI-page regressions cover post-undo
 Setup item changes, pending-write Refresh protection, list replacement
 confirmations, stale Master/bin drafts and failure status tones.
-Piano-roll tests cover note hover previews, edge insertion, click-to-velocity
-and double-click deletion without hardware.
+Piano-roll tests cover pointer and mouse hover previews, visible edge insertion,
+velocity-label contrast, keyboard focus without a full-row outline,
+click-to-velocity and double-click deletion without hardware.
 Backup format tests cover raw binary, SysEx and versioned JSON round trips,
 including malformed, truncated, checksum-invalid and unsupported v2 input.
 Import/export tests cover record-addressed SysEx, destination remapping,
 oversized-list handling, full-memory exports and Arpeggiator Standard MIDI
 round trips; these checks remain offline and do not require hardware.
 Setup codec tests also cover rejection of invalid item relationships and splits.
+Split keyboard tests cover the compact display and numeric, sharp, and enharmonic
+note-name entry at the supported MIDI boundaries.
 Model tests also cover parameter boundaries, banked references and memory shapes.
 Cross-field tests cover Setup edits and incomplete deletion context.
 Editor controller tests also cover staged writes, explicit apply/discard, and

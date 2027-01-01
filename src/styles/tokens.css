@@ -68,6 +68,7 @@
     --roll-height: 24rem;
     --roll-head-height: 1.25rem;
     --roll-key-font: 0.5625rem;
+    --split-key-font: 0.4375rem;
     --roll-popup-room: 4.5rem;
     --roll-slider-length: 7rem;
     --icon-size: 1rem;
@@ -95,6 +96,8 @@
     --roll-vel-low: #d5e4f2;
     --roll-vel-high: #2790f5;
     --roll-vel-text-dark: #000000;
+    --roll-vel-text-light: #ffffff;
+    --roll-insert-edge: #E6D0A0;
     --roll-note-border: #11201e;
     --roll-cursor: #005e93;
     --roll-keyboard-width: 60px;

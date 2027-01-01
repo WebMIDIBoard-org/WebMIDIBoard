@@ -6,20 +6,18 @@ import { noteName } from './labels';
 
 export const KEY_LOW = 21; // A0
 export const KEY_HIGH = 108; // C8
-/** Width of one semitone: the roll's --zoom-y. */
-export const SEMITONE = 16;
-/** --roll-keyboard-width. */
-export const WHITE_LENGTH = 60;
-/** --roll-keyboard-width less --roll-black-inset. */
-export const BLACK_LENGTH = 40;
+/** Horizontal pitch spacing in the compact split keyboard. */
+export const SEMITONE = 9;
+export const WHITE_LENGTH = 36;
+export const BLACK_LENGTH = 24;
 /** Room at each end for a handle's name tag. */
-export const PAD = 80;
+export const PAD = 58;
 
-const BAND = 8; // range marker above the keys
-const TAG_WIDTH = 74;
-const TAG_HEIGHT = 20;
+const BAND = 5; // range marker above the keys
+const TAG_WIDTH = 54;
+const TAG_HEIGHT = 16;
 const KEYS_BOTTOM = BAND + WHITE_LENGTH;
-const RAIL_Y = KEYS_BOTTOM + 16;
+const RAIL_Y = KEYS_BOTTOM + 12;
 const HEIGHT = RAIL_Y + TAG_HEIGHT / 2 + 2;
 const WIDTH = PAD * 2 + (KEY_HIGH - KEY_LOW + 1) * SEMITONE;
 
