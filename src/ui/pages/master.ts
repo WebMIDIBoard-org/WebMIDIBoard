@@ -31,8 +31,8 @@ export function createMasterPage(ctx: PageContext): Page {
   const program = sliderField('master-preview', 'Preview Program Change', 0, 98, () => render());
   program.set(0);
   const preview = h('p', { class: 'hint' });
-  const saveMaster = button('Save Master settings', () => void onSaveMaster(), 'primary');
-  const discardMaster = button('Discard Master changes', () => void discard(master, MASTER_KEY));
+  const saveChanges = button('Save changes', () => void onSaveChanges(), 'primary');
+  const discardChanges = button('Discard changes', () => void onDiscardChanges());
   const refresh = button('Refresh', () => void controller.refreshMaster());
   const recovery = h('p');
   global.body.append(channel.element,
@@ -71,11 +71,9 @@ export function createMasterPage(ctx: PageContext): Page {
   }
   showBank(0);
   binModule.body.append(bankPicker, ...bankLists, binStatus);
-  const saveBins = button('Save bin banks', () => void onSaveBins(), 'primary');
-  const discardBins = button('Discard bin changes', () => void discard(bins, BINS_KEY));
   frame.actions.append(
-    h('span', { class: 'row', role: 'group', 'aria-label': 'Master settings actions' }, saveMaster, discardMaster, refresh),
-    h('span', { class: 'row', role: 'group', 'aria-label': 'Bin banks actions' }, saveBins, discardBins));
+    h('span', { class: 'row', role: 'group', 'aria-label': 'Master Parameters actions' },
+      saveChanges, discardChanges, refresh));
   frame.body.append(global.element, binModule.element);
 
   function edit(id: 'MP1' | 'MP2', value: number): void {
@@ -95,40 +93,76 @@ export function createMasterPage(ctx: PageContext): Page {
     render();
   }
 
-  async function discard(registry: DraftRegistry<Master> | DraftRegistry<readonly BinBank[]>, key: string): Promise<void> {
-    if (!await ctx.confirm({ title: 'Discard unsaved changes?', text: 'The values last read from the unit will be restored.', ok: 'Discard changes' })) return;
-    registry.unregister(key);
+  async function onDiscardChanges(): Promise<void> {
+    if (!await ctx.confirm({
+      title: 'Discard unsaved changes?',
+      text: 'The values last read from the unit will be restored.',
+      ok: 'Discard changes',
+    })) return;
+    master.unregister(MASTER_KEY);
+    bins.unregister(BINS_KEY);
     render();
   }
 
-  async function onSaveMaster(): Promise<void> {
-    const draft = master.get(MASTER_KEY);
-    if (!draft) return;
-    const changesId = draft.current.params.MP2 !== draft.original.params.MP2;
+  async function onSaveChanges(): Promise<void> {
+    const masterDraft = master.get(MASTER_KEY);
+    const binsDraft = bins.get(BINS_KEY);
+    const masterDirty = master.isDirty(MASTER_KEY);
+    const binsDirty = bins.isDirty(BINS_KEY);
+    if (!masterDirty && !binsDirty) return;
+
+    const masterCanSave = masterDirty && validateMaster(masterDraft!.current).length === 0;
+    const changesId = masterCanSave && masterDraft!.current.params.MP2 !== masterDraft!.original.params.MP2;
     if (changesId && controller.snapshot.workspaceMode === 'device' && !await ctx.confirm({
       title: 'Change the SysEx unit ID?',
-      text: `The ID changes from ${draft.original.params.MP2} to ${draft.current.params.MP2}. The unit is probed again, and the current image is kept for recovery.`,
+      text: `The ID changes from ${masterDraft!.original.params.MP2} to ${masterDraft!.current.params.MP2}. The unit is probed again, and the current image is kept for recovery.`,
       ok: 'Change ID',
     })) return;
-    if (await controller.saveMaster(draft.current, changesId)) {
-      master.commit(MASTER_KEY, draft.current);
+
+    let binsSaved = false;
+    if (binsDirty) {
+      if (!await controller.saveBinBanks(binsDraft!.current)) {
+        status = { text: controller.snapshot.error ?? 'Bin bank save failed or was blocked.', tone: 'danger' };
+        render();
+        return;
+      }
+      bins.commit(BINS_KEY, binsDraft!.current);
+      binsSaved = true;
+    }
+
+    if (masterCanSave) {
+      if (await controller.saveMaster(masterDraft!.current, changesId)) {
+        master.commit(MASTER_KEY, masterDraft!.current);
+      } else {
+        const error = controller.snapshot.error ?? 'Master save failed or was blocked.';
+        status = {
+          text: binsSaved ? `Bin banks saved. Master save failed: ${error}` : error,
+          tone: 'danger',
+        };
+        render();
+        return;
+      }
+    }
+
+    if (masterDirty && !masterCanSave) {
       status = {
-        text: controller.masterIdPending()
-          ? 'Saved. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.'
-          : savedText(controller.snapshot, 'Master settings saved and verified.'),
+        text: binsSaved
+          ? 'Bin banks saved. Master settings remain unsaved: the SysEx unit ID must be 0–127.'
+          : 'The SysEx unit ID must be 0–127.',
+        tone: 'danger',
+      };
+    } else {
+      const masterSaved = masterDirty && masterCanSave;
+      const saved = masterSaved && binsSaved
+        ? 'Master settings and bin banks saved and verified.'
+        : masterSaved ? 'Master settings saved and verified.' : 'Bin banks saved and verified.';
+      status = {
+        text: masterSaved && controller.masterIdPending()
+          ? `Saved${binsSaved ? ' Master settings and bin banks' : ''}. Power-cycle the MIDIBoard, turn MIDI IN (merge) on, then press Refresh.`
+          : savedText(controller.snapshot, saved),
         tone: 'success',
       };
-    } else status = { text: controller.snapshot.error ?? 'Master save failed or was blocked.', tone: 'danger' };
-    render();
-  }
-
-  async function onSaveBins(): Promise<void> {
-    const draft = bins.get(BINS_KEY);
-    if (!draft) return;
-    if (await controller.saveBinBanks(draft.current)) {
-      bins.commit(BINS_KEY, draft.current);
-      status = { text: savedText(controller.snapshot, 'Bin banks saved and verified.'), tone: 'success' };
-    } else status = { text: controller.snapshot.error ?? 'Bin bank save failed or was blocked.', tone: 'danger' };
+    }
     render();
   }
 
@@ -179,8 +213,10 @@ export function createMasterPage(ctx: PageContext): Page {
     unitId.disabled = snapshot.busy;
     unitId.setAttribute('aria-invalid', String(invalid));
     preview.textContent = receiveProgramChangePreview(MP1, Number((frame.element.querySelector('#master-preview') as HTMLInputElement).value));
-    saveMaster.disabled = !writable || invalid || !master.isDirty(MASTER_KEY);
-    discardMaster.disabled = snapshot.busy || !master.isDirty(MASTER_KEY);
+    const masterDirty = master.isDirty(MASTER_KEY);
+    const binsDirty = bins.isDirty(BINS_KEY);
+    saveChanges.disabled = !writable || (!masterDirty && !binsDirty) || (invalid && !binsDirty);
+    discardChanges.disabled = snapshot.busy || (!masterDirty && !binsDirty);
     const offline = snapshot.workspaceMode === 'offline';
     refresh.disabled = snapshot.busy || offline || snapshot.transportState !== 'ready';
     const saved = b.original.flatMap(bank => bank.setups);
@@ -196,8 +232,6 @@ export function createMasterPage(ctx: PageContext): Page {
       bankRadios[bank].setAttribute('aria-label', `Bank ${bank + 1}${count ? ', unsaved changes' : ''}`);
       return count;
     });
-    saveBins.disabled = !writable || !bins.isDirty(BINS_KEY);
-    discardBins.disabled = snapshot.busy || !bins.isDirty(BINS_KEY);
     const statusInput = { busy: snapshot.busy, offline,
       ready: snapshot.transportState === 'ready', unsaved: bins.isDirty(BINS_KEY) };
     binStatus.textContent = (!snapshot.busy && (offline || statusInput.ready) && binUnsavedText(changedPerBank))

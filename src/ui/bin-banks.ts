@@ -5,11 +5,9 @@
 // 1–99 (the stored byte is `setup − 1`) in the first 30 bytes of the $2000
 // region, and the unit adds 1 for display and selection.
 //
-// The editor (src/ui/pages/master.ts) shows every bin with a Setup picker:
-// **Save bin banks** writes all 30 bins in one guarded, full-image-verified
-// ordinary save (`CaptureController.saveBinBanks`); **Refresh** discards
-// unsaved edits. Unsaved picker edits survive failed saves and controller
-// updates.
+// The editor (src/ui/pages/master.ts) shows every bin with a Setup picker.
+// **Save changes** applies dirty Master parameters and bin banks through their
+// respective guarded, verified paths; **Discard changes** resets both drafts.
 
 /** Three bin banks (panel `BANK 1/2/3`; `MIDIBORD.A:NBANKS`). */
 export const BIN_BANKS = 3;
@@ -38,11 +36,11 @@ export function binEditorStatusText(input: BinEditorStatusInput): string {
   if (input.busy) return 'The app is busy — bin editing is locked until the current operation finishes.';
   if (input.offline) {
     return input.unsaved
-      ? 'Editing the offline image. Unsaved bin edits are kept until you Save bin banks.'
+      ? 'Editing the offline image. Unsaved bin edits are kept until you Save changes.'
       : 'Editing the offline image.';
   }
   if (!input.ready) return 'Connect to the unit to save bins.';
-  return input.unsaved ? 'Unsaved bin edits are kept until you Save bin banks or Refresh.' : '';
+  return input.unsaved ? 'Unsaved bin edits are kept until you Save changes or Refresh.' : '';
 }
 
 /** "2 unsaved changes in Bank 1, Bank 3." from per-bank counts, or '' when none. */

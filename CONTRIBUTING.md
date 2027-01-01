@@ -5,8 +5,9 @@ WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBOARD: a Typ
 The read-only Setup, Instrument, and List browsers show compact column headings
 and let users select a record by clicking anywhere in its row.
 The Master Parameters and Lists pages keep their active editing controls in the
-page header. Save-as-new actions for Setups and Lists select an unreferenced
-destination and confirm before replacing its contents.
+page header. Master Parameters shares its Save changes and Discard changes
+actions between global parameters and bin banks. Save-as-new actions for Setups
+and Lists select an unreferenced destination and confirm before replacing its contents.
 Undo/Redo history dropdown entries identify the category, record, and changed
 parameter names without values, making targets easier to identify before
 applying a batch. Mixed imports use a stable category and record order.
@@ -83,7 +84,8 @@ between identical device/offline images. The generated starter is synthetic
 and has not been verified on hardware. UI-page regressions cover post-undo
 Setup item changes, pending-write Refresh protection, list replacement
 confirmations, header action placement, Save-as-new destinations, stale
-Master/bin drafts and failure status tones.
+Master/bin drafts, shared Master/bin save and discard actions, and failure
+status tones.
 Piano-roll tests cover 40-pixel columns, pointer and mouse hover previews,
 opaque edge insertion markers, velocity-label contrast, keyboard focus without
 a full-row outline, immediate click-to-velocity editing and deletion on a quick

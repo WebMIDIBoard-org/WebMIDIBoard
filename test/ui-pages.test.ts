@@ -56,31 +56,83 @@ describe('editor pages', () => {
   it('saves a bin assignment', async () => {
     const { controller, root } = await open(createMasterPage);
     change(byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3'), '44');
-    byText(root, 'Save bin banks').click();
+    byText(root, 'Save changes').click();
     await vi.waitFor(() => expect(status(root)).toBe('Bin banks saved and verified.'));
     expect(decodeDeviceMemory(controller.snapshot.raw!).binBanks[1].setups[2]).toBe(44);
     controller.close();
   }, 20000);
 
-  it('places Master and Bin bank actions in the Master Parameters header', async () => {
+  it('saves global parameters and bin banks from the shared action', async () => {
     const { controller, root } = await open(createMasterPage);
-    const header = root.querySelector('.page-header')!;
-    expect([...header.querySelectorAll('button')].map(button => button.textContent)).toEqual([
-      'Save Master settings', 'Discard Master changes', 'Refresh', 'Save bin banks', 'Discard bin changes',
-    ]);
-    expect(root.querySelector('.module .row button')).toBeNull();
-    expect(byText(root, 'Discard bin changes').disabled).toBe(true);
-    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 1'), '2');
-    expect(byText(root, 'Discard bin changes').disabled).toBe(false);
+    change(root.querySelector<HTMLSelectElement>('#master-MP1')!, '8');
+    change(byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3'), '44');
+    byText(root, 'Save changes').click();
+    await vi.waitFor(() => {
+      const saved = decodeDeviceMemory(controller.snapshot.raw!);
+      expect(saved.master.params.MP1).toBe(8);
+      expect(saved.binBanks[1].setups[2]).toBe(44);
+    });
+    expect(status(root)).toBe('Master settings and bin banks saved and verified.');
     controller.close();
   }, 20000);
 
-  it('does not change the unit ID without confirmation', async () => {
-    const { controller, root } = await open(createMasterPage, false);
+  it('saves bin banks before a confirmed SysEx unit ID change', async () => {
+    const confirm = vi.fn(async () => true);
+    const { controller, root } = await open(createMasterPage, confirm);
     change(root.querySelector<HTMLInputElement>('#master-MP2')!, '33');
-    byText(root, 'Save Master settings').click();
-    await Promise.resolve();
-    expect(decodeDeviceMemory(controller.snapshot.raw!).master.params.MP2).toBe(16);
+    change(byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3'), '44');
+    byText(root, 'Save changes').click();
+    await vi.waitFor(() => {
+      const saved = decodeDeviceMemory(controller.snapshot.raw!);
+      expect(saved.master.params.MP2).toBe(33);
+      expect(saved.binBanks[1].setups[2]).toBe(44);
+    });
+    expect(confirm).toHaveBeenCalledOnce();
+    controller.close();
+  }, 20000);
+
+  it('discards global parameters and bin bank edits together after one confirmation', async () => {
+    const confirm = vi.fn(async () => true);
+    const { controller, root } = await open(createMasterPage, confirm);
+    const original = decodeDeviceMemory(controller.snapshot.raw!);
+    change(root.querySelector<HTMLSelectElement>('#master-MP1')!, '8');
+    change(byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3'), '44');
+    byText(root, 'Discard changes').click();
+    await vi.waitFor(() => {
+      expect(root.querySelector<HTMLSelectElement>('#master-MP1')!.value)
+        .toBe(String(original.master.params.MP1));
+      expect(byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3').value)
+        .toBe(String(original.binBanks[1].setups[2]));
+    });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(byText(root, 'Discard changes').disabled).toBe(true);
+    controller.close();
+  }, 20000);
+
+  it('places the shared Master and bin-bank actions in the page header', async () => {
+    const { controller, root } = await open(createMasterPage);
+    const header = root.querySelector('.page-header')!;
+    expect([...header.querySelectorAll('button')].map(button => button.textContent)).toEqual([
+      'Save changes', 'Discard changes', 'Refresh',
+    ]);
+    expect(root.querySelector('.module .row button')).toBeNull();
+    expect(byText(root, 'Discard changes').disabled).toBe(true);
+    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 1'), '2');
+    expect(byText(root, 'Discard changes').disabled).toBe(false);
+    controller.close();
+  }, 20000);
+
+  it('cancels the shared save when a unit ID change is not confirmed', async () => {
+    const confirm = vi.fn(async () => false);
+    const { controller, root } = await open(createMasterPage, confirm);
+    const original = decodeDeviceMemory(controller.snapshot.raw!);
+    change(root.querySelector<HTMLInputElement>('#master-MP2')!, '33');
+    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 1'), '2');
+    byText(root, 'Save changes').click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    const unchanged = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(unchanged.master.params.MP2).toBe(original.master.params.MP2);
+    expect(unchanged.binBanks[0].setups[0]).toBe(original.binBanks[0].setups[0]);
     expect(root.textContent).toContain('Program Change 0 on any channel selects Setup 1.');
     controller.close();
   }, 20000);
