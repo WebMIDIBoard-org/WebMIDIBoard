@@ -73,6 +73,12 @@ describe('history split button', () => {
     items[2]!.dispatchEvent(new MouseEvent('mouseenter'));
     expect(items.every(item => item.dataset.highlighted === 'true')).toBe(true);
 
+    // Moving back to index 0 immediately clears the entries that will not be applied
+    items[0]!.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(items[0]!.dataset.highlighted).toBe('true');
+    expect(items[1]!.dataset.highlighted).toBeUndefined();
+    expect(items[2]!.dataset.highlighted).toBeUndefined();
+
     // Leaving menu clears highlights
     menu.dispatchEvent(new MouseEvent('mouseleave'));
     expect(items.every(item => item.dataset.highlighted === undefined)).toBe(true);

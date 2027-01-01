@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Polish the Undo/Redo split buttons with a subtle delimiter and keep the
+  cumulative history preview responsive as the pointer moves (#143).
 - Refine the Lists editor: move the type selector below the title, add piano-roll
   hover previews and edge insertion, clarify velocity interactions, and update
   the Arp note sequence layout and velocity colors (#135).
