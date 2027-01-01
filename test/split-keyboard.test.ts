@@ -31,11 +31,11 @@ describe('split keyboard', () => {
     expect(names).toContain('C8');
   });
 
-  it('keeps the compact keyboard and piano-roll layouts within the requested width', () => {
+  it('keeps the compact split keyboard and restores piano-roll column width', () => {
     const css = readFileSync('src/ui/piano-roll/piano-roll.css', 'utf8');
     const tokens = readFileSync('src/styles/tokens.css', 'utf8');
     const { svg } = setup();
-    expect(css).toContain('--zoom-x: 24;');
+    expect(css).toContain('--zoom-x: 40;');
     expect(tokens).toContain('--split-key-font: 0.4375rem;');
     expect(Number(svg.getAttribute('width'))).toBeLessThanOrEqual(1568 * 0.6);
     expect(svg.querySelector('.split-key[data-color="white"] rect')?.getAttribute('height')).toBe(String(WHITE_LENGTH));
