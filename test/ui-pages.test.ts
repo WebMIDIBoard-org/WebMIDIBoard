@@ -408,8 +408,8 @@ describe('editor pages', () => {
     change(p1, '48');
     change(p2, '72');
     expect(handle('lower').getAttribute('aria-valuetext')).toBe('C3');
-    expect(root.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(27);
-    expect(root.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(24);
+    expect(root.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(28);
+    expect(root.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(23);
     expect(root.querySelectorAll('.split-key[data-region="upper"]')).toHaveLength(37);
     handle('upper').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     expect(p2.value).toBe('73');

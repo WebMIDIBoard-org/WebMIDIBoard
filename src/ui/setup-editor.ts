@@ -78,8 +78,8 @@ export function splitPreview(p1: number, p2: number):
   readonly { region: 'Lower' | 'Middle' | 'Upper'; first: number; last: number }[] {
   if (p2 < p1) return [];
   return [
-    { region: 'Lower', first: 21, last: p1 - 1 },
-    { region: 'Middle', first: p1, last: p2 - 1 },
+    { region: 'Lower', first: 21, last: Math.min(p1, p2 - 1) },
+    { region: 'Middle', first: p1 + 1, last: p2 - 1 },
     { region: 'Upper', first: p2, last: 108 },
   ];
 }

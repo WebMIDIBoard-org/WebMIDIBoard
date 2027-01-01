@@ -55,7 +55,7 @@ export type SplitHandle = 'lower' | 'upper';
 
 export interface SplitKeyboard {
   readonly element: HTMLElement;
-  /** `lower` and `upper` are the first keys of the middle and upper regions (P1, P2). */
+  /** `lower` is the last key of the lower region (P1); `upper` is the first key of the upper region (P2). */
   set(lower: number, upper: number): void;
   setDisabled(disabled: boolean): void;
 }
@@ -117,12 +117,13 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
       node.setAttribute('aria-valuetext', noteName(value));
       text.textContent = `${which === 'lower' ? 'Lower' : 'Upper'} ${noteName(value)}`;
     }
-    // Highlight Lower (< lower) and Upper (>= upper) splits; Middle remains unhighlighted.
-    lowerBand.setAttribute('width', String(Math.max(0, lower - KEY_LOW) * SEMITONE));
+    // Highlight Lower (<= lower) and Upper (>= upper) splits; Middle remains unhighlighted.
+    // When both splits share a key, Upper takes it.
+    lowerBand.setAttribute('width', String(Math.max(0, Math.min(lower, upper - 1) - KEY_LOW + 1) * SEMITONE));
     upperBand.setAttribute('x', String(PAD + (upper - KEY_LOW) * SEMITONE));
     upperBand.setAttribute('width', String(Math.max(0, KEY_HIGH + 1 - upper) * SEMITONE));
     for (const [midi, key] of keys) {
-      key.setAttribute('data-region', midi < lower ? 'lower' : midi >= upper ? 'upper' : 'middle');
+      key.setAttribute('data-region', midi >= upper ? 'upper' : midi <= lower ? 'lower' : 'middle');
     }
   }
 
