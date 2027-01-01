@@ -44,3 +44,11 @@ export function binEditorStatusText(input: BinEditorStatusInput): string {
   if (!input.ready) return 'Connect to the unit to save bins.';
   return input.unsaved ? 'Unsaved bin edits are kept until you Save bin banks or Refresh.' : '';
 }
+
+/** "2 unsaved changes in Bank 1, Bank 3." from per-bank counts, or '' when none. */
+export function binUnsavedText(changedPerBank: readonly number[]): string {
+  const total = changedPerBank.reduce((sum, count) => sum + count, 0);
+  if (total === 0) return '';
+  const banks = changedPerBank.flatMap((count, i) => count ? [`Bank ${i + 1}`] : []);
+  return `${total} unsaved change${total === 1 ? '' : 's'} in ${banks.join(', ')}.`;
+}

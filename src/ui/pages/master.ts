@@ -3,7 +3,7 @@ import { validateMaster } from '../../model/models';
 import { button, createFrame, createModule, h, selectBox, setChoices, setMessage } from '../components/dom';
 import type { Tone } from '../components/dom';
 import { selectField, sliderField } from '../components/fields';
-import { binEditorStatusText } from '../bin-banks';
+import { BIN_BANKS, BINS_PER_BANK, binEditorStatusText, binUnsavedText } from '../bin-banks';
 import { DraftRegistry, draftValuesEqual } from '../drafts';
 import { receiveProgramChangePreview } from '../master-editor';
 import { EMPTY_TEXT, canWrite, memoryView, savedText, writeWarning } from './context';
@@ -39,23 +39,38 @@ export function createMasterPage(ctx: PageContext): Page {
     h('p', { class: 'field' }, h('label', { for: 'master-MP2' }, 'SysEx unit ID'), unitId),
     program.element, preview, h('p', { class: 'row' }, saveMaster, discardMaster, refresh), recovery);
 
-  const binModule = createModule('Bin banks', 'full');
+  const binModule = createModule('Bin banks');
+  binModule.element.classList.add('bin-card');
   const selects: HTMLSelectElement[] = [];
   const setupChoices = Array.from({ length: 99 }, (_, i) => ({ value: i + 1, label: `Setup ${i + 1}` }));
   const binStatus = h('p', { class: 'hint', id: 'bin-bank-status' });
-  binModule.body.append(h('p', { class: 'hint' },
-    'Each bin on the unit recalls one Setup.'), binStatus);
-  for (let bank = 0; bank < 3; bank++) {
-    const grid = h('section', { class: 'bin-grid' });
-    for (let bin = 0; bin < 10; bin++) {
+  const bankRadios: HTMLInputElement[] = [];
+  const bankLabels: HTMLElement[] = [];
+  const bankLists: HTMLElement[] = [];
+  const bankPicker = h('fieldset', { class: 'segmented bin-banks' }, h('legend', { class: 'visually-hidden' }, 'Bin bank shown'));
+  for (let bank = 0; bank < BIN_BANKS; bank++) {
+    const radio = h('input', { type: 'radio', name: 'bin-bank', value: String(bank) });
+    radio.addEventListener('change', () => showBank(bank));
+    const label = h('span', {}, `Bank ${bank + 1}`);
+    bankRadios.push(radio);
+    bankLabels.push(label);
+    bankPicker.append(h('label', {}, radio, label));
+    const list = h('section', { class: 'bin-grid' });
+    for (let bin = 0; bin < BINS_PER_BANK; bin++) {
       const select = selectBox(`Bank ${bank + 1}, bin ${bin + 1}`, [], value => editBin(bank, bin, Number(value)));
       select.className = 'select input';
       setChoices(select, setupChoices);
       selects.push(select);
-      grid.append(h('label', { class: 'cell' }, `Bin ${bin + 1}`, select));
+      list.append(h('label', { class: 'bin-row' }, h('span', {}, String(bin + 1)), select));
     }
-    binModule.body.append(h('h3', {}, `Bank ${bank + 1}`), grid);
+    bankLists.push(list);
   }
+  function showBank(shown: number): void {
+    bankRadios[shown].checked = true;
+    bankLists.forEach((list, i) => { list.hidden = i !== shown; });
+  }
+  showBank(0);
+  binModule.body.append(bankPicker, ...bankLists, binStatus);
   const saveBins = button('Save bin banks', () => void onSaveBins(), 'primary');
   const discardBins = button('Refresh', () => {
     if (bins.isDirty(BINS_KEY)) void discard(bins, BINS_KEY);
@@ -169,14 +184,25 @@ export function createMasterPage(ctx: PageContext): Page {
     discardMaster.disabled = snapshot.busy || !master.isDirty(MASTER_KEY);
     const offline = snapshot.workspaceMode === 'offline';
     refresh.disabled = snapshot.busy || offline || snapshot.transportState !== 'ready';
-    b.current.flatMap(bank => bank.setups).forEach((setup, i) => {
+    const saved = b.original.flatMap(bank => bank.setups);
+    const changed = b.current.flatMap(bank => bank.setups).map((setup, i) => {
       selects[i].value = String(setup);
       selects[i].disabled = snapshot.busy;
+      selects[i].dataset.changed = String(setup !== saved[i]);
+      return setup !== saved[i];
+    });
+    const changedPerBank = bankLabels.map((label, bank) => {
+      const count = changed.slice(bank * BINS_PER_BANK, (bank + 1) * BINS_PER_BANK).filter(Boolean).length;
+      label.textContent = `Bank ${bank + 1}${count ? ' •' : ''}`;
+      bankRadios[bank].setAttribute('aria-label', `Bank ${bank + 1}${count ? ', unsaved changes' : ''}`);
+      return count;
     });
     saveBins.disabled = !writable || !bins.isDirty(BINS_KEY);
     discardBins.disabled = snapshot.busy;
-    binStatus.textContent = binEditorStatusText({ busy: snapshot.busy, offline,
-      ready: snapshot.transportState === 'ready', unsaved: bins.isDirty(BINS_KEY) });
+    const statusInput = { busy: snapshot.busy, offline,
+      ready: snapshot.transportState === 'ready', unsaved: bins.isDirty(BINS_KEY) };
+    binStatus.textContent = (!snapshot.busy && (offline || statusInput.ready) && binUnsavedText(changedPerBank))
+      || binEditorStatusText(statusInput);
     binStatus.hidden = binStatus.textContent === '';
     const stale = (master.isDirty(MASTER_KEY) && !draftValuesEqual(view.memory.master, m.original)) ||
       (bins.isDirty(BINS_KEY) && !draftValuesEqual(view.memory.binBanks, b.original));
