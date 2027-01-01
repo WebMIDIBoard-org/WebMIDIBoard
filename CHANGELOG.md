@@ -13,8 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fix Arp note sequence hover feedback, make insertion-edge markers visible,
   remove the unused C4 row outline and hover note name, and improve note-label
   contrast for darker velocity shades (#145).
-- Display Instrument Program number 0 as "None" and accept "0" or "None" as
-  input for the same stored numeric value (#146).
+- Display Instrument Program number 0 as "None" and accept "0" or "None" in
+  the entry box, keeping the slider and input sized like neighboring controls
+  (#146).
 - Restore 40px piano-roll columns and keep the gold insertion-edge marker fully
   opaque (#145 follow-up).
 - Refine the Lists editor: move the type selector below the title, add piano-roll
