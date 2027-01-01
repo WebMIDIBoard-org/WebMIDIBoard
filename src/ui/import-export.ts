@@ -24,7 +24,7 @@ export interface ImportExportController {
   readonly snapshot: CaptureSnapshot;
   onChange(callback: (snapshot: CaptureSnapshot) => void): () => void;
   importImage(image: Uint8Array, name: string): boolean;
-  applyOfflineImage(image: Uint8Array): boolean;
+  applyOfflineImage(image: Uint8Array, label?: string): boolean;
 }
 
 type ExportKind = 'full-memory' | TransferCategory;
@@ -70,6 +70,46 @@ function defaultExportName(kind: ExportKind, number: number | null, bank: Bank):
 function destinationLabel(record: TransferRecord): string {
   if (record.category === 'master') return 'Master parameters';
   return `${CATEGORY_LABEL[record.category]} ${record.bank ? `${record.bank} ` : ''}${record.number}`;
+}
+
+function offlineImportHistoryLabel(
+  records: readonly TransferRecord[],
+  destinations: ReadonlyMap<string, TransferDestination>,
+): string {
+  const detailsByCategory = new Map<string, Set<string>>();
+  for (const record of records) {
+    const destination = destinations.get(record.id) ?? { number: record.number, bank: record.bank };
+    let category: string;
+    let detail: string;
+    switch (record.category) {
+      case 'master':
+        category = 'Master';
+        detail = 'Parameters';
+        break;
+      case 'setup':
+        category = 'Setup';
+        detail = `Setup ${destination.number}`;
+        break;
+      case 'instrument':
+        category = 'Inst';
+        detail = `${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`;
+        break;
+      case 'midi-list':
+        category = 'List';
+        detail = `MIDI ${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`;
+        break;
+      case 'arp-list':
+        category = 'List';
+        detail = `Arp ${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`;
+        break;
+    }
+    const details = detailsByCategory.get(category) ?? new Set<string>();
+    details.add(detail);
+    detailsByCategory.set(category, details);
+  }
+  return [...detailsByCategory]
+    .map(([category, details]) => `${category} | ${[...details].join(', ')}`)
+    .join('; ');
 }
 
 function userEnteredList(text: string, category: TransferCategory): number[] {
@@ -538,11 +578,16 @@ export function createImportExportPage(
     }
     try {
       let image: Uint8Array;
+      let historyLabel: string;
       if (pendingMidiNotes) {
-        image = mergeArpMidiNotes(snapshot.raw, midiBank.value as Bank, Number(midiNumber.value), pendingMidiNotes);
+        const destinationBank = midiBank.value as Bank;
+        const destinationNumber = Number(midiNumber.value);
+        image = mergeArpMidiNotes(snapshot.raw, destinationBank, destinationNumber, pendingMidiNotes);
+        historyLabel = `List | Arp ${destinationBank === 'aux' ? 'Aux' : 'Main'} ${destinationNumber}`;
       } else if (pendingRecords) {
         const destinations = currentRecordsDestinations();
         image = mergeImportedRecords(snapshot.raw, pendingRecords, destinations);
+        historyLabel = offlineImportHistoryLabel(pendingRecords, destinations);
       } else {
         throw new RangeError('Choose an import file first.');
       }
@@ -552,7 +597,7 @@ export function createImportExportPage(
         : `Prepare ${modified} imported record${modified === 1 ? '' : 's'} in the saved image? Existing destination records may be replaced. No device write occurs until you continue through Full device backup and restore.`;
       if (!window.confirm(question)) return;
       if (offline) {
-        if (!controller.applyOfflineImage(image)) throw new Error('Could not update the offline image.');
+        if (!controller.applyOfflineImage(image, historyLabel)) throw new Error('Could not update the offline image.');
         status.textContent = 'Imported records applied to the offline image. Export it to keep the changes.';
       } else {
         const name = sanitizeExportName(pendingName, 'imported-records');
