@@ -2,6 +2,9 @@
 
 WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBOARD: a TypeScript + Vite app with a vanilla-DOM UI, zero runtime dependencies, and a Vitest test suite. It is published as a static site on [GitHub Pages](https://webmidiboard-org.github.io/WebMIDIBoard/) — end users install nothing, they just open the site.
 
+The read-only Setup, Instrument, and List browsers show compact column headings
+and let users select a record by clicking anywhere in its row.
+
 If you are an AI/LLM coding agent, read [AGENTS.md](AGENTS.md) before making any changes.
 
 ## Ways to contribute

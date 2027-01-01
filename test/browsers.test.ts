@@ -259,9 +259,19 @@ describe('buildListsBrowserRows', () => {
 });
 
 describe('browser column layouts', () => {
-  it('matches the requested widths', () => {
-    expect(SETUPS_BROWSER_COLUMNS).toHaveLength(15);
-    expect(INSTRUMENTS_BROWSER_COLUMNS).toHaveLength(30);
+  it('uses the requested Setup and Instrument headings', () => {
+    expect(SETUPS_BROWSER_COLUMNS).toEqual([
+      'Num', 'Inst 1', '2', '3', '4', '5', '6', '7', '8',
+      'Lower Split', 'Middle Split', 'Upper Split',
+      'Arp Play Order', 'Arp Tempo Source', 'Arp Note Duration',
+    ]);
+    expect(INSTRUMENTS_BROWSER_COLUMNS).toEqual([
+      'Num', 'Bank', 'Channel', 'Program', 'Transpose', 'Lower Active', 'Middle Active', 'Upper Active',
+      'Velocity Option', 'Velocity Map', 'Poly Pressure', 'Mono Pressure Dest', 'Left Wheel Dest',
+      'Right Wheel Dest', 'Slider A Dest', 'Slider B Dest', 'Control Pedal 1 Dest', 'Control Pedal 2 Dest',
+      'Button 1 Mode', 'Button 1 Dest', 'Button 2 Mode', 'Button 2 Dest', 'Button 3 Mode', 'Button 3 Dest',
+      'Button 4 Mode', 'Button 4 Dest', 'Right Pedal Mode', 'Right Pedal Dest', 'Left Pedal Mode', 'Left Pedal Dest',
+    ]);
     expect(LISTS_BROWSER_COLUMNS).toHaveLength(6);
   });
 });

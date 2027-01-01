@@ -42,10 +42,14 @@ export function createBrowserDialog(
     element: dialog,
     open(rows) {
       tbody.replaceChildren(...rows.map(cells => {
-        const number = button(cells[0]!, () => options.onSelect(cells));
-        number.classList.add('browser-number');
-        number.setAttribute('aria-label', options.selectLabel(cells));
-        return h('tr', {}, h('td', {}, number), ...cells.slice(1).map(cell => h('td', {}, cell)));
+        const number = h('button', {
+          type: 'button',
+          class: 'button browser-number',
+          'aria-label': options.selectLabel(cells),
+        }, cells[0]!);
+        const row = h('tr', {}, h('td', {}, number), ...cells.slice(1).map(cell => h('td', {}, cell)));
+        row.addEventListener('click', () => options.onSelect(cells));
+        return row;
       }));
       openModal(dialog);
     },

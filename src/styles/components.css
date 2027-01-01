@@ -958,6 +958,15 @@
     text-align: left;
   }
 
+  .browser-table tbody tr {
+    cursor: pointer;
+  }
+
+  .browser-table tbody tr:hover > td,
+  .browser-table tbody tr:focus-within > td {
+    background: var(--bg-hover);
+  }
+
   .browser-table .browser-number {
     justify-content: flex-start;
     min-height: 0;
@@ -965,13 +974,13 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-    color: var(--accent-primary);
-    text-decoration: underline;
+    color: inherit;
+    text-decoration: none;
   }
 
   .browser-table .browser-number:hover:not(:disabled) {
     background: transparent;
-    color: var(--accent-hover);
+    color: inherit;
   }
 
   .browser-table thead th {

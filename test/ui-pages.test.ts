@@ -543,11 +543,12 @@ describe('memory browsers', () => {
     controller.close();
   }, 20000);
 
-  it('loads the selected Setup when its browser number is clicked', async () => {
+  it('loads the selected Setup when another browser cell is clicked', async () => {
     const { controller, root } = await open(createSetupsPage);
     byText(root, 'Setups browser').click();
     const selected = decodeDeviceMemory(controller.snapshot.raw!).setups.find(setup => setup.number === 2)!;
-    byLabel<HTMLButtonElement>(root, 'Select Setup 2').click();
+    const selectButton = byLabel<HTMLButtonElement>(root, 'Select Setup 2');
+    selectButton.closest('tr')!.querySelector<HTMLTableCellElement>('td:nth-child(2)')!.click();
     expect(openDialog(root).open).toBe(false);
     expect(byLabel<HTMLSelectElement>(root, 'Setup number').value).toBe('2');
     expect(root.querySelector<HTMLInputElement>('#setup-P25')!.value).toBe(String(selected.params.P25));
@@ -567,12 +568,13 @@ describe('memory browsers', () => {
     controller.close();
   }, 20000);
 
-  it('loads the selected Instrument bank and number when its browser number is clicked', async () => {
+  it('loads the selected Instrument bank and number when another browser cell is clicked', async () => {
     const { controller, root } = await open(createInstrumentsPage);
     byText(root, 'Instruments browser').click();
     const selected = decodeDeviceMemory(controller.snapshot.raw!).instruments
       .find(instrument => instrument.bank === 'aux' && instrument.number === 2)!;
-    byLabel<HTMLButtonElement>(root, 'Select Instrument Aux 2').click();
+    const selectButton = byLabel<HTMLButtonElement>(root, 'Select Instrument Aux 2');
+    selectButton.closest('tr')!.querySelector<HTMLTableCellElement>('td:nth-child(2)')!.click();
     expect(openDialog(root).open).toBe(false);
     expect(byLabel<HTMLSelectElement>(root, 'Instrument bank').value).toBe('aux');
     expect(byLabel<HTMLSelectElement>(root, 'Instrument number').value).toBe('2');
@@ -593,12 +595,13 @@ describe('memory browsers', () => {
     controller.close();
   }, 20000);
 
-  it('switches list type and loads the selected List when its browser number is clicked', async () => {
+  it('switches list type and loads the selected List when another browser cell is clicked', async () => {
     const { controller, page, root } = await open(createListsPage);
     const lists = page as ListsPage;
     byText(root, 'Lists browser').click();
     const dialog = openDialog(root);
-    byLabel<HTMLButtonElement>(root, 'Select Arp Note List Main 90').click();
+    const selectButton = byLabel<HTMLButtonElement>(root, 'Select Arp Note List Main 90');
+    selectButton.closest('tr')!.querySelector<HTMLTableCellElement>('td:nth-child(2)')!.click();
     await vi.waitFor(() => expect(dialog.open).toBe(false));
     expect(lists.mode()).toBe('arp');
     expect(root.querySelector<HTMLInputElement>('input[value="arp"]')!.checked).toBe(true);
@@ -607,11 +610,12 @@ describe('memory browsers', () => {
     controller.close();
   }, 20000);
 
-  it('loads the selected bank and number for a MIDI List', async () => {
+  it('loads the selected MIDI List when another browser cell is clicked', async () => {
     const { controller, page, root } = await open(createListsPage);
     const lists = page as ListsPage;
     byText(root, 'Lists browser').click();
-    byLabel<HTMLButtonElement>(root, 'Select MIDI List Aux 91').click();
+    const selectButton = byLabel<HTMLButtonElement>(root, 'Select MIDI List Aux 91');
+    selectButton.closest('tr')!.querySelector<HTMLTableCellElement>('td:nth-child(2)')!.click();
     expect(openDialog(root).open).toBe(false);
     expect(lists.mode()).toBe('midi');
     expect(byLabel<HTMLSelectElement>(root, 'MIDI list bank').value).toBe('aux');

@@ -139,6 +139,8 @@ The Setups page shows the keyboard splits on a compact 88-key display with a
 draggable handle for each split point; white-key note labels sit below the
 black keys for readability. Split points accept MIDI numbers or note names such
 as `60`, `C4`, or `Db4`.
+The read-only Setup, Instrument, and List browsers use concise column headings;
+click any cell in a row to select that record.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.
 Full-memory codecs preserve the original snapshot's untouched bytes and regenerate its checksum; `DeviceSession.decoded` exposes a separate decoded view without changing `DeviceSession.raw`.
 After an initial full read, refreshing an individual Setup, Instrument, Master,
