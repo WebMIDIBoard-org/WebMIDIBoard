@@ -601,24 +601,71 @@
     content: '▲ ';
   }
 
-  /* Grids for repeated controls */
-  .bin-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--bin-min), 1fr));
-    gap: var(--space-2);
+  /* Bin banks: a narrow card showing one bank as a numbered column */
+  .bin-card {
+    width: 100%;
+    max-width: var(--bin-card-width);
   }
 
-  .cell {
+  .bin-banks {
+    gap: 0;
+  }
+
+  .bin-banks label {
+    flex: 1;
+  }
+
+  .bin-banks span {
+    flex: 1;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .bin-grid {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    font-size: var(--text-xs);
+    border-top: var(--line-thick) solid var(--border-strong);
   }
 
-  .cell .input {
-    width: 100%;
+  .bin-grid[hidden] {
+    display: none;
+  }
+
+  .bin-row {
+    display: grid;
+    grid-template-columns: var(--space-6) minmax(0, 1fr);
+    align-items: center;
+    border-bottom: var(--line) solid var(--border-subtle);
     font-family: var(--font-mono);
     font-size: var(--text-sm);
+  }
+
+  .bin-row:nth-child(even) {
+    background: var(--bg-hover);
+  }
+
+  .bin-row > span {
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  .bin-row .input {
+    width: 100%;
+    min-height: 0;
+    height: var(--space-6);
+    padding-block: 0;
+    border-color: transparent;
+    background-color: transparent;
+    font-family: var(--font-mono);
+  }
+
+  .bin-row .input:hover:not(:disabled) {
+    border-color: var(--border-strong);
+  }
+
+  .bin-row .input[data-changed='true'] {
+    border: var(--focus-width) dashed var(--status-warning);
+    font-weight: var(--weight-bold);
   }
 
   /* MIDI list bytes: a two-column table that scrolls under its own header */

@@ -7,6 +7,7 @@ import {
   SETUP_NUMBER_MAX,
   SETUP_NUMBER_MIN,
   binEditorStatusText,
+  binUnsavedText,
 } from '../src/ui/bin-banks';
 import { CaptureController, MOCK_UNIT_ID, MockBoardTransport } from '../src/ui/diagnostics/capture';
 import { CHECKSUM_COVERED, CHECKSUM_OFFSET, computeNvrsumRange, NVRAM_SIZE } from '../src/sysex';
@@ -159,5 +160,15 @@ describe('saveBinBanks', () => {
     expect(controller.snapshot.error).toBeTruthy();
     expect(controller.snapshot.raw).toEqual(baseline);
     controller.close();
+  });
+});
+
+describe('binUnsavedText', () => {
+  it('is empty with no changes', () => {
+    expect(binUnsavedText([0, 0, 0])).toBe('');
+  });
+  it('counts changes and names the banks', () => {
+    expect(binUnsavedText([1, 0, 0])).toBe('1 unsaved change in Bank 1.');
+    expect(binUnsavedText([1, 0, 2])).toBe('3 unsaved changes in Bank 1, Bank 3.');
   });
 });
