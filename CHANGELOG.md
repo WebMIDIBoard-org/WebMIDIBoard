@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Display Instrument Program number 0 as "None" and accept "0" or "None" in
   the entry box, keeping the slider and input sized like neighboring controls
   (#146).
+- Restore 40px piano-roll columns and keep the gold insertion-edge marker fully
+  opaque (#145 follow-up).
 - Refine the Lists editor: move the type selector below the title, add piano-roll
   hover previews and edge insertion, clarify velocity interactions, and update
   the Arp note sequence layout and velocity colors (#135).

@@ -52,7 +52,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/main.ts` | Entry: chooses the real or development mock transport and starts the app. |
 | `src/ui/app.ts`, `src/ui/shell.ts` | Top bar, sidebar, hash routes, connection-status helpers and unload guard; only a ready device is labeled connected, while a lost session remains recoverable. |
 | `src/ui/pages/`, `src/ui/components/` | One module per editor page; shared DOM, field and dialog builders, including numeric/note-name split entry. |
-| `src/ui/piano-roll/` | Piano roll (see `third-party/piano-roll/`), editable Arp note sequences with text-free hover previews, visible edge insertion and velocity-aware text contrast, and arpeggio preview engine. |
+| `src/ui/piano-roll/` | Piano roll (see `third-party/piano-roll/`), 40px grid columns, editable Arp note sequences with text-free hover previews, opaque edge insertion markers and velocity-aware text contrast, and arpeggio preview engine. |
 | `src/ui/backup-restore.ts` | Offline image, full backup, guarded restore and recovery controls. |
 | `src/styles/` | Design tokens and layered CSS. Component rules use tokens only; scripts never set `element.style`. |
 | `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |

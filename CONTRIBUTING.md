@@ -71,9 +71,9 @@ between identical device/offline images. The generated starter is synthetic
 and has not been verified on hardware. UI-page regressions cover post-undo
 Setup item changes, pending-write Refresh protection, list replacement
 confirmations, stale Master/bin drafts and failure status tones.
-Piano-roll tests cover pointer and mouse hover previews, visible edge insertion,
-velocity-label contrast, keyboard focus without a full-row outline,
-click-to-velocity and double-click deletion without hardware.
+Piano-roll tests cover 40-pixel columns, pointer and mouse hover previews,
+opaque edge insertion markers, velocity-label contrast, keyboard focus without
+a full-row outline, click-to-velocity and double-click deletion without hardware.
 Backup format tests cover raw binary, SysEx and versioned JSON round trips,
 including malformed, truncated, checksum-invalid and unsupported v2 input.
 Import/export tests cover record-addressed SysEx, destination remapping,
