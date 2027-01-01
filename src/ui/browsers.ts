@@ -13,6 +13,9 @@ export interface BrowserTableData {
   readonly rows: readonly (readonly string[])[];
 }
 
+/** Minimum column widths; the sizes are defined in components.css. */
+export type BrowserColumnWidth = 'xs' | 's' | 'm' | 'l' | 'xl' | '2xl' | '3xl';
+
 export const SETUPS_BROWSER_COLUMNS: readonly string[] = [
   'Num',
   'Inst 1',
@@ -65,13 +68,25 @@ export const INSTRUMENTS_BROWSER_COLUMNS: readonly string[] = [
 ];
 
 export const LISTS_BROWSER_COLUMNS: readonly string[] = [
-  'List Number',
-  'Main/Aux',
-  'List Type',
+  'Num',
+  'Bank',
+  'Type',
   'Byte Count',
   'Channel Modifier',
   'Note List Length',
 ];
+
+export const SETUPS_BROWSER_WIDTHS: readonly BrowserColumnWidth[] = [
+  'xs', 's', 's', 's', 's', 's', 's', 's', 's', 'l', 'l', 'l', '3xl', '2xl', 'xl',
+];
+
+export const INSTRUMENTS_BROWSER_WIDTHS: readonly BrowserColumnWidth[] = [
+  'xs', 'xs', 'm', 'm', 'l', 'l', 'l', 'l', '3xl', '2xl', 'l',
+  '3xl', '3xl', '3xl', '3xl', '3xl', '3xl', '3xl',
+  'xl', '3xl', 'xl', '3xl', 'xl', '3xl', 'xl', '3xl', 'xl', '3xl', 'xl', '3xl',
+];
+
+export const LISTS_BROWSER_WIDTHS: readonly BrowserColumnWidth[] = ['xs', 'xs', 'l', 'l', 'xl', 'xl'];
 
 export function formatSetupItemSlot(item: SetupItem | null): string {
   if (!item) return '—';

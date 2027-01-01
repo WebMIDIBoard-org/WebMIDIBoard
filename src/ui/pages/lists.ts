@@ -6,7 +6,8 @@ import type { ListMode } from '../shell';
 import { createArpListsPage } from './arp-lists';
 import { memoryView } from './context';
 import type { Page, PageContext } from './context';
-import { buildListsBrowserRows, LISTS_BROWSER_COLUMNS } from '../browsers';
+import { buildListsBrowserRows, LISTS_BROWSER_COLUMNS,
+  LISTS_BROWSER_WIDTHS } from '../browsers';
 import { createMidiListsPage } from './midi-lists';
 
 export interface ListsPage extends Page {
@@ -33,6 +34,7 @@ export function createListsPage(ctx: PageContext): ListsPage {
   const selector = h('fieldset', { class: 'segmented' }, h('legend', {}, 'List type'),
     ...MODES.map((entry, i) => h('label', {}, radios[i], h('span', {}, entry.label))));
   const browser = createBrowserDialog('Lists browser', LISTS_BROWSER_COLUMNS, {
+    widths: LISTS_BROWSER_WIDTHS,
     fixedColumns: 2,
     selectLabel: row => `Select ${row[2]} ${row[1]} ${row[0]}`,
     onSelect: row => void selectList(row),

@@ -1,3 +1,4 @@
+import type { BrowserColumnWidth } from '../browsers';
 import { closeModal, openModal } from './dialog';
 import { button, h } from './dom';
 
@@ -9,6 +10,7 @@ export interface BrowserDialog {
 
 export interface BrowserDialogOptions {
   readonly fixedColumns?: 1 | 2;
+  readonly widths: readonly BrowserColumnWidth[];
   readonly selectLabel: (row: readonly string[]) => string;
   readonly onSelect: (row: readonly string[]) => void;
 }
@@ -19,7 +21,8 @@ export function createBrowserDialog(
 ): BrowserDialog {
   const titleId = `browser-title-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const tbody = h('tbody');
-  const thead = h('thead', {}, h('tr', {}, ...columns.map(col => h('th', { scope: 'col' }, col))));
+  const thead = h('thead', {}, h('tr', {}, ...columns.map(
+    (col, i) => h('th', { scope: 'col', 'data-width': options.widths[i]! }, col))));
   const table = h('table', {
     class: 'browser-table', 'data-fixed-columns': String(options.fixedColumns ?? 1),
   }, thead, tbody);
@@ -47,7 +50,8 @@ export function createBrowserDialog(
           class: 'button browser-number',
           'aria-label': options.selectLabel(cells),
         }, cells[0]!);
-        const row = h('tr', {}, h('td', {}, number), ...cells.slice(1).map(cell => h('td', {}, cell)));
+        const row = h('tr', {}, h('td', { 'data-width': options.widths[0]! }, number),
+          ...cells.slice(1).map((cell, i) => h('td', { 'data-width': options.widths[i + 1]! }, cell)));
         row.addEventListener('click', () => options.onSelect(cells));
         return row;
       }));

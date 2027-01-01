@@ -543,6 +543,15 @@ describe('memory browsers', () => {
     controller.close();
   }, 20000);
 
+  it('loads the selected Setup when its number button is clicked', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    byText(root, 'Setups browser').click();
+    byLabel<HTMLButtonElement>(root, 'Select Setup 2').click();
+    expect(openDialog(root).open).toBe(false);
+    expect(byLabel<HTMLSelectElement>(root, 'Setup number').value).toBe('2');
+    controller.close();
+  }, 20000);
+
   it('loads the selected Setup when another browser cell is clicked', async () => {
     const { controller, root } = await open(createSetupsPage);
     byText(root, 'Setups browser').click();

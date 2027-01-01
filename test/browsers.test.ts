@@ -3,7 +3,9 @@ import type { ArpNoteList, Bank, DeviceMemory, Instrument, MidiList, Setup, Setu
 import {
   buildInstrumentsBrowserRows, buildListsBrowserRows, buildSetupsBrowserRows,
   formatSetupItemSlot, formatSetupSplitRange, formatSetupTempoSource,
-  INSTRUMENTS_BROWSER_COLUMNS, LISTS_BROWSER_COLUMNS, SETUPS_BROWSER_COLUMNS,
+  INSTRUMENTS_BROWSER_COLUMNS, INSTRUMENTS_BROWSER_WIDTHS,
+  LISTS_BROWSER_COLUMNS, LISTS_BROWSER_WIDTHS,
+  SETUPS_BROWSER_COLUMNS, SETUPS_BROWSER_WIDTHS,
 } from '../src/ui/browsers';
 
 type SetupParams = Setup['params'];
@@ -272,6 +274,15 @@ describe('browser column layouts', () => {
       'Button 1 Mode', 'Button 1 Dest', 'Button 2 Mode', 'Button 2 Dest', 'Button 3 Mode', 'Button 3 Dest',
       'Button 4 Mode', 'Button 4 Dest', 'Right Pedal Mode', 'Right Pedal Dest', 'Left Pedal Mode', 'Left Pedal Dest',
     ]);
-    expect(LISTS_BROWSER_COLUMNS).toHaveLength(6);
+    expect(LISTS_BROWSER_COLUMNS).toEqual([
+      'Num', 'Bank', 'Type', 'Byte Count', 'Channel Modifier', 'Note List Length',
+    ]);
+  });
+
+  it('gives every column a width', () => {
+    expect(SETUPS_BROWSER_WIDTHS).toHaveLength(SETUPS_BROWSER_COLUMNS.length);
+    expect(INSTRUMENTS_BROWSER_WIDTHS).toHaveLength(INSTRUMENTS_BROWSER_COLUMNS.length);
+    expect(LISTS_BROWSER_WIDTHS).toHaveLength(LISTS_BROWSER_COLUMNS.length);
+    expect(LISTS_BROWSER_WIDTHS.slice(0, 3)).toEqual(['xs', 'xs', 'l']);
   });
 });

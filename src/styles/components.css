@@ -944,7 +944,7 @@
   }
 
   .browser-table {
-    width: 100%;
+    width: max-content;
     border-collapse: separate;
     border-spacing: 0;
     font-size: var(--text-sm);
@@ -953,6 +953,7 @@
 
   .browser-table th,
   .browser-table td {
+    box-sizing: content-box;
     padding: var(--space-1) var(--space-3);
     border-bottom: var(--line) solid var(--border-subtle);
     text-align: left;
@@ -962,8 +963,8 @@
     cursor: pointer;
   }
 
-  .browser-table tbody tr:hover > td,
-  .browser-table tbody tr:focus-within > td {
+  .browser-table[data-fixed-columns] tbody tr:hover > td,
+  .browser-table[data-fixed-columns] tbody tr:focus-within > td {
     background: var(--bg-hover);
   }
 
@@ -1004,15 +1005,56 @@
     z-index: 3;
   }
 
-  /* Banked tables also pin Main/Aux. Its offset is the fixed first-column width. */
+  .browser-table [data-width='xs'] {
+    width: 2rem;
+  }
+
+  .browser-table [data-width='s'] {
+    width: 2.5rem;
+  }
+
+  .browser-table [data-width='m'] {
+    width: 3.5rem;
+  }
+
+  .browser-table [data-width='l'] {
+    width: 5.5rem;
+  }
+
+  .browser-table [data-width='xl'] {
+    width: 7rem;
+  }
+
+  .browser-table [data-width='2xl'] {
+    width: 8.5rem;
+  }
+
+  .browser-table [data-width='3xl'] {
+    width: 11.5rem;
+  }
+
+  /* Long values, such as a dual wheel destination, wrap onto a second line. */
+  .browser-table td[data-width='3xl'] {
+    white-space: normal;
+  }
+
+  /* Banked tables also pin the second column, offset by the first column's width. */
+  .browser-table[data-fixed-columns='2'] {
+    --browser-first: 2rem;
+  }
+
+  .browser-table[data-fixed-columns='2']:has(th:first-child[data-width='l']) {
+    --browser-first: 5.5rem;
+  }
+
   .browser-table[data-fixed-columns='2'] tr > :first-child {
-    width: 11rem;
-    min-width: 11rem;
+    width: var(--browser-first);
+    min-width: var(--browser-first);
   }
 
   .browser-table[data-fixed-columns='2'] tr > :nth-child(2) {
     position: sticky;
-    left: 11rem;
+    left: calc(var(--browser-first) + 2 * var(--space-3) + var(--line));
     z-index: 1;
     background: var(--bg-surface);
     border-right: var(--line) solid var(--border-subtle);
