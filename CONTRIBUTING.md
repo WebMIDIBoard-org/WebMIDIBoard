@@ -7,6 +7,8 @@ and let users select a record by clicking anywhere in its row.
 The Master Parameters and Lists pages keep their active editing controls in the
 page header. Save-as-new actions for Setups and Lists select an unreferenced
 destination and confirm before replacing its contents.
+Undo/Redo history dropdown entries prefix each record or action label with its
+category, making the target easier to identify before applying a batch.
 
 If you are an AI/LLM coding agent, read [AGENTS.md](AGENTS.md) before making any changes.
 
