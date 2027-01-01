@@ -97,6 +97,8 @@ to stage saved edits in the current session, then press **Write changes** to app
 them together. **Undo** and **Redo** step through editor saves; immediate undo and
 redo use the guarded write path. Staged changes must be written or explicitly
 discarded before refreshing the device or starting restore/verification work.
+On the **Master Parameters** page, **Save changes** and **Discard changes**
+apply to both global parameters and bin banks.
 History dropdown entries identify the category, target, and changed parameters
 without showing their values, such as `Setup | Setup 1 | Attack velocity slider`,
 `Instrument | Instrument 5 | Velocity map`, or
@@ -136,8 +138,9 @@ replacing the slot; Save as new number also warns if the target has unsaved
 draft edits.
 
 The bin editor shows the three banks of ten bins with Setup pickers (1–99).
-Save bin banks writes all 30 bins through the guarded write path; discard
-restores the values last read from the unit.
+The Master Parameters page's shared **Save changes** action writes both global
+parameter and bin-bank drafts through their guarded write paths; **Discard
+changes** restores both to the values last read from the unit.
 
 The Lists page switches between MIDI Lists, edited as a byte and value table,
 and Arpeggiator Note Lists, edited on a piano roll with a pop-up slot editor.
