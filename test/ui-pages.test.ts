@@ -414,3 +414,19 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 });
+
+describe('instruments page layout (#134)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('shows no readout beside Program number and no Setup usage listing', async () => {
+    const { controller, root } = await open(createInstrumentsPage);
+    const program = root.querySelector<HTMLInputElement>('#instrument-P2')!;
+    change(program, '0');
+    const control = program.closest('.field-control')!;
+    expect(control.querySelector<HTMLElement>('.readout')!.hidden).toBe(true);
+    expect(control.textContent).toBe('');
+    expect(root.textContent).not.toContain('Used by Setups');
+    expect(root.textContent).not.toContain('Not used by any Setup');
+    controller.close();
+  }, 20000);
+});
