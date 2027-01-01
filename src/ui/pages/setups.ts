@@ -9,7 +9,7 @@ import { noteName } from '../components/labels';
 import { createSplitKeyboard } from '../components/split-keyboard';
 import { openArpPreview } from '../piano-roll/dialogs';
 import { addSetupItem, buildSetupSlotViews, deleteSetupItem, setupParameterErrors,
-  splitPreview, updateSetupParameter } from '../setup-editor';
+  firstUnreferencedSetup, splitPreview, updateSetupParameter } from '../setup-editor';
 import { memoryView, savedText } from './context';
 import { buildSetupsBrowserRows, SETUPS_BROWSER_COLUMNS,
   SETUPS_BROWSER_WIDTHS } from '../browsers';
@@ -109,10 +109,12 @@ export function createSetupsPage(ctx: PageContext): Page {
         return row;
       }));
       add.disabled = !view.writable;
+      saveNew.disabled = !view.writable || setupParameterErrors(view.draft, view.memory).length > 0;
       save.disabled = !view.writable || !view.dirty || setupParameterErrors(view.draft, view.memory).length > 0;
     },
   });
 
+  const saveNew = button('Save as new setup number', () => void onSaveNew());
   const save = button('Save Setup', () => void onSave(), 'primary');
   const browser = createBrowserDialog('Setups browser', SETUPS_BROWSER_COLUMNS, {
     widths: SETUPS_BROWSER_WIDTHS,
@@ -128,7 +130,7 @@ export function createSetupsPage(ctx: PageContext): Page {
     const { memory } = memoryView(ctx.controller.snapshot.raw);
     if (memory) browser.open(buildSetupsBrowserRows(memory));
   });
-  page.frame.actions.append(picker, browseButton, page.reload, page.discard, save);
+  page.frame.actions.append(picker, browseButton, page.reload, page.discard, saveNew, save);
   page.frame.element.append(browser.element);
 
   let dragFrom: number | null = null;
@@ -229,6 +231,31 @@ export function createSetupsPage(ctx: PageContext): Page {
     }
     page.drafts.commit(`setup:${setup.number}`, setup);
     page.report(savedText(ctx.controller.snapshot, 'Setup saved.'));
+  }
+
+  async function onSaveNew(): Promise<void> {
+    const view = page.view();
+    if (!view) return;
+    const target = firstUnreferencedSetup(view.memory, number);
+    if (target === null) return page.report('No unused Setup number is available.', 'danger');
+    const targetKey = `setup:${target}`;
+    const targetDraftWarning = page.drafts.isDirty(targetKey)
+      ? ` Any unsaved edits to Setup ${target} will be lost.` : '';
+    if (!await ctx.confirm({
+      title: 'Save as a new Setup?',
+      text: `This overwrites unused Setup ${target}.${targetDraftWarning}`,
+      ok: `Save to ${target}`,
+    })) return;
+    const sourceKey = `setup:${number}`;
+    const setup = { ...view.draft, number: target };
+    if (!await ctx.controller.saveSetup(setup)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Setup save failed or was blocked.', 'danger');
+    }
+    page.drafts.unregister(sourceKey);
+    page.drafts.unregister(targetKey);
+    number = target;
+    picker.value = String(target);
+    page.report(savedText(ctx.controller.snapshot, `Saved as Setup ${target}.`));
   }
 
   const syncBrowser = (): void => {

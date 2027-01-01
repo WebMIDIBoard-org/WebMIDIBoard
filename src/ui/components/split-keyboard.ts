@@ -6,20 +6,21 @@ import { noteName } from './labels';
 
 export const KEY_LOW = 21; // A0
 export const KEY_HIGH = 108; // C8
-/** Horizontal pitch spacing in the compact split keyboard. */
-export const SEMITONE = 10;
-export const WHITE_LENGTH = 36;
-export const BLACK_LENGTH = 24;
+const SPLIT_KEY_SCALE = 1.2;
+/** Horizontal pitch spacing in the Setup split keyboard. */
+export const SEMITONE = 10 * SPLIT_KEY_SCALE;
+export const WHITE_LENGTH = 36 * SPLIT_KEY_SCALE;
+export const BLACK_LENGTH = 24 * SPLIT_KEY_SCALE;
 /** Room at each end for a handle's name tag. */
-export const PAD = 62;
+export const PAD = 62 * SPLIT_KEY_SCALE;
 
-const BAND = 5; // range marker above the keys
-const TAG_WIDTH = 54;
-const TAG_HEIGHT = 16;
+const BAND = 5 * SPLIT_KEY_SCALE; // range marker above the keys
+const TAG_WIDTH = 54 * SPLIT_KEY_SCALE;
+const TAG_HEIGHT = 16 * SPLIT_KEY_SCALE;
 const KEYS_BOTTOM = BAND + WHITE_LENGTH;
-const WHITE_LABEL_BOTTOM_GAP = 4;
-const RAIL_Y = KEYS_BOTTOM + 12;
-const HEIGHT = RAIL_Y + TAG_HEIGHT / 2 + 2;
+const WHITE_LABEL_BOTTOM_GAP = 4 * SPLIT_KEY_SCALE;
+const RAIL_Y = KEYS_BOTTOM + 12 * SPLIT_KEY_SCALE;
+const HEIGHT = RAIL_Y + TAG_HEIGHT / 2 + 2 * SPLIT_KEY_SCALE;
 const WIDTH = PAD * 2 + (KEY_HIGH - KEY_LOW + 1) * SEMITONE;
 
 /** White key extents in semitones above C: C D E are 5/3 wide, F G A B are 7/4. */

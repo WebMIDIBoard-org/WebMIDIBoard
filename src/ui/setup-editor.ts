@@ -101,6 +101,14 @@ export function prepareSetupSave(original: Uint8Array, setup: Setup): Uint8Array
   return encodeDeviceMemory({ ...memory, setups }, original);
 }
 
+export function firstUnreferencedSetup(memory: DeviceMemory, except: number): number | null {
+  const referenced = new Set(memory.binBanks.flatMap(bank => bank.setups));
+  for (let number = 1; number <= 99; number++) {
+    if (number !== except && !referenced.has(number)) return number;
+  }
+  return null;
+}
+
 export function tempoDisplay(value: number): string {
   return value >= 40 ? `${value} bpm` : `${value} - tempo source`;
 }
