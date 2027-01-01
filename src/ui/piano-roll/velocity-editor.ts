@@ -33,15 +33,13 @@ export function createVelocityEditor(options: VelocityEditorOptions): VelocityEd
   const range = h('input', {
     type: 'range', class: 'pianoroll-velocity-slider', min: '1', max: '127', step: '1', 'aria-label': `${label} slider`,
   });
-  const stored = h('output', { class: 'pianoroll-velocity-stored', title: 'Value the unit stores (16 levels)' });
   const element = h('div', {
     class: 'pianoroll-velocity', 'data-row': String(options.row), 'data-col': String(options.col),
-  }, text, h('div', { class: 'pianoroll-velocity-pop' }, range, stored));
+  }, text, h('div', { class: 'pianoroll-velocity-pop' }, range));
   text.value = range.value = String(initial);
 
   const show = (): void => {
     const level = midiToLevel(value);
-    stored.textContent = String(levelToMidi(level));
     text.dataset.vel = String(level);
     options.onPreview(level);
   };
@@ -86,7 +84,6 @@ export function createVelocityEditor(options: VelocityEditorOptions): VelocityEd
     if (next && !element.contains(next)) close(true);
   });
   document.addEventListener('pointerdown', outside, true);
-  stored.textContent = String(levelToMidi(options.level));
   text.dataset.vel = String(options.level);
 
   return {

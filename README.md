@@ -128,6 +128,9 @@ discards unsaved edits.
 
 The Lists page switches between MIDI Lists, edited as a byte and value table,
 and Arpeggiator Note Lists, edited on a piano roll with a pop-up slot editor.
+Click an empty cell to add a note, click a note to set its velocity, and
+double-click a note to delete it. Hovering previews the note; column edges
+insert a note and shift later notes.
 The Setups page shows the keyboard splits on an 88-key display with a draggable
 handle for each split point.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.

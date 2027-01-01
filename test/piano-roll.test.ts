@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { levelToMidi, midiToLevel } from '../src/ui/piano-roll/arp-engine';
-import { REMOVE_DELAY_MS, createPianoRoll } from '../src/ui/piano-roll/piano-roll';
+import { DOUBLE_CLICK_DELAY_MS, createPianoRoll } from '../src/ui/piano-roll/piano-roll';
 
 describe('velocity mapping', () => {
   it('round-trips all 16 stored levels and clamps to 1–127', () => {
@@ -26,7 +26,15 @@ describe('piano roll', () => {
   const text = () => document.querySelector<HTMLInputElement>('.pianoroll-velocity-input')!;
   const slider = () => document.querySelector<HTMLInputElement>('.pianoroll-velocity-slider')!;
   const click = (node: Element, detail = 1) => node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
-  const open = () => bar().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  const open = () => {
+    click(bar());
+    vi.advanceTimersByTime(DOUBLE_CLICK_DELAY_MS);
+  };
+  const doubleClick = (node: Element) => {
+    click(node);
+    click(node, 2);
+    node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+  };
   const type = (value: string) => {
     text().value = value;
     text().dispatchEvent(new Event('input'));
@@ -53,22 +61,21 @@ describe('piano roll', () => {
     expect(heads.filter(n => n.dataset.filled === 'true')).toHaveLength(1);
   });
 
-  it('clears a note only after the double-click window', () => {
+  it('opens velocity editing on a single click without removing the note', () => {
     mount();
     click(bar());
     expect(onToggle).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(REMOVE_DELAY_MS);
-    expect(onToggle).toHaveBeenCalledWith(60, 2);
-  });
-
-  it('opens the editor on double-click without clearing the note', () => {
-    mount();
-    click(bar());
-    click(bar(), 2);
-    open();
-    vi.advanceTimersByTime(REMOVE_DELAY_MS * 2);
+    vi.advanceTimersByTime(DOUBLE_CLICK_DELAY_MS);
     expect(onToggle).not.toHaveBeenCalled();
     expect(text().value).toBe(String(levelToMidi(9)));
+  });
+
+  it('deletes a note on double-click without opening velocity editing', () => {
+    mount();
+    doubleClick(bar());
+    vi.advanceTimersByTime(DOUBLE_CLICK_DELAY_MS * 2);
+    expect(onToggle).toHaveBeenCalledWith(60, 2);
+    expect(document.querySelector('.pianoroll-velocity-input')).toBeNull();
   });
 
   it('keeps text, slider and shade in step, and commits on an outside press', () => {
@@ -79,6 +86,7 @@ describe('piano roll', () => {
     expect(slider().value).toBe('127');
     expect(bar().dataset.vel).toBe('15');
     expect(text().dataset.vel).toBe('15');
+    expect(document.querySelector('.pianoroll-velocity-stored')).toBeNull();
     slider().value = '34';
     slider().dispatchEvent(new Event('input'));
     expect(text().value).toBe('34');
@@ -108,6 +116,41 @@ describe('piano roll', () => {
     type('127');
     roll.finish();
     expect(onVelocity).toHaveBeenCalledWith(2, 15);
+  });
+
+  it('previews an empty cell but leaves an existing note visually unchanged', () => {
+    const roll = mount();
+    const page = roll.element.querySelector<HTMLElement>('.pianoroll-roll-page')!;
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 640, 1408));
+    const pointerMove = (x: number, y: number) =>
+      page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+    pointerMove(60, 48 * 16 + 8);
+    const preview = document.querySelector<HTMLElement>('.pianoroll-preview')!;
+    expect(preview.hidden).toBe(false);
+    expect(preview.dataset.row).toBe('49');
+    expect(preview.dataset.col).toBe('2');
+
+    pointerMove(100, 48 * 16 + 8);
+    expect(preview.hidden).toBe(true);
+  });
+
+  it('highlights a column edge and inserts at its sequence position', () => {
+    const onInsert = vi.fn();
+    const roll = createPianoRoll({ label: 'Test', columns: 16, onToggle, onInsert, onVelocity });
+    document.body.replaceChildren(roll.element);
+    roll.setNotes([{ pitch: 60, time: 0, velocity: 9 }]);
+    const page = roll.element.querySelector<HTMLElement>('.pianoroll-roll-page')!;
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 640, 1408));
+    const y = 48 * 16 + 8;
+    page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: y }));
+
+    const preview = document.querySelector<HTMLElement>('.pianoroll-preview')!;
+    expect(preview.hidden).toBe(false);
+    expect(preview.dataset.insertEdge).toBe('left');
+    expect(preview.dataset.col).toBe('2');
+    page.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: y }));
+    expect(onInsert).toHaveBeenCalledWith(60, 1);
+    expect(onToggle).not.toHaveBeenCalled();
   });
 
   it('appends and removes from the keyboard, and picks a note for velocity', () => {

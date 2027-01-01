@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Refine the Lists editor: move the type selector below the title, add piano-roll
+  hover previews and edge insertion, clarify velocity interactions, and update
+  the Arp note sequence layout and velocity colors (#135).
 - Add read-only browser dialogs that list every stored Setup with its
   instrument slots, split ranges and arpeggiator settings (#126), every
   stored Instrument with its channel, regions and control destinations
@@ -24,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Remove the per-bin Select buttons from the bin bank editor (#115).
 - Show note names on every piano roll key (#109) and slot numbers above the
   note list roll (#110).
-- Shade note bars by velocity and edit velocity on the roll by double-clicking
+- Shade note bars by velocity and edit velocity on the roll by clicking
   a note (#111).
 - Limit the piano rolls to A0–C8.
 - Split the arpeggiator tempo control into a tempo source choice (front panel

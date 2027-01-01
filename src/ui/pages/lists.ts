@@ -39,8 +39,8 @@ export function createListsPage(ctx: PageContext): ListsPage {
   });
   browseButton.disabled = memoryView(ctx.controller.snapshot.raw).memory === null;
   const element = h('section', { class: 'page' },
-    h('header', { class: 'page-header' }, h('h1', {}, 'Lists'), h('span', { class: 'row' }, selector, browseButton)),
-    panels.midi.element, panels.arp.element, browser.element);
+    h('header', { class: 'page-header' }, h('h1', {}, 'Lists'), h('span', { class: 'row' }, browseButton)),
+    selector, panels.midi.element, panels.arp.element, browser.element);
 
   function show(): void {
     MODES.forEach((entry, i) => {
