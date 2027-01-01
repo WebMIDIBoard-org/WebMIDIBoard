@@ -12,7 +12,9 @@ import { savedText } from './context';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 
-export function createArpListsPage(ctx: PageContext): Page {
+export function createArpListsPage(ctx: PageContext): Page & {
+  selectRecord(bank: Bank, number: number): void;
+} {
   let bank: Bank = 'main';
   let number = 90;
   // The roll may still hold a delayed removal or an open velocity box for the list being left.
@@ -140,6 +142,14 @@ export function createArpListsPage(ctx: PageContext): Page {
     element: page.frame.element,
     isDirty: page.isDirty,
     clearDrafts: page.clearDrafts,
+    selectRecord(nextBank, nextNumber) {
+      roll.finish();
+      bank = nextBank;
+      number = nextNumber;
+      bankSelect.value = bank;
+      numberSelect.value = String(number);
+      page.report('');
+    },
     shown: () => roll.centre(),
     hidden: () => { roll.finish(); closeModal(slotDialog); },
   };

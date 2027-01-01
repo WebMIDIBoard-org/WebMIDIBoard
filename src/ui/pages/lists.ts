@@ -21,7 +21,7 @@ const MODES: readonly { mode: ListMode; label: string }[] = [
 ];
 
 export function createListsPage(ctx: PageContext): ListsPage {
-  const panels: Record<ListMode, Page> = { midi: createMidiListsPage(ctx), arp: createArpListsPage(ctx) };
+  const panels = { midi: createMidiListsPage(ctx), arp: createArpListsPage(ctx) };
   let mode: ListMode = 'midi';
   let switching = false;
 
@@ -32,7 +32,11 @@ export function createListsPage(ctx: PageContext): ListsPage {
   });
   const selector = h('fieldset', { class: 'segmented' }, h('legend', {}, 'List type'),
     ...MODES.map((entry, i) => h('label', {}, radios[i], h('span', {}, entry.label))));
-  const browser = createBrowserDialog('Lists browser', LISTS_BROWSER_COLUMNS, 2);
+  const browser = createBrowserDialog('Lists browser', LISTS_BROWSER_COLUMNS, {
+    fixedColumns: 2,
+    selectLabel: row => `Select ${row[2]} ${row[1]} ${row[0]}`,
+    onSelect: row => void selectList(row),
+  });
   const browseButton = button('Lists browser', () => {
     const { memory } = memoryView(ctx.controller.snapshot.raw);
     if (memory) browser.open(buildListsBrowserRows(memory));
@@ -67,6 +71,16 @@ export function createListsPage(ctx: PageContext): ListsPage {
     mode = next;
     show();
     panels[mode].shown?.();
+  }
+
+  async function selectList(row: readonly string[]): Promise<void> {
+    const nextMode = row[2] === 'Arp Note List' ? 'arp' : 'midi';
+    if (nextMode !== mode) {
+      await setMode(nextMode);
+      if (mode !== nextMode) return;
+    }
+    panels[nextMode].selectRecord(row[1] === 'Main' ? 'main' : 'aux', Number(row[0]));
+    browser.close();
   }
 
   ctx.controller.onChange(snapshot => {
