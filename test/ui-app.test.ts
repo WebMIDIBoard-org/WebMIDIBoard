@@ -149,6 +149,94 @@ describe('application shell', () => {
     controller.close();
   });
 
+  it('creates and closes an offline image from the Connect split button', async () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    const connect = document.querySelector<HTMLButtonElement>('#connect')!;
+    const toggle = document.querySelector<HTMLButtonElement>('#connect-options-toggle')!;
+    const menu = document.querySelector<HTMLElement>('#connect-options-menu')!;
+    const create = document.querySelector<HTMLButtonElement>('#create-memory-image')!;
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const status = document.querySelector<HTMLElement>('#connection-status')!;
+    const statusText = status.querySelector<HTMLElement>('.status-text')!;
+    const masterLink = document.querySelector<HTMLAnchorElement>('.nav-link[data-route="master"]')!;
+    const masterUnitId = document.querySelector<HTMLInputElement>('#master-MP2')!;
+
+    connect.click();
+    await vi.waitFor(() => expect(controller.snapshot.transportState).toBe('ready'));
+    await controller.readAll();
+    masterUnitId.value = '25';
+    masterUnitId.dispatchEvent(new Event('change'));
+    expect(masterLink.dataset.dirty).toBe('true');
+    toggle.focus();
+    toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(menu.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(create);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map(item => item.textContent))
+      .toEqual(['Create new memory image']);
+
+    create.click();
+    expect(controller.snapshot.workspaceMode).toBe('offline');
+    expect(controller.snapshot.workspaceName).toBe('new-memory');
+    expect(controller.snapshot.transportState).toBe('ready');
+    expect(controller.snapshot.canConnect).toBe(false);
+    expect(connect.textContent).toBe('Disconnect');
+    expect(statusText.textContent).toBe('Offline memory image');
+    expect(status.dataset.state).toBe('offline');
+    expect(masterLink.dataset.dirty).toBe('false');
+    expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle);
+
+    masterUnitId.value = '26';
+    masterUnitId.dispatchEvent(new Event('change'));
+    expect(masterLink.dataset.dirty).toBe('true');
+    toggle.click();
+    expect(menu.hidden).toBe(false);
+    connect.click();
+    expect(menu.hidden).toBe(true);
+    expect(controller.snapshot.workspaceMode).toBe('device');
+    expect(controller.snapshot.transportState).toBe('ready');
+    expect(connect.textContent).toBe('Disconnect');
+    expect(statusText.textContent).toContain('Connected (SysEx ID:');
+    expect(status.dataset.state).toBe('ready');
+    expect(masterLink.dataset.dirty).toBe('false');
+    connect.click();
+    expect(controller.snapshot.transportState).toBe('idle');
+    expect(connect.textContent).toBe('Connect');
+    expect(statusText.textContent).toBe('Not connected');
+    expect(status.dataset.state).toBe('idle');
+
+    const backupButtons = [...document.querySelectorAll<HTMLElement>('.legacy button')].map(button => button.textContent);
+    expect(backupButtons).not.toContain('Create new memory image');
+    expect(backupButtons).not.toContain('Close offline image');
+    expect(confirm).toHaveBeenCalledTimes(2);
+    controller.close();
+  });
+
+  it('reports starter-image creation errors in the edit status', () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(controller, 'createNewEditorImage').mockImplementation(() => {
+      throw new Error('Starter image could not be created.');
+    });
+    document.querySelector<HTMLButtonElement>('#connect-options-toggle')!.click();
+    document.querySelector<HTMLButtonElement>('#create-memory-image')!.click();
+
+    expect(document.querySelector<HTMLOutputElement>('#edit-status')!.textContent)
+      .toBe('Starter image could not be created.');
+    controller.close();
+  });
+
   it('guards hash navigation when a page has unsaved drafts', async () => {
     window.history.replaceState(null, '', '#/');
     const html = readFileSync('index.html', 'utf8');

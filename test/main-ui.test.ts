@@ -1,43 +1,35 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { createNewDeviceMemoryImage, decodeDeviceMemory } from '../src/codec/memory';
+import { createNewDeviceMemoryImage } from '../src/codec/memory';
 import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
 import { createBackupPage } from '../src/ui/backup-restore';
 import { shouldPreventUnload } from '../src/ui/shell';
 
 describe('Backup page workspace actions', () => {
-  it('confirms before opening or creating an image that discards drafts', async () => {
+  it('confirms before opening an imported image and leaves image creation and closing in the shell', async () => {
     const controller = new CaptureController(new MockBoardTransport());
     controller.importImage(createNewDeviceMemoryImage(), 'saved.json');
-    const page = createBackupPage(controller);
+    const clearDrafts = vi.fn();
+    const page = createBackupPage(controller, clearDrafts);
     const open = Array.from(page.querySelectorAll('button'))
       .find(button => button.textContent === 'Open imported image in editor')!;
-    const create = Array.from(page.querySelectorAll('button'))
-      .find(button => button.textContent === 'Create new memory image')!;
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
     open.click();
     expect(controller.snapshot.workspaceMode).toBe('device');
     expect(confirm).toHaveBeenCalledOnce();
+    expect(clearDrafts).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);
     open.click();
     expect(controller.snapshot.workspaceMode).toBe('offline');
     expect(controller.snapshot.workspaceName).toBe('saved.json');
-
-    const master = decodeDeviceMemory(controller.snapshot.raw!).master;
-    expect(await controller.saveMaster({ params: { ...master.params, MP1: 5 } })).toBe(true);
-    confirm.mockReturnValue(false);
-    create.click();
-    expect(controller.snapshot.offlineChanged).toBe(true);
-    expect(controller.snapshot.workspaceName).toBe('saved.json');
-
-    confirm.mockReturnValue(true);
-    create.click();
-    expect(controller.snapshot.workspaceMode).toBe('offline');
-    expect(controller.snapshot.workspaceName).toBe('new-memory');
-    expect(controller.snapshot.offlineChanged).toBe(false);
-    expect(confirm).toHaveBeenCalledTimes(4);
+    expect(clearDrafts).toHaveBeenCalledOnce();
+    expect([...page.querySelectorAll('button')].map(button => button.textContent))
+      .not.toContain('Create new memory image');
+    expect([...page.querySelectorAll('button')].map(button => button.textContent))
+      .not.toContain('Close offline image');
+    expect(controller.closeEditorImage(true)).toBe(true);
     confirm.mockRestore();
     controller.close();
   });

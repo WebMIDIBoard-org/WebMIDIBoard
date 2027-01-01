@@ -38,7 +38,15 @@
           </select>
         </label>
         <span class="row">
-          <button type="button" class="button" id="connect">Connect</button>
+          <div class="split-button" id="connect-group">
+            <button type="button" class="button split-action" id="connect">Connect</button>
+            <button type="button" class="button split-caret" id="connect-options-toggle" aria-label="Connect options" title="Connect options" aria-haspopup="menu" aria-expanded="false">
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.427 6.427l3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 6H4.604a.25.25 0 0 0-.177.427Z" /></svg>
+            </button>
+            <ul class="history-menu" id="connect-options-menu" role="menu" aria-label="Connect options" hidden>
+              <li role="none"><button type="button" class="history-item" id="create-memory-image" role="menuitem">Create new memory image</button></li>
+            </ul>
+          </div>
           <button type="button" class="button" data-variant="primary" id="read-unit" disabled>Read unit</button>
         </span>
         <span class="status" id="connection-status" role="status" data-state="idle">

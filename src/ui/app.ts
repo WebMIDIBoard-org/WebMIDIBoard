@@ -22,6 +22,10 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   const midiIn = find<HTMLSelectElement>('#midi-in');
   const midiOut = find<HTMLSelectElement>('#midi-out');
   const connect = find<HTMLButtonElement>('#connect');
+  const connectGroup = find<HTMLElement>('#connect-group');
+  const connectOptionsToggle = find<HTMLButtonElement>('#connect-options-toggle');
+  const connectOptionsMenu = find<HTMLElement>('#connect-options-menu');
+  const createMemoryImage = find<HTMLButtonElement>('#create-memory-image');
   const read = find<HTMLButtonElement>('#read-unit');
   const unit = find<HTMLSelectElement>('#unit-id');
   const undoSplit = createHistorySplitButton({
@@ -66,12 +70,18 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     ({ value: i, label: String(i) }))]);
 
   const pages = new Map<ShellRoute, Page>();
+  const dirtyChanged = (): void => {
+    for (const [route, page] of pages) links.get(route)!.dataset.dirty = String(page.isDirty());
+  };
+  const clearDrafts = (): void => {
+    for (const page of pages.values()) page.clearDrafts();
+    dirtyChanged();
+  };
   const context: PageContext = {
     controller,
     confirm,
-    dirtyChanged() {
-      for (const [route, page] of pages) links.get(route)!.dataset.dirty = String(page.isDirty());
-    },
+    clearDrafts,
+    dirtyChanged,
   };
   pages.set('master', createMasterPage(context));
   pages.set('setups', createSetupsPage(context));
@@ -124,7 +134,7 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
       }).then(confirmed => {
         confirmingNavigation = false;
         if (!confirmed || controller.snapshot.busy) return;
-        for (const page of pages.values()) page.clearDrafts();
+        clearDrafts();
         window.history.replaceState(null, '', destination.href);
         applyRoute(requested);
         if (legacy) void lists.setMode(legacy);
@@ -145,19 +155,86 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     select.title = select.selectedOptions[0]?.textContent ?? '';
   }
 
+  let connectOptionsOpen = false;
+  function closeConnectOptions(restoreFocus = false): void {
+    if (!connectOptionsOpen) return;
+    connectOptionsOpen = false;
+    connectOptionsMenu.hidden = true;
+    connectOptionsToggle.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', closeConnectOptionsOnOutsideClick);
+    document.removeEventListener('keydown', closeConnectOptionsOnEscape);
+    if (restoreFocus) connectOptionsToggle.focus();
+  }
+  function closeConnectOptionsOnOutsideClick(event: MouseEvent): void {
+    if (!connectGroup.contains(event.target as Node)) closeConnectOptions();
+  }
+  function closeConnectOptionsOnEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeConnectOptions(true);
+    } else if (event.key === 'Tab') {
+      closeConnectOptions();
+    }
+  }
+  function openConnectOptions(): void {
+    if (connectOptionsToggle.disabled) return;
+    connectOptionsOpen = true;
+    connectOptionsMenu.hidden = false;
+    connectOptionsToggle.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', closeConnectOptionsOnOutsideClick);
+    document.addEventListener('keydown', closeConnectOptionsOnEscape);
+    createMemoryImage.focus();
+  }
+  connectOptionsToggle.addEventListener('click', () => {
+    if (connectOptionsOpen) closeConnectOptions();
+    else openConnectOptions();
+  });
+  connectOptionsToggle.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' || connectOptionsOpen) return;
+    event.preventDefault();
+    openConnectOptions();
+  });
+  createMemoryImage.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' &&
+      event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    createMemoryImage.focus();
+  });
+  createMemoryImage.addEventListener('click', () => {
+    closeConnectOptions(true);
+    if (!window.confirm('Creating a new image discards unsaved editor drafts and any unexported offline changes. Continue?')) return;
+    if (controller.snapshot.hasPendingChanges) return;
+    clearDrafts();
+    if (controller.snapshot.workspaceMode === 'offline' && !controller.closeEditorImage(true)) {
+      editStatus.textContent = controller.snapshot.error ?? 'Could not close the current offline image.';
+      return;
+    }
+    try {
+      if (!controller.createNewEditorImage()) {
+        editStatus.textContent = controller.snapshot.error ?? 'Could not create a new memory image.';
+      }
+    } catch (error) {
+      editStatus.textContent = error instanceof Error ? error.message : 'Could not create a new memory image.';
+    }
+  });
+
   function toolbar(snapshot: CaptureSnapshot): void {
     ports(midiIn, snapshot.inputPorts, snapshot.selectedInputId);
     ports(midiOut, snapshot.outputPorts, snapshot.selectedOutputId);
     midiIn.disabled = midiOut.disabled = !snapshot.canSelectPorts;
     const sessionActive = isShellSessionActive(snapshot.transportState);
     const connected = isShellConnected(snapshot.transportState);
-    connect.textContent = connected ? 'Disconnect' : 'Connect';
-    connect.dataset.state = connected ? 'connected' : 'disconnected';
-    connect.disabled = sessionActive ? !snapshot.canDisconnect : (!snapshot.canConnect || snapshot.busy);
+    const offline = snapshot.workspaceMode === 'offline';
+    connect.textContent = offline || connected ? 'Disconnect' : 'Connect';
+    connect.dataset.state = offline ? 'offline' : connected ? 'connected' : 'disconnected';
+    connect.disabled = offline
+      ? snapshot.busy
+      : sessionActive ? !snapshot.canDisconnect : (!snapshot.canConnect || snapshot.busy);
+    connectOptionsToggle.disabled = createMemoryImage.disabled = snapshot.busy || snapshot.hasPendingChanges;
+    if (connectOptionsToggle.disabled) closeConnectOptions();
     read.disabled = !snapshot.canRead;
     unit.value = snapshot.selectedUnitId === null ? '' : String(snapshot.selectedUnitId);
     unit.disabled = !snapshot.canSelectUnitId;
-    const offline = snapshot.workspaceMode === 'offline';
     undoSplit.update(snapshot.canUndo, snapshot.undoHistory);
     redoSplit.update(snapshot.canRedo, snapshot.redoHistory);
     writeControls.hidden = offline;
@@ -174,9 +251,9 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
         : snapshot.writeImmediately
           ? 'Editor saves write to the unit immediately.'
           : 'Editor saves are staged until you choose Write changes.';
-    status.dataset.state = shellIndicatorState(snapshot.transportState, snapshot.busy);
+    status.dataset.state = shellIndicatorState(snapshot.transportState, snapshot.busy, offline);
     const text = snapshot.busy && snapshot.progress ? snapshot.progress.text
-      : shellConnectionStatus(snapshot.transportState, snapshot.unitId, snapshot.busy);
+      : shellConnectionStatus(snapshot.transportState, snapshot.unitId, snapshot.busy, offline);
     statusText.textContent = text;
     status.title = text;
   }
@@ -199,7 +276,15 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     }
   })());
   connect.addEventListener('click', () => {
-    if (isShellSessionActive(controller.snapshot.transportState)) {
+    closeConnectOptions();
+    const snapshot = controller.snapshot;
+    if (snapshot.workspaceMode === 'offline') {
+      if (!window.confirm('Close the offline image and discard any editor drafts or changes not exported?')) return;
+      clearDrafts();
+      if (!controller.closeEditorImage(true)) {
+        editStatus.textContent = controller.snapshot.error ?? 'Could not close the offline image.';
+      }
+    } else if (isShellSessionActive(snapshot.transportState)) {
       controller.disconnect();
     } else {
       void controller.connect();
@@ -218,6 +303,6 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   controller.refresh();
   toolbar(controller.snapshot);
   navigate();
-  context.dirtyChanged();
+  dirtyChanged();
   root.setAttribute('data-app-ready', 'true');
 }

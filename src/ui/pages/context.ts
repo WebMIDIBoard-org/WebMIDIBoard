@@ -6,6 +6,8 @@ import type { CaptureController, CaptureSnapshot } from '../diagnostics/capture'
 export interface PageContext {
   readonly controller: CaptureController;
   readonly confirm: Confirm;
+  /** Discard drafts across editor pages before switching workspaces. */
+  clearDrafts(): void;
   /** Call after any draft change so the sidebar marker updates. */
   dirtyChanged(): void;
 }

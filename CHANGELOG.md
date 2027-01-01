@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - Prefix undo/redo history entries with the edited record category and target (#160).
+- Add offline memory image creation to the Connect dropdown and use Disconnect
+  to close the active image; show its own status and remove the duplicate
+  Import/Export actions (#157).
 - Move Master Parameters and Lists editing actions into their page headers, add
   Save as new number for Setups and both list editors, and enlarge the Setup
   split keyboard by 20% (#156).

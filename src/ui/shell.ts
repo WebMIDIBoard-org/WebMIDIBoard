@@ -32,7 +32,7 @@ export function shellRouteFromHash(hash: string): ShellRoute {
   return SHELL_NAVIGATION.find(item => item.href === hash)?.route ?? 'master';
 }
 
-export type IndicatorState = 'idle' | 'loading' | 'ready' | 'error';
+export type IndicatorState = 'idle' | 'loading' | 'ready' | 'offline' | 'error';
 
 export function isShellSessionActive(state: MidiTransportState): boolean {
   return (
@@ -47,8 +47,9 @@ export function isShellConnected(state: MidiTransportState): boolean {
   return state === 'ready';
 }
 
-export function shellIndicatorState(state: MidiTransportState, busy: boolean): IndicatorState {
+export function shellIndicatorState(state: MidiTransportState, busy: boolean, offline = false): IndicatorState {
   if (busy || state === 'requesting' || state === 'awaiting-ports' || state === 'probing') return 'loading';
+  if (offline) return 'offline';
   if (state === 'ready') return 'ready';
   return state === 'idle' || state === 'closed' ? 'idle' : 'error';
 }
@@ -57,8 +58,10 @@ export function shellConnectionStatus(
   state: MidiTransportState,
   unitId: number | null,
   busy: boolean,
+  offline = false,
 ): string {
   if (busy) return 'Working. Controls are locked.';
+  if (offline) return 'Offline memory image';
   if (state === 'ready') return `Connected (SysEx ID: ${unitId ?? 'unknown'})`;
   if (state === 'requesting' || state === 'awaiting-ports') return 'Select MIDI devices';
   if (state === 'probing') return 'Looking for the MIDIBoard';
