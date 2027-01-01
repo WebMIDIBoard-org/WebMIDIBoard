@@ -37,8 +37,12 @@ export function createVelocityEditor(options: VelocityEditorOptions): VelocityEd
     class: 'pianoroll-velocity', 'data-row': String(options.row), 'data-col': String(options.col),
   }, text, h('div', { class: 'pianoroll-velocity-pop' }, range));
   text.value = range.value = String(initial);
+  // The track's filled part is picked by CSS from this attribute.
+  const fill = (): void => { range.dataset.fill = String(value); };
+  fill();
 
   const show = (): void => {
+    fill();
     const level = midiToLevel(value);
     text.dataset.vel = String(level);
     options.onPreview(level);
