@@ -72,7 +72,7 @@ function numericField(id: string, label: string, min: number, max: number,
     : null;
   const number = h('input', {
     type: options.formatInput ? 'text' : 'number',
-    class: 'input',
+    class: options.formatInput ? 'input numeric-entry' : 'input',
     id,
     min: String(min),
     max: String(max),

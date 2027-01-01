@@ -498,6 +498,7 @@ describe('instrument Program number zero (#146)', () => {
     const program = root.querySelector<HTMLInputElement>('#instrument-P2')!;
     change(program, '0');
     expect(program.value).toBe('None');
+    expect(program.classList.contains('numeric-entry')).toBe(true);
     const control = program.closest('.field-control')!;
     expect(control.querySelector<HTMLElement>('.readout')!.hidden).toBe(true);
     expect(control.textContent).toBe('');
