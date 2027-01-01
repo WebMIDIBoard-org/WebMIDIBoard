@@ -53,6 +53,10 @@ import {
   type ReadComparison,
 } from './view-model';
 
+function historyLabel(category: 'Master' | 'Setup' | 'Inst' | 'List', detail: string): string {
+  return `${category} | ${detail}`;
+}
+
 /**
  * The WebMIDI-shaped control surface the page drives. A deployed page passes
  * the `WebMidiTransport`; local `?mock` passes the dev `MockBoardTransport`,
@@ -740,7 +744,8 @@ export class CaptureController {
         setups: memory.setups.map(candidate =>
           candidate.number === setup.number ? setup : candidate),
       }, original);
-      await this.commitEditedImage(next, false, this.targetRange('setup', setup.number), `Setup ${setup.number}`);
+      await this.commitEditedImage(next, false, this.targetRange('setup', setup.number),
+        historyLabel('Setup', `Setup ${setup.number}`));
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -778,7 +783,7 @@ export class CaptureController {
         next,
         false,
         this.targetRange('instrument', instrument.number, instrument.bank),
-        `Instrument ${instrument.bank === 'aux' ? 'Aux ' : ''}${instrument.number}`,
+        historyLabel('Inst', `${instrument.bank === 'aux' ? 'Aux' : 'Main'} ${instrument.number}`),
       );
       return true;
     } catch (error) {
@@ -809,7 +814,7 @@ export class CaptureController {
         ...memory,
         binBanks: binBanks.map(bank => ({ number: bank.number, setups: [...bank.setups] })),
       }, original);
-      await this.commitEditedImage(next, false, undefined, 'Bin banks');
+      await this.commitEditedImage(next, false, undefined, historyLabel('Master', 'Bin banks'));
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -852,7 +857,7 @@ export class CaptureController {
         next,
         false,
         this.offlineImage === null ? this.targetRange('list', list.number, list.bank) : undefined,
-        `MIDI List ${list.bank === 'aux' ? 'Aux ' : ''}${list.number}`,
+        historyLabel('List', `MIDI ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`),
       );
       return true;
     } catch (error) {
@@ -890,7 +895,7 @@ export class CaptureController {
         next,
         false,
         this.offlineImage === null ? this.targetRange('list', list.number, list.bank) : undefined,
-        `Arp List ${list.bank === 'aux' ? 'Aux ' : ''}${list.number}`,
+        historyLabel('List', `Arp ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`),
       );
       return true;
     } catch (error) {
@@ -937,7 +942,7 @@ export class CaptureController {
         next,
         confirmedIdChange,
         changesId ? undefined : this.targetRange('master', 1),
-        'Master Parameters',
+        historyLabel('Master', 'Parameters'),
       );
       this.historyMasterIdChangeConfirmed ||= changesId && confirmedIdChange;
       return true;
