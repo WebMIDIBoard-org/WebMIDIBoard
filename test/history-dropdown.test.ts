@@ -126,13 +126,13 @@ describe('top-bar undo/redo history dropdown integration', () => {
 
     // Edit 2: Setup 1
     const setup0 = mem0.setups[0]!;
-    const setup1 = updateSetupParameter(setup0, 'P1', setup0.params.P1 === 36 ? 48 : 36);
+    const setup1 = updateSetupParameter(setup0, 'P10', setup0.params.P10 === 10 ? 9 : setup0.params.P10 + 1);
     expect(await controller.saveSetup(setup1)).toBe(true);
     const img2 = Uint8Array.from(controller.snapshot.raw!);
 
-    // Edit 3: Instrument 1
-    const inst0 = mem0.instruments[0]!;
-    const inst1 = updateInstrumentParameter(inst0, 'P2', inst0.params.P2 === 64 ? 63 : 64);
+    // Edit 3: Instrument 5
+    const inst0 = mem0.instruments.find(instrument => instrument.bank === 'main' && instrument.number === 5)!;
+    const inst1 = updateInstrumentParameter(inst0, 'P45', inst0.params.P45 === 4 ? 3 : inst0.params.P45 + 1);
     expect(await controller.saveInstrument(inst1)).toBe(true);
     const img3 = Uint8Array.from(controller.snapshot.raw!);
 
@@ -153,23 +153,26 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(undoMenu.hidden).toBe(false);
     const undoItems = [...undoMenu.querySelectorAll<HTMLButtonElement>('.history-item')];
     expect(undoItems.map(item => item.textContent)).toEqual([
-      'Inst | Main 1',
-      'Setup | Setup 1',
-      'Master | Parameters',
+      'Instrument | Instrument 5 | Velocity map',
+      'Setup | Setup 1 | Attack velocity slider',
+      'Master Parameters | SysEx Unit ID',
     ]);
 
-    // Hovering 'Setup | Setup 1' (index 1) highlights both pending edits
+    // Hovering the Setup entry (index 1) highlights both pending edits
     undoItems[1]!.dispatchEvent(new MouseEvent('mouseenter'));
     expect(undoItems[0]!.dataset.highlighted).toBe('true');
     expect(undoItems[1]!.dataset.highlighted).toBe('true');
     expect(undoItems[2]!.dataset.highlighted).toBeUndefined();
 
-    // Clicking 'Setup | Setup 1' (index 1) undoes 2 steps -> back to img1
+    // Clicking the Setup entry (index 1) undoes 2 steps -> back to img1
     undoItems[1]!.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img1));
     expect(undoMenu.hidden).toBe(true);
-    expect(controller.snapshot.undoHistory).toEqual(['Master | Parameters']);
-    expect(controller.snapshot.redoHistory).toEqual(['Setup | Setup 1', 'Inst | Main 1']);
+    expect(controller.snapshot.undoHistory).toEqual(['Master Parameters | SysEx Unit ID']);
+    expect(controller.snapshot.redoHistory).toEqual([
+      'Setup | Setup 1 | Attack velocity slider',
+      'Instrument | Instrument 5 | Velocity map',
+    ]);
     expect(redoBtn.disabled).toBe(false);
     expect(redoToggle.disabled).toBe(false);
 
@@ -178,18 +181,18 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(redoMenu.hidden).toBe(false);
     const redoItems = [...redoMenu.querySelectorAll<HTMLButtonElement>('.history-item')];
     expect(redoItems.map(item => item.textContent)).toEqual([
-      'Setup | Setup 1',
-      'Inst | Main 1',
+      'Setup | Setup 1 | Attack velocity slider',
+      'Instrument | Instrument 5 | Velocity map',
     ]);
 
-    // Clicking 'Inst | Main 1' (index 1) redoes 2 steps -> back to img3
+    // Clicking the Instrument entry (index 1) redoes 2 steps -> back to img3
     redoItems[1]!.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img3));
     expect(redoMenu.hidden).toBe(true);
     expect(controller.snapshot.undoHistory).toEqual([
-      'Inst | Main 1',
-      'Setup | Setup 1',
-      'Master | Parameters',
+      'Instrument | Instrument 5 | Velocity map',
+      'Setup | Setup 1 | Attack velocity slider',
+      'Master Parameters | SysEx Unit ID',
     ]);
     expect(controller.snapshot.redoHistory).toEqual([]);
     expect(redoBtn.disabled).toBe(true);
@@ -198,7 +201,7 @@ describe('top-bar undo/redo history dropdown integration', () => {
     // Also verify single-step undo via left segment still works
     undoBtn.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img2));
-    expect(controller.snapshot.redoHistory).toEqual(['Inst | Main 1']);
+    expect(controller.snapshot.redoHistory).toEqual(['Instrument | Instrument 5 | Velocity map']);
 
     // And batch undo all the way to img0 updates Master UI input
     undoToggle.click();
@@ -258,10 +261,27 @@ describe('top-bar undo/redo history dropdown integration', () => {
         'Master | Bin banks',
         `List | Arp ${arpList.bank === 'aux' ? 'Aux' : 'Main'} ${arpList.number}`,
         `List | MIDI ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`,
-        `Inst | Aux ${auxInstrument.number}`,
-        'Setup | Setup 1',
-        'Master | Parameters',
+        `Instrument | Aux Instrument ${auxInstrument.number} | Program number`,
+        'Setup | Setup 1 | Left split point',
+        'Master Parameters | Receive Program Change mapping',
       ]);
+    controller.close();
+  });
+
+  it('lists multiple changed parameter names in schema order without values', async () => {
+    const controller = new CaptureController(new MockBoardTransport());
+    expect(controller.createNewEditorImage()).toBe(true);
+    const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0]!;
+    const changed = updateSetupParameter(
+      updateSetupParameter(setup, 'P10', setup.params.P10 === 10 ? 9 : setup.params.P10 + 1),
+      'P1',
+      setup.params.P1 === 36 ? 48 : 36,
+    );
+
+    expect(await controller.saveSetup(changed)).toBe(true);
+    expect(controller.snapshot.undoHistory).toEqual([
+      'Setup | Setup 1 | Left split point, Attack velocity slider',
+    ]);
     controller.close();
   });
 
@@ -285,11 +305,17 @@ describe('top-bar undo/redo history dropdown integration', () => {
 
     expect(await controller.undo(2)).toBe(true);
     expect(controller.snapshot.raw).toEqual(img0);
-    expect(controller.snapshot.redoHistory).toEqual(['Setup | Setup 1', 'Inst | Main 1']);
+    expect(controller.snapshot.redoHistory).toEqual([
+      'Setup | Setup 1 | Left split point',
+      'Instrument | Instrument 1 | Program number',
+    ]);
 
     expect(await controller.redo(2)).toBe(true);
     expect(controller.snapshot.raw).toEqual(img2);
-    expect(controller.snapshot.undoHistory).toEqual(['Inst | Main 1', 'Setup | Setup 1']);
+    expect(controller.snapshot.undoHistory).toEqual([
+      'Instrument | Instrument 1 | Program number',
+      'Setup | Setup 1 | Left split point',
+    ]);
     controller.close();
   }, 30000);
 });
