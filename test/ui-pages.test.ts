@@ -9,6 +9,9 @@ import { createListsPage } from '../src/ui/pages/lists';
 import type { ListsPage } from '../src/ui/pages/lists';
 import type { Page, PageContext } from '../src/ui/pages/context';
 import { firstUnreferencedInstrument } from '../src/ui/instrument-editor';
+import {
+  INSTRUMENTS_BROWSER_COLUMNS, LISTS_BROWSER_COLUMNS, SETUPS_BROWSER_COLUMNS,
+} from '../src/ui/browsers';
 import { createInstrumentsPage } from '../src/ui/pages/instruments';
 import { createMasterPage } from '../src/ui/pages/master';
 import { createMidiListsPage } from '../src/ui/pages/midi-lists';
@@ -412,5 +415,78 @@ describe('editor pages', () => {
     expect(p2.value).toBe('73');
     expect(page.isDirty()).toBe(true);
     controller.close();
+  }, 20000);
+});
+
+describe('memory browsers', () => {
+  beforeEach(() => localStorage.clear());
+
+  const openDialog = (root: Element): HTMLDialogElement => {
+    const dialog = root.querySelector<HTMLDialogElement>('dialog.browser-dialog')!;
+    expect(dialog).not.toBeNull();
+    return dialog;
+  };
+
+  it('opens the Setups browser as a read-only table of all stored setups', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    expect(byText(root, 'Setups browser').disabled).toBe(false);
+    byText(root, 'Setups browser').click();
+    const dialog = openDialog(root);
+    expect(dialog.open).toBe(true);
+    expect([...dialog.querySelectorAll('thead th')].map(th => th.textContent))
+      .toEqual([...SETUPS_BROWSER_COLUMNS]);
+    expect(dialog.querySelector('table')!.getAttribute('data-fixed-columns')).toBe('1');
+    expect(dialog.querySelectorAll('tbody tr')).toHaveLength(99);
+    controller.close();
+  }, 20000);
+
+  it('opens the Instruments browser as a read-only table of all stored instruments', async () => {
+    const { controller, root } = await open(createInstrumentsPage);
+    expect(byText(root, 'Instruments browser').disabled).toBe(false);
+    byText(root, 'Instruments browser').click();
+    const dialog = openDialog(root);
+    expect(dialog.open).toBe(true);
+    expect([...dialog.querySelectorAll('thead th')].map(th => th.textContent))
+      .toEqual([...INSTRUMENTS_BROWSER_COLUMNS]);
+    expect(dialog.querySelector('table')!.getAttribute('data-fixed-columns')).toBe('2');
+    expect(dialog.querySelectorAll('tbody tr')).toHaveLength(178);
+    controller.close();
+  }, 20000);
+
+  it('opens the Lists browser as a read-only table of all stored lists', async () => {
+    const { controller, root } = await open(createListsPage);
+    expect(byText(root, 'Lists browser').disabled).toBe(false);
+    byText(root, 'Lists browser').click();
+    const dialog = openDialog(root);
+    expect(dialog.open).toBe(true);
+    expect([...dialog.querySelectorAll('thead th')].map(th => th.textContent))
+      .toEqual([...LISTS_BROWSER_COLUMNS]);
+    expect(dialog.querySelector('table')!.getAttribute('data-fixed-columns')).toBe('2');
+    expect(dialog.querySelectorAll('tbody tr')).toHaveLength(20);
+    controller.close();
+  }, 20000);
+
+  const openWithoutMemory = async (create: (ctx: PageContext) => Page) => {
+    const controller = new CaptureController(
+      new MockBoardTransport({ allowWrites: true, region: createDemoImage() }), { isMock: true });
+    await controller.connect();
+    const page = create({ controller, confirm: async () => true, dirtyChanged: () => {} });
+    return { controller, root: page.element };
+  };
+
+  it('disables the browser button when no unit memory has been read', async () => {
+    const { controller, root } = await openWithoutMemory(createSetupsPage);
+    expect(byText(root, 'Setups browser').disabled).toBe(true);
+    byText(root, 'Setups browser').click();
+    expect(openDialog(root).open).toBe(false);
+    controller.close();
+
+    const instruments = await openWithoutMemory(createInstrumentsPage);
+    expect(byText(instruments.root, 'Instruments browser').disabled).toBe(true);
+    instruments.controller.close();
+
+    const lists = await openWithoutMemory(createListsPage);
+    expect(byText(lists.root, 'Lists browser').disabled).toBe(true);
+    lists.controller.close();
   }, 20000);
 });
