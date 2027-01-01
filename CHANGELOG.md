@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Highlight the lower split point key as part of the lower region, so a lower
+  split of A0 highlights A0 (#138).
+- Refine the Setups page: fixed-rate tempo has no slider, performance slider
+  entry boxes keep their size, and the Items card shows its add controls and
+  shorter instructions at the top (#133).
 - Add read-only browser dialogs that list every stored Setup with its
   instrument slots, split ranges and arpeggiator settings (#126), every
   stored Instrument with its channel, regions and control destinations

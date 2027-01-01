@@ -446,8 +446,18 @@
 
   .slider {
     flex: 1;
+    min-width: 0;
     accent-color: var(--accent-primary);
     cursor: pointer;
+  }
+
+  /* The data-entry box and slider stay put while the readout text changes. */
+  .field-control .input[type='number'] {
+    flex: none;
+  }
+
+  .slider ~ .readout {
+    min-width: var(--readout-width);
   }
 
   /* Toggle switch: knob position and the text both show state */

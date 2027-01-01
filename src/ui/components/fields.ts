@@ -135,10 +135,10 @@ export function tempoField(descriptor: Descriptor, prefix: string, onChange: (va
     choices(frontPanel.min, frontPanel.max), onChange);
   const cpb = selectField(`${prefix}-tempo-cpb`, external.label,
     choices(external.min, external.max), onChange);
-  const bpm = sliderField(`${prefix}-tempo-bpm`, fixed.label, fixed.min, fixed.max, value => {
+  const bpm = numericField(`${prefix}-tempo-bpm`, fixed.label, fixed.min, fixed.max, value => {
     tap.reset();
     onChange(snap(value));
-  });
+  }, { slider: false });
   (bpm.element.querySelector('.field-control') as HTMLElement | null)?.append(tap.button);
 
   const element = h('fieldset', { class: 'field-group' }, source.element, front.element, cpb.element, bpm.element);
