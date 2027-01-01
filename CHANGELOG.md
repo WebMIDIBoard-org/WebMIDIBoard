@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Condense the Bin banks editor into a narrow card that shows one bank at a
+  time and marks unsaved bins and banks.
 - Match piano-roll insertion markers to note yellow, open the velocity editor
   immediately on a single click, allow quick second-press note deletion from
   the velocity text box, and keep slider colors fixed.
