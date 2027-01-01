@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Match piano-roll insertion markers to note yellow, open the velocity editor
+  immediately on a single click, allow quick second-press note deletion from
+  the velocity text box, and keep slider colors fixed.
 - Polish the Undo/Redo split buttons with a subtle delimiter and keep the
   cumulative history preview responsive as the pointer moves (#143).
 - Compact the split keyboard and piano-roll columns, position split-point inputs beside their labels,

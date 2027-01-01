@@ -128,11 +128,13 @@ discards unsaved edits.
 
 The Lists page switches between MIDI Lists, edited as a byte and value table,
 and Arpeggiator Note Lists, edited on a piano roll with a pop-up slot editor.
-Click an empty cell to add a note, click a note to set its velocity, and
-double-click a note to delete it. Hovering previews placement without a note
-name; column edges show a solid gold insertion marker and shift later notes.
-The grid retains its original 40-pixel columns, and note labels switch to white
-for the darkest velocity shades.
+Click an empty cell to add a note. Click a note to open its velocity editor
+immediately; a second press on the velocity text box within 400 ms deletes the
+note. The slider keeps a blue filled section and grey-green remainder, including
+on hover and press. Hovering previews placement without a note name; column
+edges show a solid yellow insertion marker and shift later notes. The grid
+retains its original 40-pixel columns, and note labels switch to white for the
+darkest velocity shades.
 The Setups page shows the keyboard splits on a compact 88-key display with a
 draggable handle for each split point; white-key note labels sit below the
 black keys for readability. Split points accept MIDI numbers or note names such

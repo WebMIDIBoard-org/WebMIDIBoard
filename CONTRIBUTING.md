@@ -73,7 +73,8 @@ Setup item changes, pending-write Refresh protection, list replacement
 confirmations, stale Master/bin drafts and failure status tones.
 Piano-roll tests cover 40-pixel columns, pointer and mouse hover previews,
 opaque edge insertion markers, velocity-label contrast, keyboard focus without
-a full-row outline, click-to-velocity and double-click deletion without hardware.
+a full-row outline, immediate click-to-velocity editing and deletion on a quick
+second press in the velocity input, without hardware.
 Backup format tests cover raw binary, SysEx and versioned JSON round trips,
 including malformed, truncated, checksum-invalid and unsupported v2 input.
 Import/export tests cover record-addressed SysEx, destination remapping,
