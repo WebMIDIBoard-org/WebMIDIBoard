@@ -129,8 +129,9 @@ discards unsaved edits.
 The Lists page switches between MIDI Lists, edited as a byte and value table,
 and Arpeggiator Note Lists, edited on a piano roll with a pop-up slot editor.
 Click an empty cell to add a note, click a note to set its velocity, and
-double-click a note to delete it. Hovering previews the note; column edges
-insert a note and shift later notes.
+double-click a note to delete it. Hovering previews placement without a note
+name; column edges show an insertion marker and shift later notes. Note labels
+switch to white for the darkest velocity shades.
 The Setups page shows the keyboard splits on a compact 88-key display with a
 draggable handle for each split point. Split points accept MIDI numbers or note
 names such as `60`, `C4`, or `Db4`.
