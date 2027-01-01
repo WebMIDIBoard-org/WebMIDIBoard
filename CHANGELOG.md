@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Display Instrument Program number 0 as "None" and accept "0" or "None" as
+  input for the same stored numeric value (#146).
 - Refine the Lists editor: move the type selector below the title, add piano-roll
   hover previews and edge insertion, clarify velocity interactions, and update
   the Arp note sequence layout and velocity colors (#135).
