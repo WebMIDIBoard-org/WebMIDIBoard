@@ -76,7 +76,7 @@
     text-overflow: ellipsis;
   }
 
-  /* Status shapes: ring = idle, half = loading, disc = ready, square = error */
+  /* Status shapes: ring = idle, half = loading, disc = ready, diamond = offline, square = error */
   .status[data-state='loading'] .status-dot {
     border-color: var(--status-warning);
     background: linear-gradient(90deg, var(--status-warning) 50%, transparent 50%);
@@ -85,6 +85,12 @@
   .status[data-state='ready'] .status-dot {
     border-color: var(--status-success);
     background: var(--status-success);
+  }
+
+  .status[data-state='offline'] .status-dot {
+    border-color: var(--accent-primary);
+    border-radius: 0;
+    transform: rotate(45deg);
   }
 
   .status[data-state='error'] .status-dot {

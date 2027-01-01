@@ -4,6 +4,7 @@ import {
   isShellConnected,
   isShellSessionActive,
   shellConnectionStatus,
+  shellIndicatorState,
   shellNavigationGuard,
   shellRouteFromHash,
   legacyListMode,
@@ -61,6 +62,8 @@ describe('UI shell navigation', () => {
     expect(shellConnectionStatus('ready', 0x10, false)).toContain('SysEx ID: 16');
     expect(shellConnectionStatus('ready', 0x10, true)).toContain('locked');
     expect(shellConnectionStatus('idle', null, false)).toContain('Not connected');
+    expect(shellConnectionStatus('idle', null, false, true)).toBe('Offline memory image');
+    expect(shellIndicatorState('idle', false, true)).toBe('offline');
   });
 
   it('blocks navigation for busy operations or unsaved drafts', () => {

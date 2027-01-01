@@ -30,7 +30,7 @@ async function open(
   await controller.connect();
   await controller.readAll();
   const confirmFn: PageContext['confirm'] = typeof confirm === 'boolean' ? async () => confirm : confirm;
-  const page = create({ controller, confirm: confirmFn, dirtyChanged: () => {} });
+  const page = create({ controller, confirm: confirmFn, clearDrafts: () => {}, dirtyChanged: () => {} });
   return { controller, page, root: page.element };
 }
 
@@ -361,7 +361,7 @@ describe('editor pages', () => {
     byText(root, 'Create empty MIDI list in this slot').click();
     await vi.waitFor(() => expect(decodeDeviceMemory(controller.snapshot.raw!).lists[0].kind).toBe('midi'));
 
-    const arpRoot = createArpListsPage({ controller, confirm, dirtyChanged: () => {} }).element;
+    const arpRoot = createArpListsPage({ controller, confirm, clearDrafts: () => {}, dirtyChanged: () => {} }).element;
     confirm.mockResolvedValue(false);
     byText(arpRoot, 'Create empty note list in this slot').click();
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
@@ -752,7 +752,7 @@ describe('memory browsers', () => {
     const controller = new CaptureController(
       new MockBoardTransport({ allowWrites: true, region: createDemoImage() }), { isMock: true });
     await controller.connect();
-    const page = create({ controller, confirm: async () => true, dirtyChanged: () => {} });
+    const page = create({ controller, confirm: async () => true, clearDrafts: () => {}, dirtyChanged: () => {} });
     return { controller, root: page.element };
   };
 

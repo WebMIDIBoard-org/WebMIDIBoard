@@ -47,7 +47,7 @@ function triggerDownload(file: { name: string; mime: string; data: Uint8Array | 
   URL.revokeObjectURL(url);
 }
 
-export function createBackupPage(controller: CaptureController): HTMLElement {
+export function createBackupPage(controller: CaptureController, clearDrafts: () => void = () => {}): HTMLElement {
   const section = document.createElement('section');
   section.className = 'legacy';
 
@@ -60,11 +60,6 @@ export function createBackupPage(controller: CaptureController): HTMLElement {
   importButton.textContent = 'Import';
   const openEditorButton = document.createElement('button');
   openEditorButton.textContent = 'Open imported image in editor';
-  const createEditorButton = document.createElement('button');
-  createEditorButton.textContent = 'Create new memory image';
-  const closeEditorButton = document.createElement('button');
-  closeEditorButton.textContent = 'Close offline image';
-  closeEditorButton.hidden = true;
   const setRestoreTargetButton = document.createElement('button');
   setRestoreTargetButton.textContent = 'Use current editor image for restore';
   const editorImageStatus = document.createElement('p');
@@ -125,10 +120,7 @@ export function createBackupPage(controller: CaptureController): HTMLElement {
       lastTarget = snapshot.restoreTarget;
       lastPreRestoreReady = snapshot.preRestoreReady;
     }
-    openEditorButton.disabled = snapshot.busy || snapshot.restoreTarget === null;
-    createEditorButton.disabled = snapshot.busy;
-    closeEditorButton.hidden = snapshot.workspaceMode !== 'offline';
-    closeEditorButton.disabled = snapshot.busy;
+    openEditorButton.disabled = snapshot.busy || snapshot.restoreTarget === null || snapshot.hasPendingChanges;
     setRestoreTargetButton.hidden = snapshot.workspaceMode !== 'offline';
     setRestoreTargetButton.disabled = snapshot.busy || snapshot.raw === null;
     editorImageStatus.textContent = snapshot.workspaceMode === 'offline'
@@ -183,7 +175,12 @@ export function createBackupPage(controller: CaptureController): HTMLElement {
     const snapshot = controller.snapshot;
     const image = snapshot.restoreTarget;
     if (!image) return;
+    if (snapshot.hasPendingChanges) {
+      status.textContent = 'Write or discard staged device changes before opening an offline image.';
+      return;
+    }
     if (!window.confirm('Opening an image discards unsaved editor drafts and any unexported offline changes. Continue?')) return;
+    clearDrafts();
     if (snapshot.workspaceMode === 'offline' && !controller.closeEditorImage(true)) {
       status.textContent = controller.snapshot.error ?? 'Could not close the current offline image.';
       return;
@@ -196,31 +193,6 @@ export function createBackupPage(controller: CaptureController): HTMLElement {
       }
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'Could not open the imported image in the editor.';
-    }
-  });
-  createEditorButton.addEventListener('click', () => {
-    if (!window.confirm('Creating a new image discards unsaved editor drafts and any unexported offline changes. Continue?')) return;
-    if (controller.snapshot.workspaceMode === 'offline' && !controller.closeEditorImage(true)) {
-      status.textContent = controller.snapshot.error ?? 'Could not close the current offline image.';
-      return;
-    }
-    try {
-      if (controller.createNewEditorImage()) {
-        status.textContent = 'New starter memory image created for offline editing. Device memory was not changed.';
-      } else {
-        status.textContent = controller.snapshot.error ?? 'Could not create a new memory image.';
-      }
-    } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'Could not create a new memory image.';
-    }
-  });
-  closeEditorButton.addEventListener('click', () => {
-    const snapshot = controller.snapshot;
-    if (!window.confirm('Close the offline image and discard any editor drafts or changes not exported?')) return;
-    if (controller.closeEditorImage(true)) {
-      status.textContent = 'Offline image closed.';
-    } else if (controller.snapshot.error) {
-      status.textContent = controller.snapshot.error;
     }
   });
   setRestoreTargetButton.addEventListener('click', () => {
@@ -300,7 +272,7 @@ export function createBackupPage(controller: CaptureController): HTMLElement {
     heading('Saved image'),
     group(labelFor('File', 'restore-import'), importInput, importButton),
     heading('Offline editing'),
-    group(openEditorButton, createEditorButton, closeEditorButton, setRestoreTargetButton),
+    group(openEditorButton, setRestoreTargetButton),
     editorImageStatus,
     heading('Back up'),
     group(deviceExportButton, importedExportButton, refreshButton),

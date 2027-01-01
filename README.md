@@ -25,7 +25,10 @@ same MIDI path. The app remembers the unit ID with the port choices for this
 site. Because `$00` is the wildcard, a board configured as `$00` cannot be
 uniquely targeted; assign it a nonzero ID to distinguish it from other units.
 The header stays on **Connect** while the app is requesting access or probing;
-it shows **Disconnect** only after a MIDIBoard confirms its connection.
+it shows **Disconnect** after a MIDIBoard confirms its connection. When an
+offline image is open, the status reads **Offline memory image** and
+**Disconnect** closes that image. If a MIDIBoard was already connected, that
+connection remains active.
 
 You can leave the unit's physical **Memory Protect** switch ON for read-only use; it does not stop the app from reading the unit.
 
@@ -58,8 +61,9 @@ pre-restore backup and restore target; live hardware writes remain separate
 from automated mock/fake tests.
 
 To edit without a connected MIDIBoard, import a saved `.bin`, `.syx` or `.json`
-image and choose **Open imported image in editor**, or choose **Create new
-memory image** for a starter template. The template gives every Setup a
+image and choose **Open imported image in editor**. To create a starter template,
+open the **Connect** dropdown and choose **Create new memory image**. The
+template gives every Setup a
 reference to Main Instrument 1 and starts all list slots as empty MIDI lists;
 offline list editors can create Arpeggiator Note Lists in other slots. Offline
 saves and undo/redo change only the in-memory editor image. Export the current
