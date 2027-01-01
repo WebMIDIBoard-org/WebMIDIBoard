@@ -13,65 +13,80 @@ export interface BrowserTableData {
   readonly rows: readonly (readonly string[])[];
 }
 
+/** Minimum column widths; the sizes are defined in components.css. */
+export type BrowserColumnWidth = 'xs' | 's' | 'm' | 'l' | 'xl' | '2xl' | '3xl';
+
 export const SETUPS_BROWSER_COLUMNS: readonly string[] = [
-  'Setup Number',
-  'Instrument 1',
-  'Instrument 2',
-  'Instrument 3',
-  'Instrument 4',
-  'Instrument 5',
-  'Instrument 6',
-  'Instrument 7',
-  'Instrument 8',
-  'Lower Split Range',
-  'Middle Split Range',
-  'Upper Split Range',
+  'Num',
+  'Inst 1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  'Lower Split',
+  'Middle Split',
+  'Upper Split',
   'Arp Play Order',
   'Arp Tempo Source',
   'Arp Note Duration',
 ];
 
 export const INSTRUMENTS_BROWSER_COLUMNS: readonly string[] = [
-  'Instrument Number',
-  'Main/Aux',
-  'MIDI Channel',
-  'Program Number',
+  'Num',
+  'Bank',
+  'Channel',
+  'Program',
   'Transpose',
-  'Lower Region Active',
-  'Middle Region Active',
-  'Upper Region Active',
+  'Lower Active',
+  'Middle Active',
+  'Upper Active',
   'Velocity Option',
   'Velocity Map',
   'Poly Pressure',
-  'Mono Pressure Destination',
-  'Left Wheel Destination',
-  'Right Wheel Destination',
-  'Slider A Destination',
-  'Slider B Destination',
-  'Control Pedal 1 Destination',
-  'Control Pedal 2 Destination',
+  'Mono Pressure Dest',
+  'Left Wheel Dest',
+  'Right Wheel Dest',
+  'Slider A Dest',
+  'Slider B Dest',
+  'Control Pedal 1 Dest',
+  'Control Pedal 2 Dest',
   'Button 1 Mode',
-  'Button 1 Destination',
+  'Button 1 Dest',
   'Button 2 Mode',
-  'Button 2 Destination',
+  'Button 2 Dest',
   'Button 3 Mode',
-  'Button 3 Destination',
+  'Button 3 Dest',
   'Button 4 Mode',
-  'Button 4 Destination',
+  'Button 4 Dest',
   'Right Pedal Mode',
-  'Right Pedal Destination',
+  'Right Pedal Dest',
   'Left Pedal Mode',
-  'Left Pedal Destination',
+  'Left Pedal Dest',
 ];
 
 export const LISTS_BROWSER_COLUMNS: readonly string[] = [
-  'List Number',
-  'Main/Aux',
-  'List Type',
+  'Num',
+  'Bank',
+  'Type',
   'Byte Count',
   'Channel Modifier',
   'Note List Length',
 ];
+
+export const SETUPS_BROWSER_WIDTHS: readonly BrowserColumnWidth[] = [
+  'xs', 's', 's', 's', 's', 's', 's', 's', 's', 'l', 'l', 'l', '3xl', '2xl', 'xl',
+];
+
+export const INSTRUMENTS_BROWSER_WIDTHS: readonly BrowserColumnWidth[] = [
+  'xs', 'xs', 'm', 'm', 'l', 'l', 'l', 'l', '3xl', '2xl', 'l',
+  '3xl', '3xl', '3xl', '3xl', '3xl', '3xl', '3xl',
+  'xl', '3xl', 'xl', '3xl', 'xl', '3xl', 'xl', '3xl', 'xl', '3xl', 'xl', '3xl',
+];
+
+export const LISTS_BROWSER_WIDTHS: readonly BrowserColumnWidth[] = ['xs', 'xs', 'l', 'l', 'xl', 'xl'];
 
 export function formatSetupItemSlot(item: SetupItem | null): string {
   if (!item) return '—';

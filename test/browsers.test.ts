@@ -3,7 +3,9 @@ import type { ArpNoteList, Bank, DeviceMemory, Instrument, MidiList, Setup, Setu
 import {
   buildInstrumentsBrowserRows, buildListsBrowserRows, buildSetupsBrowserRows,
   formatSetupItemSlot, formatSetupSplitRange, formatSetupTempoSource,
-  INSTRUMENTS_BROWSER_COLUMNS, LISTS_BROWSER_COLUMNS, SETUPS_BROWSER_COLUMNS,
+  INSTRUMENTS_BROWSER_COLUMNS, INSTRUMENTS_BROWSER_WIDTHS,
+  LISTS_BROWSER_COLUMNS, LISTS_BROWSER_WIDTHS,
+  SETUPS_BROWSER_COLUMNS, SETUPS_BROWSER_WIDTHS,
 } from '../src/ui/browsers';
 
 type SetupParams = Setup['params'];
@@ -259,9 +261,28 @@ describe('buildListsBrowserRows', () => {
 });
 
 describe('browser column layouts', () => {
-  it('matches the requested widths', () => {
-    expect(SETUPS_BROWSER_COLUMNS).toHaveLength(15);
-    expect(INSTRUMENTS_BROWSER_COLUMNS).toHaveLength(30);
-    expect(LISTS_BROWSER_COLUMNS).toHaveLength(6);
+  it('uses the requested Setup and Instrument headings', () => {
+    expect(SETUPS_BROWSER_COLUMNS).toEqual([
+      'Num', 'Inst 1', '2', '3', '4', '5', '6', '7', '8',
+      'Lower Split', 'Middle Split', 'Upper Split',
+      'Arp Play Order', 'Arp Tempo Source', 'Arp Note Duration',
+    ]);
+    expect(INSTRUMENTS_BROWSER_COLUMNS).toEqual([
+      'Num', 'Bank', 'Channel', 'Program', 'Transpose', 'Lower Active', 'Middle Active', 'Upper Active',
+      'Velocity Option', 'Velocity Map', 'Poly Pressure', 'Mono Pressure Dest', 'Left Wheel Dest',
+      'Right Wheel Dest', 'Slider A Dest', 'Slider B Dest', 'Control Pedal 1 Dest', 'Control Pedal 2 Dest',
+      'Button 1 Mode', 'Button 1 Dest', 'Button 2 Mode', 'Button 2 Dest', 'Button 3 Mode', 'Button 3 Dest',
+      'Button 4 Mode', 'Button 4 Dest', 'Right Pedal Mode', 'Right Pedal Dest', 'Left Pedal Mode', 'Left Pedal Dest',
+    ]);
+    expect(LISTS_BROWSER_COLUMNS).toEqual([
+      'Num', 'Bank', 'Type', 'Byte Count', 'Channel Modifier', 'Note List Length',
+    ]);
+  });
+
+  it('gives every column a width', () => {
+    expect(SETUPS_BROWSER_WIDTHS).toHaveLength(SETUPS_BROWSER_COLUMNS.length);
+    expect(INSTRUMENTS_BROWSER_WIDTHS).toHaveLength(INSTRUMENTS_BROWSER_COLUMNS.length);
+    expect(LISTS_BROWSER_WIDTHS).toHaveLength(LISTS_BROWSER_COLUMNS.length);
+    expect(LISTS_BROWSER_WIDTHS.slice(0, 3)).toEqual(['xs', 'xs', 'l']);
   });
 });

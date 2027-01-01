@@ -9,7 +9,8 @@ import { INSTRUMENT_LABELS } from '../components/labels';
 import { affectedInstrumentSetups, buildInstrumentPickerOptions, firstUnreferencedInstrument,
   instrumentDraftKey, instrumentParameterErrors, updateInstrumentParameter } from '../instrument-editor';
 import { memoryView, savedText } from './context';
-import { buildInstrumentsBrowserRows, INSTRUMENTS_BROWSER_COLUMNS } from '../browsers';
+import { buildInstrumentsBrowserRows, INSTRUMENTS_BROWSER_COLUMNS,
+  INSTRUMENTS_BROWSER_WIDTHS } from '../browsers';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 
@@ -61,6 +62,7 @@ export function createInstrumentsPage(ctx: PageContext): Page {
   const saveNew = button('Save as new number', () => void onSaveNew());
   const saveOver = button('Save Instrument', () => void onSaveOver(), 'primary');
   const browser = createBrowserDialog('Instruments browser', INSTRUMENTS_BROWSER_COLUMNS, {
+    widths: INSTRUMENTS_BROWSER_WIDTHS,
     fixedColumns: 2,
     selectLabel: row => `Select Instrument ${row[1]} ${row[0]}`,
     onSelect: row => {

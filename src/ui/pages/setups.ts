@@ -11,7 +11,8 @@ import { openArpPreview } from '../piano-roll/dialogs';
 import { addSetupItem, buildSetupSlotViews, deleteSetupItem, setupParameterErrors,
   splitPreview, updateSetupParameter } from '../setup-editor';
 import { memoryView, savedText } from './context';
-import { buildSetupsBrowserRows, SETUPS_BROWSER_COLUMNS } from '../browsers';
+import { buildSetupsBrowserRows, SETUPS_BROWSER_COLUMNS,
+  SETUPS_BROWSER_WIDTHS } from '../browsers';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 import { moveSetupItem } from './setup-order';
@@ -114,6 +115,7 @@ export function createSetupsPage(ctx: PageContext): Page {
 
   const save = button('Save Setup', () => void onSave(), 'primary');
   const browser = createBrowserDialog('Setups browser', SETUPS_BROWSER_COLUMNS, {
+    widths: SETUPS_BROWSER_WIDTHS,
     selectLabel: row => `Select Setup ${row[0]}`,
     onSelect: row => {
       number = Number(row[0]);
