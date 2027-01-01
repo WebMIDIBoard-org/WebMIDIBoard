@@ -7,16 +7,17 @@ import { noteName } from './labels';
 export const KEY_LOW = 21; // A0
 export const KEY_HIGH = 108; // C8
 /** Horizontal pitch spacing in the compact split keyboard. */
-export const SEMITONE = 9;
+export const SEMITONE = 10;
 export const WHITE_LENGTH = 36;
 export const BLACK_LENGTH = 24;
 /** Room at each end for a handle's name tag. */
-export const PAD = 58;
+export const PAD = 62;
 
 const BAND = 5; // range marker above the keys
 const TAG_WIDTH = 54;
 const TAG_HEIGHT = 16;
 const KEYS_BOTTOM = BAND + WHITE_LENGTH;
+const WHITE_LABEL_BOTTOM_GAP = 4;
 const RAIL_Y = KEYS_BOTTOM + 12;
 const HEIGHT = RAIL_Y + TAG_HEIGHT / 2 + 2;
 const WIDTH = PAD * 2 + (KEY_HIGH - KEY_LOW + 1) * SEMITONE;
@@ -71,7 +72,8 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
     const label = black
       ? s('text', { class: 'split-key-name', x: centre, y: BAND + BLACK_LENGTH - 4,
         transform: `rotate(-90 ${centre} ${BAND + BLACK_LENGTH - 4})` }, noteName(midi))
-      : s('text', { class: 'split-key-name', x: centre, y: KEYS_BOTTOM - 8, 'text-anchor': 'middle' }, noteName(midi));
+      : s('text', { class: 'split-key-name', x: centre, y: KEYS_BOTTOM - WHITE_LABEL_BOTTOM_GAP,
+        'text-anchor': 'middle' }, noteName(midi));
     const key = s('g', { class: 'split-key', 'data-midi': midi, 'data-color': black ? 'black' : 'white' },
       s('rect', { x, y: BAND, width, height: black ? BLACK_LENGTH : WHITE_LENGTH }), label);
     keys.set(midi, key);

@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   cumulative history preview responsive as the pointer moves (#143).
 - Compact the split keyboard and piano-roll columns, position split-point inputs beside their labels,
   and accept MIDI numbers or note names for split points (#144).
+- Slightly enlarge the split keyboard and move white-key labels clear of black
+  keys (#144 follow-up).
 - Fix Arp note sequence hover feedback, make insertion-edge markers visible,
   remove the unused C4 row outline and hover note name, and improve note-label
   contrast for darker velocity shades (#145).
