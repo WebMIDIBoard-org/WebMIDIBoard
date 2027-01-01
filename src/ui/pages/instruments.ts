@@ -2,7 +2,7 @@ import type { Bank, Instrument } from '../../model/models';
 import { findDescriptor } from '../../schema/descriptor';
 import { INSTRUMENT_DESCRIPTORS } from '../../schema/instrument-b';
 import { createBrowserDialog } from '../components/browser-dialog';
-import { button, createModule, h, selectBox } from '../components/dom';
+import { button, createModule, selectBox } from '../components/dom';
 import { paramField } from '../components/fields';
 import type { Field } from '../components/fields';
 import { INSTRUMENT_LABELS } from '../components/labels';
@@ -52,9 +52,6 @@ export function createInstrumentsPage(ctx: PageContext): Page {
         field.set(view.draft.params[id as keyof Instrument['params']]);
         field.setDisabled(view.busy);
       }
-      const used = affectedInstrumentSetups(view.memory, bank, number);
-      usage.textContent = used.length ? `Used by Setups ${used.join(', ')}.` : 'Not used by any Setup.';
-      usage.title = usage.textContent;
       const valid = instrumentParameterErrors(view.draft).length === 0;
       saveNew.disabled = !view.writable || !valid;
       saveOver.disabled = !view.writable || !valid || !view.dirty;
@@ -71,16 +68,12 @@ export function createInstrumentsPage(ctx: PageContext): Page {
   page.frame.actions.append(bankSelect, numberSelect, browseButton, page.reload, page.discard, saveNew, saveOver);
   page.frame.element.append(browser.element);
 
-  const usage = h('p', { class: 'hint' });
-  page.frame.message.after(usage);
-
   for (const spec of MODULES) {
     const module = createModule(spec.title);
     for (const id of spec.ids) {
       const field = paramField(findDescriptor(INSTRUMENT_DESCRIPTORS, id), 'instrument',
         value => page.edit(draft => updateInstrumentParameter(draft, id, value)), {
           labels: INSTRUMENT_LABELS[id],
-          format: id === 'P2' ? v => v === 0 ? 'None' : '' : undefined,
         });
       fields.set(id, field);
       module.body.append(field.element);
