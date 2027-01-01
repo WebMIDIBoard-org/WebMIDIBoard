@@ -153,23 +153,23 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(undoMenu.hidden).toBe(false);
     const undoItems = [...undoMenu.querySelectorAll<HTMLButtonElement>('.history-item')];
     expect(undoItems.map(item => item.textContent)).toEqual([
-      'Instrument 1',
-      'Setup 1',
-      'Master Parameters',
+      'Inst | Main 1',
+      'Setup | Setup 1',
+      'Master | Parameters',
     ]);
 
-    // Hovering 'Setup 1' (index 1) highlights Instrument 1 and Setup 1
+    // Hovering 'Setup | Setup 1' (index 1) highlights both pending edits
     undoItems[1]!.dispatchEvent(new MouseEvent('mouseenter'));
     expect(undoItems[0]!.dataset.highlighted).toBe('true');
     expect(undoItems[1]!.dataset.highlighted).toBe('true');
     expect(undoItems[2]!.dataset.highlighted).toBeUndefined();
 
-    // Clicking 'Setup 1' (index 1) undoes 2 steps -> back to img1
+    // Clicking 'Setup | Setup 1' (index 1) undoes 2 steps -> back to img1
     undoItems[1]!.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img1));
     expect(undoMenu.hidden).toBe(true);
-    expect(controller.snapshot.undoHistory).toEqual(['Master Parameters']);
-    expect(controller.snapshot.redoHistory).toEqual(['Setup 1', 'Instrument 1']);
+    expect(controller.snapshot.undoHistory).toEqual(['Master | Parameters']);
+    expect(controller.snapshot.redoHistory).toEqual(['Setup | Setup 1', 'Inst | Main 1']);
     expect(redoBtn.disabled).toBe(false);
     expect(redoToggle.disabled).toBe(false);
 
@@ -178,18 +178,18 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(redoMenu.hidden).toBe(false);
     const redoItems = [...redoMenu.querySelectorAll<HTMLButtonElement>('.history-item')];
     expect(redoItems.map(item => item.textContent)).toEqual([
-      'Setup 1',
-      'Instrument 1',
+      'Setup | Setup 1',
+      'Inst | Main 1',
     ]);
 
-    // Clicking 'Instrument 1' (index 1) redoes 2 steps -> back to img3
+    // Clicking 'Inst | Main 1' (index 1) redoes 2 steps -> back to img3
     redoItems[1]!.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img3));
     expect(redoMenu.hidden).toBe(true);
     expect(controller.snapshot.undoHistory).toEqual([
-      'Instrument 1',
-      'Setup 1',
-      'Master Parameters',
+      'Inst | Main 1',
+      'Setup | Setup 1',
+      'Master | Parameters',
     ]);
     expect(controller.snapshot.redoHistory).toEqual([]);
     expect(redoBtn.disabled).toBe(true);
@@ -198,7 +198,7 @@ describe('top-bar undo/redo history dropdown integration', () => {
     // Also verify single-step undo via left segment still works
     undoBtn.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img2));
-    expect(controller.snapshot.redoHistory).toEqual(['Instrument 1']);
+    expect(controller.snapshot.redoHistory).toEqual(['Inst | Main 1']);
 
     // And batch undo all the way to img0 updates Master UI input
     undoToggle.click();
@@ -209,6 +209,59 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(undoBtn.disabled).toBe(true);
     expect(undoToggle.disabled).toBe(true);
 
+    controller.close();
+  });
+
+  it('labels dropdown entries with the category and action for each record type', async () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+    expect(controller.openEditorImage(createDemoImage(), 'demo.bin')).toBe(true);
+
+    const memory = decodeDeviceMemory(controller.snapshot.raw!);
+    const master = {
+      ...memory.master,
+      params: { ...memory.master.params, MP1: memory.master.params.MP1 === 0 ? 1 : 0 },
+    };
+    const setup = updateSetupParameter(memory.setups[0]!, 'P1',
+      memory.setups[0]!.params.P1 === 36 ? 48 : 36);
+    const auxInstrument = memory.instruments.find(candidate => candidate.bank === 'aux')!;
+    const instrument = updateInstrumentParameter(auxInstrument, 'P2',
+      auxInstrument.params.P2 === 64 ? 63 : 64);
+    const list = memory.lists.find(candidate => candidate.kind === 'midi')!;
+    const midiList = {
+      ...list,
+      params: { ...list.params, P1: list.params.P1 === 28 ? 27 : list.params.P1 + 1 },
+    };
+    const arpList = memory.lists.find(candidate => candidate.kind === 'arp')!;
+    const changedArpList = {
+      ...arpList,
+      params: { ...arpList.params, P19: arpList.params.P19 === 255 ? 254 : arpList.params.P19 + 1 },
+    };
+    const changedBinBanks = memory.binBanks.map((bank, index) => index === 0
+      ? { ...bank, setups: bank.setups.map((setup, slot) => slot === 0 ? (setup === 1 ? 2 : 1) : setup) }
+      : bank);
+
+    expect(await controller.saveMaster(master)).toBe(true);
+    expect(await controller.saveSetup(setup)).toBe(true);
+    expect(await controller.saveInstrument(instrument)).toBe(true);
+    expect(await controller.saveMidiList(midiList)).toBe(true);
+    expect(await controller.saveArpList(changedArpList)).toBe(true);
+    expect(await controller.saveBinBanks(changedBinBanks)).toBe(true);
+
+    document.querySelector<HTMLButtonElement>('#undo-history-toggle')!.click();
+    const menu = document.querySelector<HTMLElement>('#undo-history-menu')!;
+    expect([...menu.querySelectorAll<HTMLButtonElement>('.history-item')].map(item => item.textContent))
+      .toEqual([
+        'Master | Bin banks',
+        `List | Arp ${arpList.bank === 'aux' ? 'Aux' : 'Main'} ${arpList.number}`,
+        `List | MIDI ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`,
+        `Inst | Aux ${auxInstrument.number}`,
+        'Setup | Setup 1',
+        'Master | Parameters',
+      ]);
     controller.close();
   });
 
@@ -232,11 +285,11 @@ describe('top-bar undo/redo history dropdown integration', () => {
 
     expect(await controller.undo(2)).toBe(true);
     expect(controller.snapshot.raw).toEqual(img0);
-    expect(controller.snapshot.redoHistory).toEqual(['Setup 1', 'Instrument 1']);
+    expect(controller.snapshot.redoHistory).toEqual(['Setup | Setup 1', 'Inst | Main 1']);
 
     expect(await controller.redo(2)).toBe(true);
     expect(controller.snapshot.raw).toEqual(img2);
-    expect(controller.snapshot.undoHistory).toEqual(['Instrument 1', 'Setup 1']);
+    expect(controller.snapshot.undoHistory).toEqual(['Inst | Main 1', 'Setup | Setup 1']);
     controller.close();
   }, 30000);
 });
