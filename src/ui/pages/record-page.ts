@@ -21,6 +21,8 @@ export interface RecordOptions<T> {
   readonly title: string;
   /** `h2` when the page is a panel inside another page. */
   readonly heading?: 'h1' | 'h2';
+  /** Optional shared header action group, for pages composed from multiple panels. */
+  readonly actions?: HTMLElement;
   readonly key: () => string;
   readonly label: () => string;
   /** The stored record for the current picker selection, or null if this page cannot edit it. */
@@ -37,6 +39,7 @@ export interface RecordOptions<T> {
 
 export interface RecordPage<T> {
   readonly frame: Frame;
+  readonly actions: HTMLElement;
   readonly drafts: DraftRegistry<T>;
   readonly discard: HTMLButtonElement;
   readonly reload: HTMLButtonElement;
@@ -50,6 +53,7 @@ export interface RecordPage<T> {
 
 export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>): RecordPage<T> {
   const frame = createFrame(options.title, options.heading);
+  const actions = options.actions ?? frame.actions;
   const drafts = new DraftRegistry<T>();
   let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
   let workspaceId = ctx.controller.snapshot.workspaceId;
@@ -109,7 +113,7 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
     }
     const current = view(snapshot);
     ctx.dirtyChanged();
-    for (const select of frame.actions.querySelectorAll('select')) select.disabled = snapshot.busy;
+    for (const select of actions.querySelectorAll('select')) select.disabled = snapshot.busy;
     discard.disabled = !current || !current.dirty || current.busy;
     reload.disabled = snapshot.busy || snapshot.hasPendingChanges ||
       snapshot.workspaceMode === 'offline' || snapshot.transportState !== 'ready';
@@ -134,7 +138,7 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
   }
 
   return {
-    frame, drafts, discard, reload, refresh,
+    frame, actions, drafts, discard, reload, refresh,
     view: () => view(),
     edit(change) {
       const current = view();

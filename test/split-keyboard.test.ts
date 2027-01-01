@@ -31,15 +31,15 @@ describe('split keyboard', () => {
     expect(names).toContain('C8');
   });
 
-  it('keeps the compact split keyboard and restores piano-roll column width', () => {
+  it('enlarges the Setup split keyboard by 20% and preserves piano-roll column width', () => {
     const css = readFileSync('src/ui/piano-roll/piano-roll.css', 'utf8');
     const tokens = readFileSync('src/styles/tokens.css', 'utf8');
     const { svg } = setup();
     expect(css).toContain('--zoom-x: 40;');
-    expect(tokens).toContain('--split-key-font: 0.5rem;');
+    expect(tokens).toContain('--split-key-font: 0.6rem;');
     const width = Number(svg.getAttribute('width'));
-    expect(width).toBeGreaterThan(1568 * 0.6);
-    expect(width).toBeLessThan(1568 * 0.7);
+    expect(width).toBeCloseTo((2 * 62 + 88 * 10) * 1.2);
+    expect(SEMITONE).toBeCloseTo(10 * 1.2);
     expect(svg.querySelector('.split-key[data-color="white"] rect')?.getAttribute('height')).toBe(String(WHITE_LENGTH));
     expect(svg.querySelector('.split-key[data-color="black"] rect')?.getAttribute('height')).toBe(String(BLACK_LENGTH));
     expect(keyExtent(60).width).toBeCloseTo(SEMITONE * 5 / 3);
@@ -58,7 +58,7 @@ describe('split keyboard', () => {
     const whiteBottom = Number(whiteRect.getAttribute('y')) + Number(whiteRect.getAttribute('height'));
     const blackBottom = Number(blackRect.getAttribute('y')) + Number(blackRect.getAttribute('height'));
     const labelBaseline = Number(whiteLabel.getAttribute('y'));
-    expect(whiteBottom - labelBaseline).toBe(4);
+    expect(whiteBottom - labelBaseline).toBeCloseTo(4 * 1.2);
     expect(labelBaseline - blackBottom).toBeGreaterThan(6);
   });
 

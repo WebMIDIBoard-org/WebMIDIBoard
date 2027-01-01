@@ -32,12 +32,12 @@ export function createMasterPage(ctx: PageContext): Page {
   program.set(0);
   const preview = h('p', { class: 'hint' });
   const saveMaster = button('Save Master settings', () => void onSaveMaster(), 'primary');
-  const discardMaster = button('Discard changes', () => void discard(master, MASTER_KEY));
+  const discardMaster = button('Discard Master changes', () => void discard(master, MASTER_KEY));
   const refresh = button('Refresh', () => void controller.refreshMaster());
   const recovery = h('p');
   global.body.append(channel.element,
     h('p', { class: 'field' }, h('label', { for: 'master-MP2' }, 'SysEx unit ID'), unitId),
-    program.element, preview, h('p', { class: 'row' }, saveMaster, discardMaster, refresh), recovery);
+    program.element, preview, recovery);
 
   const binModule = createModule('Bin banks');
   binModule.element.classList.add('bin-card');
@@ -72,11 +72,10 @@ export function createMasterPage(ctx: PageContext): Page {
   showBank(0);
   binModule.body.append(bankPicker, ...bankLists, binStatus);
   const saveBins = button('Save bin banks', () => void onSaveBins(), 'primary');
-  const discardBins = button('Refresh', () => {
-    if (bins.isDirty(BINS_KEY)) void discard(bins, BINS_KEY);
-    else render();
-  });
-  binModule.body.append(h('p', { class: 'row' }, saveBins, discardBins));
+  const discardBins = button('Discard bin changes', () => void discard(bins, BINS_KEY));
+  frame.actions.append(
+    h('span', { class: 'row', role: 'group', 'aria-label': 'Master settings actions' }, saveMaster, discardMaster, refresh),
+    h('span', { class: 'row', role: 'group', 'aria-label': 'Bin banks actions' }, saveBins, discardBins));
   frame.body.append(global.element, binModule.element);
 
   function edit(id: 'MP1' | 'MP2', value: number): void {
@@ -198,7 +197,7 @@ export function createMasterPage(ctx: PageContext): Page {
       return count;
     });
     saveBins.disabled = !writable || !bins.isDirty(BINS_KEY);
-    discardBins.disabled = snapshot.busy;
+    discardBins.disabled = snapshot.busy || !bins.isDirty(BINS_KEY);
     const statusInput = { busy: snapshot.busy, offline,
       ready: snapshot.transportState === 'ready', unsaved: bins.isDirty(BINS_KEY) };
     binStatus.textContent = (!snapshot.busy && (offline || statusInput.ready) && binUnsavedText(changedPerBank))

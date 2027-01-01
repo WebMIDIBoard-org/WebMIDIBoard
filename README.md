@@ -96,6 +96,8 @@ discarded before refreshing the device or starting restore/verification work.
 The Setup and Instrument editors provide banked draft editing. Instrument saves
 use the guarded write path; saving to a new unreferenced number is recommended,
 and overwriting an Instrument lists the Setups it will affect before confirmation.
+Setups can also be saved to a new number that is not assigned to a Bin bank;
+the target is confirmed before it is overwritten.
 The Master editor previews which incoming Program Change channel selects Setups
 and which Setup a Program Change selects, and saves the receive channel and SysEx
 unit ID through the guarded write path. Changing the unit ID requires confirmation
@@ -104,6 +106,8 @@ change takes effect after a power-cycle, turning MIDI IN merge on, and refreshin
 If the preflight detects other live-memory changes, use **Refresh from device**
 on Full device backup and restore; Master Refresh reads only the Master record. If an ID-change
 write fails, a pre-change recovery image is retained for download.
+Master and Bin bank save, discard, and refresh actions are grouped in the
+Master Parameters page header.
 The Import/Export page downloads full-memory `.bin`, `.syx` and `.json`
 backups; Master, Setup, Instrument, MIDI List and Arpeggiator Note List records
 as `.syx`; and Arpeggiator Note Lists as Standard MIDI `.mid` files. Setups can
@@ -123,11 +127,14 @@ replacing the slot; Save as new number also warns if the target has unsaved
 draft edits.
 
 The bin editor shows the three banks of ten bins with Setup pickers (1–99).
-Save bin banks writes all 30 bins through the guarded write path, and Refresh
-discards unsaved edits.
+Save bin banks writes all 30 bins through the guarded write path; discard
+restores the values last read from the unit.
 
 The Lists page switches between MIDI Lists, edited as a byte and value table,
 and Arpeggiator Note Lists, edited on a piano roll with a pop-up slot editor.
+The active bank and list selectors and edit actions are in the page header.
+Save as new number copies the current draft to the first unreferenced list of
+the same type in the selected bank, with confirmation before overwriting it.
 Click an empty cell to add a note. Click a note to open its velocity editor
 immediately; a second press on the velocity text box within 400 ms deletes the
 note. The slider keeps a blue filled section and grey-green remainder, including
@@ -135,10 +142,10 @@ on hover and press. Hovering previews placement without a note name; column
 edges show a solid yellow insertion marker and shift later notes. The grid
 retains its original 40-pixel columns, and note labels switch to white for the
 darkest velocity shades.
-The Setups page shows the keyboard splits on a compact 88-key display with a
-draggable handle for each split point; white-key note labels sit below the
-black keys for readability. Split points accept MIDI numbers or note names such
-as `60`, `C4`, or `Db4`.
+The Setups page shows the keyboard splits on an 88-key display enlarged by 20%,
+with a draggable handle for each split point; white-key note labels sit below
+the black keys for readability. Split points accept MIDI numbers or note names
+such as `60`, `C4`, or `Db4`.
 The read-only Setup, Instrument, and List browsers use concise column headings;
 click any cell in a row to select that record.
 Setup, Instrument, Master, and list record codecs support offline encoding and decoding. Setup encoding rejects reversed splits, duplicate items and missing Instruments.

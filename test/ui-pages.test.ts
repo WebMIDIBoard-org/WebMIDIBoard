@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { decodeDeviceMemory } from '../src/codec/memory';
+import { decodeDeviceMemory, encodeDeviceMemory } from '../src/codec/memory';
 import { createDemoImage } from '../src/ui/demo-memory';
 import { CaptureController, MockBoardTransport } from '../src/ui/diagnostics/capture';
-import type { MidiList } from '../src/model/models';
+import type { ArpNoteList, MidiList } from '../src/model/models';
 import { createArpListsPage } from '../src/ui/pages/arp-lists';
 import { createListsPage } from '../src/ui/pages/lists';
 import type { ListsPage } from '../src/ui/pages/lists';
 import type { Page, PageContext } from '../src/ui/pages/context';
 import { firstUnreferencedInstrument } from '../src/ui/instrument-editor';
+import { firstUnreferencedList } from '../src/ui/list-editor';
+import { firstUnreferencedSetup } from '../src/ui/setup-editor';
 import {
   INSTRUMENTS_BROWSER_COLUMNS, LISTS_BROWSER_COLUMNS, SETUPS_BROWSER_COLUMNS,
 } from '../src/ui/browsers';
@@ -18,14 +20,25 @@ import { createMidiListsPage } from '../src/ui/pages/midi-lists';
 import { moveSetupItem } from '../src/ui/pages/setup-order';
 import { createSetupsPage } from '../src/ui/pages/setups';
 
-async function open(create: (ctx: PageContext) => Page, confirm: boolean | PageContext['confirm'] = true) {
+async function open(
+  create: (ctx: PageContext) => Page,
+  confirm: boolean | PageContext['confirm'] = true,
+  image: Uint8Array = createDemoImage(),
+) {
   const controller = new CaptureController(
-    new MockBoardTransport({ allowWrites: true, region: createDemoImage() }), { isMock: true });
+    new MockBoardTransport({ allowWrites: true, region: image }), { isMock: true });
   await controller.connect();
   await controller.readAll();
   const confirmFn: PageContext['confirm'] = typeof confirm === 'boolean' ? async () => confirm : confirm;
   const page = create({ controller, confirm: confirmFn, dirtyChanged: () => {} });
   return { controller, page, root: page.element };
+}
+
+function makeArpList(bank: 'main' | 'aux', number: number): ArpNoteList {
+  const params: Record<string, number> = { P1: 1, P2: 99, P3: 60, P19: 9 };
+  for (let i = 4; i <= 18; i++) params[`P${i}`] = 0;
+  for (let i = 20; i <= 27; i++) params[`P${i}.high`] = params[`P${i}.low`] = 0;
+  return { bank, number, kind: 'arp', params: params as ArpNoteList['params'] };
 }
 
 const byLabel = <T extends Element>(root: Element, label: string): T => root.querySelector<T>(`[aria-label="${label}"]`)!;
@@ -49,6 +62,19 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
+  it('places Master and Bin bank actions in the Master Parameters header', async () => {
+    const { controller, root } = await open(createMasterPage);
+    const header = root.querySelector('.page-header')!;
+    expect([...header.querySelectorAll('button')].map(button => button.textContent)).toEqual([
+      'Save Master settings', 'Discard Master changes', 'Refresh', 'Save bin banks', 'Discard bin changes',
+    ]);
+    expect(root.querySelector('.module .row button')).toBeNull();
+    expect(byText(root, 'Discard bin changes').disabled).toBe(true);
+    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 1'), '2');
+    expect(byText(root, 'Discard bin changes').disabled).toBe(false);
+    controller.close();
+  }, 20000);
+
   it('does not change the unit ID without confirmation', async () => {
     const { controller, root } = await open(createMasterPage, false);
     change(root.querySelector<HTMLInputElement>('#master-MP2')!, '33');
@@ -69,6 +95,23 @@ describe('editor pages', () => {
     expect(setup.items[3]).toMatchObject({ kind: 'instrument', number: 3 });
     expect(setup.params.P25).toBe(12);
     expect(root.querySelector<HTMLInputElement>('#setup-P25')!.value).toBe('-5');
+    controller.close();
+  }, 20000);
+
+  it('saves a Setup draft to the first unreferenced Setup number', async () => {
+    const confirm = vi.fn(async () => true);
+    const { controller, root } = await open(createSetupsPage, confirm);
+    const memory = decodeDeviceMemory(controller.snapshot.raw!);
+    const original = memory.setups.find(setup => setup.number === 1)!;
+    const target = firstUnreferencedSetup(memory, original.number)!;
+    change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
+    byText(root, 'Save as new setup number').click();
+    await vi.waitFor(() => expect(status(root)).toBe(`Saved as Setup ${target}.`));
+    const saved = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(saved.setups.find(setup => setup.number === original.number)?.params.P25).toBe(original.params.P25);
+    expect(saved.setups.find(setup => setup.number === target)?.params.P25).toBe(-5);
+    expect(byLabel<HTMLSelectElement>(root, 'Setup number').value).toBe(String(target));
+    expect(confirm).toHaveBeenCalledOnce();
     controller.close();
   }, 20000);
 
@@ -123,6 +166,58 @@ describe('editor pages', () => {
     expect(byLabel<HTMLInputElement>(root, 'Message byte 1').disabled).toBe(true);
     expect(byLabel<HTMLSelectElement>(root, 'MIDI list number').disabled).toBe(true);
     await vi.waitFor(() => expect(status(root)).toBe('MIDI list saved.'));
+    controller.close();
+  }, 20000);
+
+  it('locks the active Lists header selectors while saving', async () => {
+    const { controller, root } = await open(createListsPage);
+    change(byLabel<HTMLSelectElement>(root, 'MIDI list number'), '91');
+    change(byLabel<HTMLInputElement>(root, 'Message byte 1'), '11H');
+    byText(root, 'Save MIDI list').click();
+    expect(byLabel<HTMLSelectElement>(root, 'MIDI list number').disabled).toBe(true);
+    expect(byLabel<HTMLSelectElement>(root, 'MIDI list bank').disabled).toBe(true);
+    await vi.waitFor(() => expect(status(root)).toBe('MIDI list saved.'));
+    controller.close();
+  }, 20000);
+
+  it('saves a MIDI list draft as a new unreferenced list number', async () => {
+    const { controller, root } = await open(createMidiListsPage);
+    change(byLabel<HTMLSelectElement>(root, 'MIDI list number'), '91');
+    const memory = decodeDeviceMemory(controller.snapshot.raw!);
+    const source = memory.lists.find(list => list.bank === 'main' && list.number === 91)!;
+    const target = firstUnreferencedList(memory, 'main', 91, 'midi')!;
+    change(root.querySelector<HTMLInputElement>('#list-P1')!, '1');
+    byText(root, 'Save as new list number').click();
+    await vi.waitFor(() => expect(status(root)).toBe(`Saved as List Main ${target}.`));
+    const saved = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(saved.lists.find(list => list.bank === 'main' && list.number === source.number)?.params.P1)
+      .toBe(source.params.P1);
+    expect(saved.lists.find(list => list.bank === 'main' && list.number === target)?.params.P1).toBe(1);
+    expect(byLabel<HTMLSelectElement>(root, 'MIDI list number').value).toBe(String(target));
+    controller.close();
+  }, 20000);
+
+  it('saves an Arp note list draft as a new unreferenced list number', async () => {
+    const image = createDemoImage();
+    const memory = decodeDeviceMemory(image);
+    const withArpLists = encodeDeviceMemory({
+      ...memory,
+      lists: memory.lists.map(list => list.bank === 'aux' && (list.number === 90 || list.number === 91)
+        ? makeArpList('aux', list.number) : list),
+    }, image);
+    const { controller, root } = await open(createArpListsPage, true, withArpLists);
+    const original = decodeDeviceMemory(controller.snapshot.raw!).lists.find(list =>
+      list.bank === 'aux' && list.number === 90)!;
+    const target = firstUnreferencedList(decodeDeviceMemory(controller.snapshot.raw!), 'aux', 90, 'arp')!;
+    change(byLabel<HTMLSelectElement>(root, 'Arp list bank'), 'aux');
+    change(byLabel<HTMLSelectElement>(root, 'Note 1'), '64');
+    byText(root, 'Save as new list number').click();
+    await vi.waitFor(() => expect(status(root)).toBe(`Saved as List Aux ${target}.`));
+    const saved = decodeDeviceMemory(controller.snapshot.raw!);
+    expect(saved.lists.find(list => list.bank === 'aux' && list.number === original.number)?.params.P3)
+      .toBe(60);
+    expect(saved.lists.find(list => list.bank === 'aux' && list.number === target)?.params.P3).toBe(64);
+    expect(byLabel<HTMLSelectElement>(root, 'Arp list number').value).toBe(String(target));
     controller.close();
   }, 20000);
 
@@ -338,6 +433,27 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
+  it('moves the active list selectors and edit actions into the Lists header', async () => {
+    const { controller, page, root } = await open(createListsPage);
+    const lists = page as ListsPage;
+    const header = root.querySelector('.page-header')!;
+    expect(header.querySelector('[aria-label="MIDI list bank"]')).not.toBeNull();
+    expect(header.querySelector('[aria-label="MIDI list number"]')).not.toBeNull();
+    expect([...header.querySelector('[aria-label="MIDI List actions"]')!.querySelectorAll('button')]
+      .map(button => button.textContent)).toEqual([
+      'Save as new list number', 'Refresh', 'Discard changes', 'Save MIDI list',
+    ]);
+    expect(header.querySelector('[aria-label="Arp Note List actions"]')?.hasAttribute('hidden')).toBe(true);
+    await lists.setMode('arp');
+    expect(header.querySelector('[aria-label="MIDI List actions"]')?.hasAttribute('hidden')).toBe(true);
+    expect(header.querySelector('[aria-label="Arp list bank"]')).not.toBeNull();
+    expect([...header.querySelector('[aria-label="Arp Note List actions"]')!.querySelectorAll('button')]
+      .map(button => button.textContent)).toEqual([
+        'Save as new list number', 'Refresh', 'Discard changes', 'Save note list',
+      ]);
+    controller.close();
+  }, 20000);
+
   it('keeps unsaved list edits unless the switch is confirmed', async () => {
     const confirm = vi.fn(async (_prompt: Parameters<PageContext['confirm']>[0]) => false);
     const { controller, page } = await open(createListsPage, confirm);
@@ -376,7 +492,7 @@ describe('editor pages', () => {
     const header = root.querySelector('.page-header')!;
     expect(header.querySelector('select[aria-label="Arp list bank"]')).not.toBeNull();
     expect([...header.querySelectorAll('button')].map(button => button.textContent))
-      .toEqual(['Refresh', 'Discard changes', 'Save note list']);
+      .toEqual(['Save as new list number', 'Refresh', 'Discard changes', 'Save note list']);
     const dialog = root.querySelector<HTMLDialogElement>('#arp-slot-dialog')!;
     expect(dialog.open).toBe(false);
     byText(root, 'Edit note slots').click();

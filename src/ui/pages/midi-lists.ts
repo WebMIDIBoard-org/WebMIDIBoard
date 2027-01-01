@@ -5,11 +5,12 @@ import { button, createModule, h, selectBox } from '../components/dom';
 import { selectField, sliderField } from '../components/fields';
 import { CHANNEL_1_STATUS_BYTES, channel1StatusLabel, formatHexByte, midiListDraftKey,
   midiListParameterErrors, midiListRecallPreview, parseHexByte, updateMidiListParameter } from '../midi-list-editor';
+import { firstUnreferencedList } from '../list-editor';
 import { savedText } from './context';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 
-export function createMidiListsPage(ctx: PageContext): Page & {
+export function createMidiListsPage(ctx: PageContext, actions?: HTMLElement): Page & {
   selectRecord(bank: Bank, number: number): void;
 } {
   let bank: Bank = 'main';
@@ -32,6 +33,7 @@ export function createMidiListsPage(ctx: PageContext): Page & {
     unavailable: () => 'This slot holds an arpeggiator note list. In an offline image, use "Create empty MIDI list in this slot" to replace it, or set List type to Arp Note List to edit it.',
     errors: draft => midiListParameterErrors(draft),
     record: () => ({ kind: 'list', number, bank }),
+    ...(actions ? { actions } : {}),
     create: {
       label: 'Create empty MIDI list in this slot',
       run: () => ctx.controller.saveMidiList({ bank, number, kind: 'midi',
@@ -54,12 +56,14 @@ export function createMidiListsPage(ctx: PageContext): Page & {
       for (const helper of helpers) helper.disabled = view.busy;
       const preview = midiListParameterErrors(view.draft).length ? '' : midiListRecallPreview(view.draft).hexStream;
       stream.textContent = preview || 'Nothing is sent.';
+      saveNew.disabled = !view.writable || midiListParameterErrors(view.draft).length > 0;
       save.disabled = !view.writable || !view.dirty || midiListParameterErrors(view.draft).length > 0;
     },
   });
 
+  const saveNew = button('Save as new list number', () => void onSaveNew());
   const save = button('Save MIDI list', () => void onSave(), 'primary');
-  page.frame.actions.append(bankSelect, numberSelect, page.reload, page.discard, save);
+  page.actions.append(bankSelect, numberSelect, saveNew, page.reload, page.discard, save);
 
   const set = (id: string, value: number): void => page.edit(draft => updateMidiListParameter(draft, id, value));
   const settings = createModule('List settings');
@@ -101,6 +105,31 @@ export function createMidiListsPage(ctx: PageContext): Page & {
     }
     page.drafts.commit(key, view.draft);
     page.report(savedText(ctx.controller.snapshot, 'MIDI list saved.'));
+  }
+
+  async function onSaveNew(): Promise<void> {
+    const view = page.view();
+    if (!view) return;
+    const target = firstUnreferencedList(view.memory, bank, number, 'midi');
+    if (target === null) return page.report('No unused MIDI list number is available in this bank.', 'danger');
+    const targetKey = midiListDraftKey(bank, target);
+    const targetDraftWarning = page.drafts.isDirty(targetKey)
+      ? ` Any unsaved edits to MIDI list ${target} will be lost.` : '';
+    if (!await ctx.confirm({
+      title: 'Save as a new MIDI list?',
+      text: `This overwrites unused MIDI list ${target} in the ${bank === 'main' ? 'Main' : 'Aux'} bank.${targetDraftWarning}`,
+      ok: `Save to ${target}`,
+    })) return;
+    const sourceKey = midiListDraftKey(bank, number);
+    const list = { ...view.draft, number: target };
+    if (!await ctx.controller.saveMidiList(list)) {
+      return page.report(ctx.controller.snapshot.error ?? 'MIDI list save failed or was blocked.', 'danger');
+    }
+    page.drafts.unregister(sourceKey);
+    page.drafts.unregister(targetKey);
+    number = target;
+    numberSelect.value = String(target);
+    page.report(savedText(ctx.controller.snapshot, `Saved as List ${bank === 'main' ? 'Main' : 'Aux'} ${target}.`));
   }
 
   ctx.controller.onChange(page.refresh);

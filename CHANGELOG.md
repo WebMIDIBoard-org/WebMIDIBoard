@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Move Master Parameters and Lists editing actions into their page headers, add
+  Save as new number for Setups and both list editors, and enlarge the Setup
+  split keyboard by 20% (#156).
 - Condense the Bin banks editor into a narrow card that shows one bank at a
   time and marks unsaved bins and banks.
 - Match piano-roll insertion markers to note yellow, open the velocity editor

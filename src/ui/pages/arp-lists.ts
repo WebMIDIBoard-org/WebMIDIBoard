@@ -1,6 +1,7 @@
 import type { ArpNoteList, Bank } from '../../model/models';
 import { ARP_NOTE_MAX, ARP_NOTE_MIN, arpListDraftKey, arpListParameterErrors,
   arpListRecallPreview, isPlayableArpNote } from '../arp-list-editor';
+import { firstUnreferencedList } from '../list-editor';
 import { button, createModule, h, selectBox } from '../components/dom';
 import { sliderField } from '../components/fields';
 import { noteName } from '../components/labels';
@@ -12,7 +13,7 @@ import { savedText } from './context';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 
-export function createArpListsPage(ctx: PageContext): Page & {
+export function createArpListsPage(ctx: PageContext, actions?: HTMLElement): Page & {
   selectRecord(bank: Bank, number: number): void;
 } {
   let bank: Bank = 'main';
@@ -35,6 +36,7 @@ export function createArpListsPage(ctx: PageContext): Page & {
     unavailable: () => 'This slot holds a MIDI list. In an offline image, use "Create empty note list in this slot" to replace it, or choose another list number.',
     errors: draft => arpListParameterErrors(draft),
     record: () => ({ kind: 'list', number, bank }),
+    ...(actions ? { actions } : {}),
     create: {
       label: 'Create empty note list in this slot',
       run: () => {
@@ -58,6 +60,7 @@ export function createArpListsPage(ctx: PageContext): Page & {
       recent.setDisabled(view.busy);
       open.disabled = view.busy;
       clear.disabled = view.busy || slots.length === 0;
+      saveNew.disabled = !view.writable || arpListParameterErrors(view.draft).length > 0;
       const notes = slots.map((slot, time) => ({ pitch: slot.note, time, velocity: slot.velocity }))
         .filter(n => isPlayableArpNote(n.pitch));
       roll.setNotes(notes);
@@ -72,8 +75,9 @@ export function createArpListsPage(ctx: PageContext): Page & {
     },
   });
 
+  const saveNew = button('Save as new list number', () => { roll.finish(); void onSaveNew(); });
   const save = button('Save note list', () => { roll.finish(); void onSave(); }, 'primary');
-  page.frame.actions.append(bankSelect, numberSelect, page.reload, page.discard, save);
+  page.actions.append(bankSelect, numberSelect, saveNew, page.reload, page.discard, save);
   let centred = '';
 
   const change = (next: (slots: ArpSlot[]) => ArpSlot[]): void =>
@@ -134,6 +138,31 @@ export function createArpListsPage(ctx: PageContext): Page & {
     }
     page.drafts.commit(key, view.draft);
     page.report(savedText(ctx.controller.snapshot, 'Note list saved.'));
+  }
+
+  async function onSaveNew(): Promise<void> {
+    const view = page.view();
+    if (!view) return;
+    const target = firstUnreferencedList(view.memory, bank, number, 'arp');
+    if (target === null) return page.report('No unused Arp note list number is available in this bank.', 'danger');
+    const targetKey = arpListDraftKey(bank, target);
+    const targetDraftWarning = page.drafts.isDirty(targetKey)
+      ? ` Any unsaved edits to Arp note list ${target} will be lost.` : '';
+    if (!await ctx.confirm({
+      title: 'Save as a new Arp note list?',
+      text: `This overwrites unused Arp note list ${target} in the ${bank === 'main' ? 'Main' : 'Aux'} bank.${targetDraftWarning}`,
+      ok: `Save to ${target}`,
+    })) return;
+    const sourceKey = arpListDraftKey(bank, number);
+    const list = { ...view.draft, number: target };
+    if (!await ctx.controller.saveArpList(list)) {
+      return page.report(ctx.controller.snapshot.error ?? 'Note list save failed or was blocked.', 'danger');
+    }
+    page.drafts.unregister(sourceKey);
+    page.drafts.unregister(targetKey);
+    number = target;
+    numberSelect.value = String(target);
+    page.report(savedText(ctx.controller.snapshot, `Saved as List ${bank === 'main' ? 'Main' : 'Aux'} ${target}.`));
   }
 
   ctx.controller.onChange(page.refresh);

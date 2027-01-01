@@ -4,6 +4,9 @@ WebMIDIBoard is a browser-based WebMIDI editor for the Kurzweil MIDIBOARD: a Typ
 
 The read-only Setup, Instrument, and List browsers show compact column headings
 and let users select a record by clicking anywhere in its row.
+The Master Parameters and Lists pages keep their active editing controls in the
+page header. Save-as-new actions for Setups and Lists select an unreferenced
+destination and confirm before replacing its contents.
 
 If you are an AI/LLM coding agent, read [AGENTS.md](AGENTS.md) before making any changes.
 
@@ -73,7 +76,8 @@ record imports, bin editing, list-type creation and draft resets when switching
 between identical device/offline images. The generated starter is synthetic
 and has not been verified on hardware. UI-page regressions cover post-undo
 Setup item changes, pending-write Refresh protection, list replacement
-confirmations, stale Master/bin drafts and failure status tones.
+confirmations, header action placement, Save-as-new destinations, stale
+Master/bin drafts and failure status tones.
 Piano-roll tests cover 40-pixel columns, pointer and mouse hover previews,
 opaque edge insertion markers, velocity-label contrast, keyboard focus without
 a full-row outline, immediate click-to-velocity editing and deletion on a quick
@@ -84,8 +88,9 @@ Import/export tests cover record-addressed SysEx, destination remapping,
 oversized-list handling, full-memory exports and Arpeggiator Standard MIDI
 round trips; these checks remain offline and do not require hardware.
 Setup codec tests also cover rejection of invalid item relationships and splits.
-Split keyboard tests cover display sizing, white-label clearance, and numeric,
-sharp, and enharmonic note-name entry at the supported MIDI boundaries.
+Split keyboard tests cover the 20% display enlargement, white-label clearance,
+and numeric, sharp, and enharmonic note-name entry at the supported MIDI
+boundaries.
 Model tests also cover parameter boundaries, banked references and memory shapes.
 Cross-field tests cover Setup edits and incomplete deletion context.
 Editor controller tests also cover staged writes, explicit apply/discard, and

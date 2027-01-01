@@ -5,6 +5,7 @@ import {
   addSetupItem,
   buildSetupSlotViews,
   deleteSetupItem,
+  firstUnreferencedSetup,
   prepareSetupSave,
   setupLeadIndex,
   splitPreview,
@@ -116,5 +117,11 @@ describe('Setup editor helpers', () => {
     const changed = updateSetupParameter(memory.setups[0]!, 'P26', 120);
     const output = prepareSetupSave(image, changed);
     expect(decodeDeviceMemory(output).setups[0]!.params.P26).toBe(120);
+  });
+
+  it('chooses a Setup number not assigned to a Bin bank', () => {
+    const memory = decodeDeviceMemory(imageVector());
+    expect(firstUnreferencedSetup(memory, 1)).toBe(31);
+    expect(firstUnreferencedSetup(memory, 31)).toBe(32);
   });
 });

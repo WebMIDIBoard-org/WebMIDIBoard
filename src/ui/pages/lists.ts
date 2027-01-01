@@ -22,7 +22,12 @@ const MODES: readonly { mode: ListMode; label: string }[] = [
 ];
 
 export function createListsPage(ctx: PageContext): ListsPage {
-  const panels = { midi: createMidiListsPage(ctx), arp: createArpListsPage(ctx) };
+  const midiActions = h('span', { class: 'row', role: 'group', 'aria-label': 'MIDI List actions' });
+  const arpActions = h('span', { class: 'row', role: 'group', 'aria-label': 'Arp Note List actions' });
+  const panels = {
+    midi: createMidiListsPage(ctx, midiActions),
+    arp: createArpListsPage(ctx, arpActions),
+  };
   let mode: ListMode = 'midi';
   let switching = false;
 
@@ -44,8 +49,9 @@ export function createListsPage(ctx: PageContext): ListsPage {
     if (memory) browser.open(buildListsBrowserRows(memory));
   });
   browseButton.disabled = memoryView(ctx.controller.snapshot.raw).memory === null;
+  const actions = h('span', { class: 'row' }, browseButton, midiActions, arpActions);
   const element = h('section', { class: 'page' },
-    h('header', { class: 'page-header' }, h('h1', {}, 'Lists'), h('span', { class: 'row' }, browseButton)),
+    h('header', { class: 'page-header' }, h('h1', {}, 'Lists'), actions),
     selector, panels.midi.element, panels.arp.element, browser.element);
 
   function show(): void {
@@ -53,6 +59,8 @@ export function createListsPage(ctx: PageContext): ListsPage {
       radios[i].checked = entry.mode === mode;
       panels[entry.mode].element.hidden = entry.mode !== mode;
     });
+    midiActions.hidden = mode !== 'midi';
+    arpActions.hidden = mode !== 'arp';
   }
 
   async function setMode(next: ListMode): Promise<void> {
