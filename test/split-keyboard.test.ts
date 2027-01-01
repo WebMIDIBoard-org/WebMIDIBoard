@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { BLACK_LENGTH, KEY_HIGH, KEY_LOW, PAD, SEMITONE, WHITE_LENGTH, createSplitKeyboard,
   keyExtent, laneCentre } from '../src/ui/components/split-keyboard';
+import { parseNoteName, parseNoteValue } from '../src/ui/components/labels';
 
 /** jsdom has no PointerEvent and no layout: clientX and clientY are drawing units. */
 function pointer(target: Element, type: string, x: number, y = 90): void {
@@ -30,18 +31,35 @@ describe('split keyboard', () => {
     expect(names).toContain('C8');
   });
 
-  it('uses the piano roll key proportions', () => {
+  it('keeps the compact keyboard and piano-roll layouts within the requested width', () => {
     const css = readFileSync('src/ui/piano-roll/piano-roll.css', 'utf8');
     const tokens = readFileSync('src/styles/tokens.css', 'utf8');
-    expect(css).toContain(`--zoom-y: ${SEMITONE};`);
-    expect(tokens).toContain(`--roll-keyboard-width: ${WHITE_LENGTH}px;`);
-    expect(tokens).toContain(`--roll-black-inset: ${WHITE_LENGTH - BLACK_LENGTH}px;`);
+    const { svg } = setup();
+    expect(css).toContain('--zoom-x: 24;');
+    expect(tokens).toContain('--split-key-font: 0.4375rem;');
+    expect(Number(svg.getAttribute('width'))).toBeLessThanOrEqual(1568 * 0.6);
+    expect(svg.querySelector('.split-key[data-color="white"] rect')?.getAttribute('height')).toBe(String(WHITE_LENGTH));
+    expect(svg.querySelector('.split-key[data-color="black"] rect')?.getAttribute('height')).toBe(String(BLACK_LENGTH));
     expect(keyExtent(60).width).toBeCloseTo(SEMITONE * 5 / 3);
     expect(keyExtent(65).width).toBeCloseTo(SEMITONE * 7 / 4);
     expect(keyExtent(61)).toMatchObject({ width: SEMITONE, black: true });
     expect(keyExtent(KEY_LOW).x).toBe(PAD);
     const last = keyExtent(KEY_HIGH);
     expect(last.x + last.width).toBeCloseTo(PAD + 88 * SEMITONE);
+  });
+
+  it('parses MIDI values and sharp or enharmonic note names within split bounds', () => {
+    expect(parseNoteValue('21', KEY_LOW, KEY_HIGH)).toBe(KEY_LOW);
+    expect(parseNoteValue('108', KEY_LOW, KEY_HIGH)).toBe(KEY_HIGH);
+    expect(parseNoteValue('A0', KEY_LOW, KEY_HIGH)).toBe(KEY_LOW);
+    expect(parseNoteValue('C8', KEY_LOW, KEY_HIGH)).toBe(KEY_HIGH);
+    expect(parseNoteValue('C#4', KEY_LOW, KEY_HIGH)).toBe(61);
+    expect(parseNoteValue('db4', KEY_LOW, KEY_HIGH)).toBe(61);
+    expect(parseNoteName('B#7')).toBe(KEY_HIGH);
+    expect(parseNoteName('Cb8')).toBe(107);
+    for (const invalid of ['20', '109', 'A-1', 'C#9', 'C##4', '60.5', '']) {
+      expect(parseNoteValue(invalid, KEY_LOW, KEY_HIGH), invalid).toBeNull();
+    }
   });
 
   it('drags a handle by its tag, keeping the grab offset', () => {

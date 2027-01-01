@@ -131,10 +131,10 @@ describe('piano roll', () => {
   it('previews an empty cell but leaves an existing note visually unchanged', () => {
     const roll = mount();
     const page = roll.element.querySelector<HTMLElement>('.pianoroll-roll-page')!;
-    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 640, 1408));
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 384, 1408));
     const pointerMove = (x: number, y: number) =>
       page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
-    pointerMove(60, 48 * 16 + 8);
+    pointerMove(30, 48 * 16 + 8);
     const preview = document.querySelector<HTMLElement>('.pianoroll-preview')!;
     expect(preview.hidden).toBe(false);
     expect(preview.dataset.row).toBe('49');
@@ -142,7 +142,7 @@ describe('piano roll', () => {
 
     page.dispatchEvent(new MouseEvent('mousemove', {
       bubbles: true,
-      clientX: 100,
+      clientX: 60,
       clientY: 48 * 16 + 8,
     }));
     expect(preview.hidden).toBe(true);
@@ -155,16 +155,16 @@ describe('piano roll', () => {
     document.body.replaceChildren(roll.element);
     roll.setNotes([{ pitch: 60, time: 0, velocity: 9 }]);
     const page = roll.element.querySelector<HTMLElement>('.pianoroll-roll-page')!;
-    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 640, 1408));
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 384, 1408));
     const y = 48 * 16 + 8;
-    page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: y }));
+    page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 24, clientY: y }));
 
     const preview = document.querySelector<HTMLElement>('.pianoroll-preview')!;
     expect(preview.hidden).toBe(false);
     expect(preview.dataset.insertEdge).toBe('left');
     expect(preview.dataset.col).toBe('2');
     expect(preview.textContent).toBe('');
-    page.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: y }));
+    page.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 24, clientY: y }));
     expect(onInsert).toHaveBeenCalledWith(60, 1);
     expect(onToggle).not.toHaveBeenCalled();
   });

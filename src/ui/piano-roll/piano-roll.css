@@ -21,7 +21,7 @@
     height: var(--roll-height);
     user-select: none;
     border: var(--line) solid var(--border-strong);
-    --zoom-x: 40; /* column width in px */
+    --zoom-x: 24; /* column width in px */
     --zoom-y: 16; /* key height in px */
     --x-sub: 4;
     --key-count: 88; /* A0 to C8 */
