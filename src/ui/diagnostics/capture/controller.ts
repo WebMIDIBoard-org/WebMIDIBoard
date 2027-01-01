@@ -39,8 +39,12 @@ import {
   type MemoryRecordKind,
 } from '../../../codec/memory';
 import { CHECKSUM_OFFSET, REGION_START } from '../../../sysex';
+import { INSTRUMENT_DESCRIPTORS } from '../../../schema/instrument-b';
+import { MASTER_DESCRIPTORS } from '../../../schema/master-list';
+import { SETUP_DESCRIPTORS } from '../../../schema/setup';
 import { arpListParameterErrors, prepareArpListSave } from '../../arp-list-editor';
 import type { ArpNoteList, BinBank, Instrument, Master, MidiList, Setup } from '../../../model/models';
+import { changedParameterLabels, parameterHistoryLabel } from '../../history-labels';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -52,10 +56,6 @@ import {
   unitIdText,
   type ReadComparison,
 } from './view-model';
-
-function historyLabel(category: 'Master' | 'Setup' | 'Inst' | 'List', detail: string): string {
-  return `${category} | ${detail}`;
-}
 
 /**
  * The WebMIDI-shaped control surface the page drives. A deployed page passes
@@ -739,13 +739,18 @@ export class CaptureController {
       this.assertEditDevice();
       const original = Uint8Array.from(this.workingImage!);
       const memory = decodeDeviceMemory(original);
+      const previous = memory.setups.find(candidate => candidate.number === setup.number);
+      if (!previous) throw new RangeError('The target Setup number is unavailable.');
       const next = encodeDeviceMemory({
         ...memory,
         setups: memory.setups.map(candidate =>
           candidate.number === setup.number ? setup : candidate),
       }, original);
       await this.commitEditedImage(next, false, this.targetRange('setup', setup.number),
-        historyLabel('Setup', `Setup ${setup.number}`));
+        parameterHistoryLabel(
+          `Setup | Setup ${setup.number}`,
+          changedParameterLabels(previous.params, setup.params, SETUP_DESCRIPTORS),
+        ));
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -771,9 +776,9 @@ export class CaptureController {
       this.assertEditDevice();
       const original = Uint8Array.from(this.workingImage!);
       const memory = decodeDeviceMemory(original);
-      const exists = memory.instruments.some(candidate =>
+      const previous = memory.instruments.find(candidate =>
         candidate.bank === instrument.bank && candidate.number === instrument.number);
-      if (!exists) throw new RangeError('The target Instrument number is unavailable.');
+      if (!previous) throw new RangeError('The target Instrument number is unavailable.');
       const next = encodeDeviceMemory({
         ...memory,
         instruments: memory.instruments.map(candidate =>
@@ -783,7 +788,10 @@ export class CaptureController {
         next,
         false,
         this.targetRange('instrument', instrument.number, instrument.bank),
-        historyLabel('Inst', `${instrument.bank === 'aux' ? 'Aux' : 'Main'} ${instrument.number}`),
+        parameterHistoryLabel(
+          `Instrument | ${instrument.bank === 'aux' ? 'Aux Instrument ' : 'Instrument '}${instrument.number}`,
+          changedParameterLabels(previous.params, instrument.params, INSTRUMENT_DESCRIPTORS),
+        ),
       );
       return true;
     } catch (error) {
@@ -814,7 +822,7 @@ export class CaptureController {
         ...memory,
         binBanks: binBanks.map(bank => ({ number: bank.number, setups: [...bank.setups] })),
       }, original);
-      await this.commitEditedImage(next, false, undefined, historyLabel('Master', 'Bin banks'));
+      await this.commitEditedImage(next, false, undefined, 'Master | Bin banks');
       return true;
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -857,7 +865,7 @@ export class CaptureController {
         next,
         false,
         this.offlineImage === null ? this.targetRange('list', list.number, list.bank) : undefined,
-        historyLabel('List', `MIDI ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`),
+        `List | MIDI ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`,
       );
       return true;
     } catch (error) {
@@ -895,7 +903,7 @@ export class CaptureController {
         next,
         false,
         this.offlineImage === null ? this.targetRange('list', list.number, list.bank) : undefined,
-        historyLabel('List', `Arp ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`),
+        `List | Arp ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`,
       );
       return true;
     } catch (error) {
@@ -942,7 +950,10 @@ export class CaptureController {
         next,
         confirmedIdChange,
         changesId ? undefined : this.targetRange('master', 1),
-        historyLabel('Master', 'Parameters'),
+        parameterHistoryLabel(
+          'Master Parameters',
+          changedParameterLabels(memory.master.params, master.params, MASTER_DESCRIPTORS),
+        ),
       );
       this.historyMasterIdChangeConfirmed ||= changesId && confirmedIdChange;
       return true;

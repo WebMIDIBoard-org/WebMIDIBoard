@@ -1,5 +1,9 @@
 import { decodeDeviceMemory } from '../codec/memory';
 import type { Bank } from '../model/models';
+import { INSTRUMENT_DESCRIPTORS } from '../schema/instrument-b';
+import { MASTER_DESCRIPTORS } from '../schema/master-list';
+import { SETUP_DESCRIPTORS } from '../schema/setup';
+import { changedParameterLabels, parameterHistoryLabel } from './history-labels';
 import {
   exportArpMidi,
   exportFullMemory,
@@ -75,41 +79,83 @@ function destinationLabel(record: TransferRecord): string {
 function offlineImportHistoryLabel(
   records: readonly TransferRecord[],
   destinations: ReadonlyMap<string, TransferDestination>,
+  beforeImage: Uint8Array,
+  afterImage: Uint8Array,
 ): string {
-  const detailsByCategory = new Map<string, Set<string>>();
-  for (const record of records) {
-    const destination = destinations.get(record.id) ?? { number: record.number, bank: record.bank };
-    let category: string;
-    let detail: string;
+  const before = decodeDeviceMemory(beforeImage);
+  const after = decodeDeviceMemory(afterImage);
+  const categoryOrder: Record<TransferCategory, number> = {
+    master: 0,
+    setup: 1,
+    instrument: 2,
+    'midi-list': 3,
+    'arp-list': 4,
+  };
+  const destinationFor = (record: TransferRecord): TransferDestination =>
+    destinations.get(record.id) ?? { number: record.number, bank: record.bank };
+  const orderedRecords = [...records].sort((left, right) => {
+    const categoryDifference = categoryOrder[left.category] - categoryOrder[right.category];
+    if (categoryDifference) return categoryDifference;
+    const leftDestination = destinationFor(left);
+    const rightDestination = destinationFor(right);
+    const bankDifference = (leftDestination.bank === 'aux' ? 1 : 0) -
+      (rightDestination.bank === 'aux' ? 1 : 0);
+    return bankDifference || leftDestination.number - rightDestination.number;
+  });
+  const labels: string[] = [];
+  const processed = new Set<string>();
+  const listDetails = new Set<string>();
+  for (const record of orderedRecords) {
+    const destination = destinationFor(record);
     switch (record.category) {
-      case 'master':
-        category = 'Master';
-        detail = 'Parameters';
+      case 'master': {
+        if (processed.has('master')) break;
+        processed.add('master');
+        labels.push(parameterHistoryLabel(
+          'Master Parameters',
+          changedParameterLabels(before.master.params, after.master.params, MASTER_DESCRIPTORS),
+        ));
         break;
-      case 'setup':
-        category = 'Setup';
-        detail = `Setup ${destination.number}`;
+      }
+      case 'setup': {
+        const key = `setup:${destination.number}`;
+        if (processed.has(key)) break;
+        processed.add(key);
+        const previous = before.setups.find(setup => setup.number === destination.number);
+        const next = after.setups.find(setup => setup.number === destination.number);
+        if (!previous || !next) throw new RangeError(`Setup ${destination.number} is unavailable.`);
+        labels.push(parameterHistoryLabel(
+          `Setup | Setup ${destination.number}`,
+          changedParameterLabels(previous.params, next.params, SETUP_DESCRIPTORS),
+        ));
         break;
-      case 'instrument':
-        category = 'Inst';
-        detail = `${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`;
+      }
+      case 'instrument': {
+        const bank = destination.bank ?? record.bank ?? 'main';
+        const key = `instrument:${bank}:${destination.number}`;
+        if (processed.has(key)) break;
+        processed.add(key);
+        const previous = before.instruments.find(instrument =>
+          instrument.bank === bank && instrument.number === destination.number);
+        const next = after.instruments.find(instrument =>
+          instrument.bank === bank && instrument.number === destination.number);
+        if (!previous || !next) throw new RangeError(`Instrument ${destination.number} is unavailable.`);
+        labels.push(parameterHistoryLabel(
+          `Instrument | ${bank === 'aux' ? 'Aux Instrument ' : 'Instrument '}${destination.number}`,
+          changedParameterLabels(previous.params, next.params, INSTRUMENT_DESCRIPTORS),
+        ));
         break;
+      }
       case 'midi-list':
-        category = 'List';
-        detail = `MIDI ${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`;
+        listDetails.add(`MIDI ${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`);
         break;
       case 'arp-list':
-        category = 'List';
-        detail = `Arp ${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`;
+        listDetails.add(`Arp ${destination.bank === 'aux' ? 'Aux' : 'Main'} ${destination.number}`);
         break;
     }
-    const details = detailsByCategory.get(category) ?? new Set<string>();
-    details.add(detail);
-    detailsByCategory.set(category, details);
   }
-  return [...detailsByCategory]
-    .map(([category, details]) => `${category} | ${[...details].join(', ')}`)
-    .join('; ');
+  if (listDetails.size) labels.push(`List | ${[...listDetails].sort().join(', ')}`);
+  return labels.join('; ') || 'Import record';
 }
 
 function userEnteredList(text: string, category: TransferCategory): number[] {
@@ -587,7 +633,7 @@ export function createImportExportPage(
       } else if (pendingRecords) {
         const destinations = currentRecordsDestinations();
         image = mergeImportedRecords(snapshot.raw, pendingRecords, destinations);
-        historyLabel = offlineImportHistoryLabel(pendingRecords, destinations);
+        historyLabel = offlineImportHistoryLabel(pendingRecords, destinations, snapshot.raw, image);
       } else {
         throw new RangeError('Choose an import file first.');
       }

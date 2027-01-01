@@ -30,8 +30,8 @@ describe('Import / export page', () => {
     const controller = new CaptureController(board);
     expect(controller.createNewEditorImage()).toBe(true);
     const data = exportRecordSysex(validImage(), [
-      { category: 'master', number: 1 },
       { category: 'setup', number: 1 },
+      { category: 'master', number: 1 },
     ], 'master-and-setup').data;
     const page = createImportExportPage(controller, () => undefined);
     const input = page.querySelector<HTMLInputElement>('[aria-label="Import SysEx or MIDI file"]')!;
@@ -51,7 +51,9 @@ describe('Import / export page', () => {
     prepare.click();
 
     expect(decodeDeviceMemory(controller.snapshot.raw!).master.params.MP2).toBe(MOCK_UNIT_ID);
-    expect(controller.snapshot.undoHistory).toEqual(['Master | Parameters; Setup | Setup 1']);
+    expect(controller.snapshot.undoHistory).toEqual([
+      'Master Parameters | SysEx Unit ID; Setup | Setup 1 | Right split point, Note shift, Tempo source or rate, Shift limit',
+    ]);
     expect(controller.snapshot.offlineChanged).toBe(true);
     expect(controller.snapshot.workspaceMode).toBe('offline');
     expect(board.sent).toEqual([]);

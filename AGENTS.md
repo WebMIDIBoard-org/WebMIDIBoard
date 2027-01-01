@@ -66,7 +66,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes, create a synthetic starter image, and validate Setup relationships. |
 | `src/validation/` | Cross-field Setup validation and contextual edit checks. |
 | `src/schema/` | Shared parameter descriptors and Setup, Instrument, Master and list fields, and logical destination conversions. |
-| `src/ui/diagnostics/capture/` | Shared controller and hardware capture/verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, guarded editor writes with optional session staging and category-prefixed undo/redo history entries, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
+| `src/ui/diagnostics/capture/` | Shared controller and hardware capture/verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, guarded editor writes with optional session staging and undo/redo entries naming changed parameters without values, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
 | `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |

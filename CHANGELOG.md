@@ -6,7 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Prefix undo/redo history entries with the edited record category and target (#160).
+- Include changed parameter names in undo/redo history entries without showing
+  their values; mixed imports keep a stable category and record order.
 - Add offline memory image creation to the Connect dropdown and use Disconnect
   to close the active image; show its own status and remove the duplicate
   Import/Export actions (#157).
