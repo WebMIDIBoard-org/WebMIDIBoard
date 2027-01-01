@@ -36,8 +36,10 @@ describe('split keyboard', () => {
     const tokens = readFileSync('src/styles/tokens.css', 'utf8');
     const { svg } = setup();
     expect(css).toContain('--zoom-x: 40;');
-    expect(tokens).toContain('--split-key-font: 0.4375rem;');
-    expect(Number(svg.getAttribute('width'))).toBeLessThanOrEqual(1568 * 0.6);
+    expect(tokens).toContain('--split-key-font: 0.5rem;');
+    const width = Number(svg.getAttribute('width'));
+    expect(width).toBeGreaterThan(1568 * 0.6);
+    expect(width).toBeLessThan(1568 * 0.7);
     expect(svg.querySelector('.split-key[data-color="white"] rect')?.getAttribute('height')).toBe(String(WHITE_LENGTH));
     expect(svg.querySelector('.split-key[data-color="black"] rect')?.getAttribute('height')).toBe(String(BLACK_LENGTH));
     expect(keyExtent(60).width).toBeCloseTo(SEMITONE * 5 / 3);
@@ -46,6 +48,18 @@ describe('split keyboard', () => {
     expect(keyExtent(KEY_LOW).x).toBe(PAD);
     const last = keyExtent(KEY_HIGH);
     expect(last.x + last.width).toBeCloseTo(PAD + 88 * SEMITONE);
+  });
+
+  it('places white-key labels below black-key overlap and near the key bottom', () => {
+    const { svg } = setup();
+    const whiteRect = svg.querySelector('.split-key[data-color="white"] rect')!;
+    const whiteLabel = svg.querySelector('.split-key[data-color="white"] .split-key-name')!;
+    const blackRect = svg.querySelector('.split-key[data-color="black"] rect')!;
+    const whiteBottom = Number(whiteRect.getAttribute('y')) + Number(whiteRect.getAttribute('height'));
+    const blackBottom = Number(blackRect.getAttribute('y')) + Number(blackRect.getAttribute('height'));
+    const labelBaseline = Number(whiteLabel.getAttribute('y'));
+    expect(whiteBottom - labelBaseline).toBe(4);
+    expect(labelBaseline - blackBottom).toBeGreaterThan(6);
   });
 
   it('parses MIDI values and sharp or enharmonic note names within split bounds', () => {
