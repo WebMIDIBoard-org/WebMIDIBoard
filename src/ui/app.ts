@@ -169,9 +169,12 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     if (!connectGroup.contains(event.target as Node)) closeConnectOptions();
   }
   function closeConnectOptionsOnEscape(event: KeyboardEvent): void {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    closeConnectOptions(true);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeConnectOptions(true);
+    } else if (event.key === 'Tab') {
+      closeConnectOptions();
+    }
   }
   function openConnectOptions(): void {
     if (connectOptionsToggle.disabled) return;
@@ -180,13 +183,25 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     connectOptionsToggle.setAttribute('aria-expanded', 'true');
     document.addEventListener('click', closeConnectOptionsOnOutsideClick);
     document.addEventListener('keydown', closeConnectOptionsOnEscape);
+    createMemoryImage.focus();
   }
   connectOptionsToggle.addEventListener('click', () => {
     if (connectOptionsOpen) closeConnectOptions();
     else openConnectOptions();
   });
+  connectOptionsToggle.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' || connectOptionsOpen) return;
+    event.preventDefault();
+    openConnectOptions();
+  });
+  createMemoryImage.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' &&
+      event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    createMemoryImage.focus();
+  });
   createMemoryImage.addEventListener('click', () => {
-    closeConnectOptions();
+    closeConnectOptions(true);
     if (!window.confirm('Creating a new image discards unsaved editor drafts and any unexported offline changes. Continue?')) return;
     if (controller.snapshot.hasPendingChanges) return;
     clearDrafts();
@@ -194,8 +209,12 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
       editStatus.textContent = controller.snapshot.error ?? 'Could not close the current offline image.';
       return;
     }
-    if (!controller.createNewEditorImage()) {
-      editStatus.textContent = controller.snapshot.error ?? 'Could not create a new memory image.';
+    try {
+      if (!controller.createNewEditorImage()) {
+        editStatus.textContent = controller.snapshot.error ?? 'Could not create a new memory image.';
+      }
+    } catch (error) {
+      editStatus.textContent = error instanceof Error ? error.message : 'Could not create a new memory image.';
     }
   });
 
@@ -257,6 +276,7 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
     }
   })());
   connect.addEventListener('click', () => {
+    closeConnectOptions();
     const snapshot = controller.snapshot;
     if (snapshot.workspaceMode === 'offline') {
       if (!window.confirm('Close the offline image and discard any editor drafts or changes not exported?')) return;

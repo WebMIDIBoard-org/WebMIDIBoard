@@ -172,9 +172,11 @@ describe('application shell', () => {
     masterUnitId.value = '25';
     masterUnitId.dispatchEvent(new Event('change'));
     expect(masterLink.dataset.dirty).toBe('true');
-    toggle.click();
+    toggle.focus();
+    toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     expect(menu.hidden).toBe(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(create);
     expect([...menu.querySelectorAll('[role="menuitem"]')].map(item => item.textContent))
       .toEqual(['Create new memory image']);
 
@@ -188,11 +190,15 @@ describe('application shell', () => {
     expect(status.dataset.state).toBe('offline');
     expect(masterLink.dataset.dirty).toBe('false');
     expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle);
 
     masterUnitId.value = '26';
     masterUnitId.dispatchEvent(new Event('change'));
     expect(masterLink.dataset.dirty).toBe('true');
+    toggle.click();
+    expect(menu.hidden).toBe(false);
     connect.click();
+    expect(menu.hidden).toBe(true);
     expect(controller.snapshot.workspaceMode).toBe('device');
     expect(controller.snapshot.transportState).toBe('ready');
     expect(connect.textContent).toBe('Disconnect');
@@ -209,6 +215,25 @@ describe('application shell', () => {
     expect(backupButtons).not.toContain('Create new memory image');
     expect(backupButtons).not.toContain('Close offline image');
     expect(confirm).toHaveBeenCalledTimes(2);
+    controller.close();
+  });
+
+  it('reports starter-image creation errors in the edit status', () => {
+    const html = readFileSync('index.html', 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body id="app">') + 15, html.indexOf('<script'));
+    const transport = new MockBoardTransport({ allowWrites: true, region: createDemoImage() });
+    const controller = new CaptureController(transport, { isMock: true });
+    startApp(document.body, transport, controller, true);
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(controller, 'createNewEditorImage').mockImplementation(() => {
+      throw new Error('Starter image could not be created.');
+    });
+    document.querySelector<HTMLButtonElement>('#connect-options-toggle')!.click();
+    document.querySelector<HTMLButtonElement>('#create-memory-image')!.click();
+
+    expect(document.querySelector<HTMLOutputElement>('#edit-status')!.textContent)
+      .toBe('Starter image could not be created.');
     controller.close();
   });
 
