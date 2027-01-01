@@ -77,6 +77,7 @@
     --knob-size: 0.875rem;
     --dot-size: 0.75rem;
     --number-width: 5rem;
+    --readout-width: 8ch;
     --table-height: 28rem;
     --bin-min: 6.5rem;
     --opacity-disabled: 0.5;

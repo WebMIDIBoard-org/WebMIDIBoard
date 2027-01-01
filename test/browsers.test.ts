@@ -69,15 +69,15 @@ describe('formatSetupItemSlot', () => {
 
 describe('formatSetupSplitRange', () => {
   it('renders a named note range for each region', () => {
-    expect(formatSetupSplitRange(48, 72, 'Lower')).toBe('A0–B2');
-    expect(formatSetupSplitRange(48, 72, 'Middle')).toBe('C3–B4');
+    expect(formatSetupSplitRange(48, 72, 'Lower')).toBe('A0–C3');
+    expect(formatSetupSplitRange(48, 72, 'Middle')).toBe('C#3–B4');
     expect(formatSetupSplitRange(48, 72, 'Upper')).toBe('C5–C8');
   });
 
-  it('renders an in-range but zero-width region as Empty', () => {
-    expect(formatSetupSplitRange(21, 60, 'Lower')).toBe('Empty');
-    expect(formatSetupSplitRange(21, 60, 'Middle')).toBe('A0–B3');
-    expect(formatSetupSplitRange(60, 108, 'Middle')).toBe('C4–B7');
+  it('includes A0 in the lower region and renders an empty upper range', () => {
+    expect(formatSetupSplitRange(21, 60, 'Lower')).toBe('A0–A0');
+    expect(formatSetupSplitRange(21, 60, 'Middle')).toBe('A#0–B3');
+    expect(formatSetupSplitRange(60, 108, 'Middle')).toBe('C#4–B7');
     expect(formatSetupSplitRange(60, 109, 'Upper')).toBe('Empty');
   });
 
@@ -119,7 +119,7 @@ describe('buildSetupsBrowserRows', () => {
     const row = buildSetupsBrowserRows(memory([setups(SETUP_ITEMS, 1, {
       P1: 48, P2: 72, P23: 4, P26: 120, P27: 7,
     })])).at(0)!;
-    expect(row.slice(9, 15)).toEqual(['A0–B2', 'C3–B4', 'C5–C8', 'Up-down with repeated ends', 'Fixed 120 BPM', '1 beat']);
+    expect(row.slice(9, 15)).toEqual(['A0–C3', 'C#3–B4', 'C5–C8', 'Up-down with repeated ends', 'Fixed 120 BPM', '1 beat']);
   });
 
   it('uses named labels for a named tempo source and falls back to the value for an unlabelled one', () => {

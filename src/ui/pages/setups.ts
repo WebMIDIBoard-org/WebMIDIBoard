@@ -124,7 +124,7 @@ export function createSetupsPage(ctx: PageContext): Page {
   let dragFrom: number | null = null;
   const items = createModule('Items', 'full');
   const slots = h('ol', { class: 'slot-list' });
-  const addKind = selectBox('Item type', [{ value: 'instrument', label: 'Instrument' }, { value: 'list', label: 'MIDI or arp list' }],
+  const addKind = selectBox('Item type', [{ value: 'instrument', label: 'Instrument' }, { value: 'list', label: 'MIDI/Arp List' }],
     () => fillNumbers());
   const addBank = selectBox('Item bank', [{ value: 'main', label: 'Main' }, { value: 'aux', label: 'Aux' }], () => {});
   const addNumber = selectBox('Item number', [], () => {});
@@ -136,8 +136,9 @@ export function createSetupsPage(ctx: PageContext): Page {
   const add = button('Add item', () => void changeItems(setup => addSetupItem(setup, {
     kind: addKind.value as SetupItem['kind'], bank: addBank.value as Bank, number: Number(addNumber.value),
   }, page.view()?.memory), 'Item added.'));
-  items.body.append(slots, h('p', { class: 'row' }, addKind, addBank, addNumber, add),
-    h('p', { class: 'hint' }, 'Drag an item, or use its arrows, to reorder. The first Instrument is the Lead: it sets the button modes for the whole Setup. Item changes are saved at once.'));
+  items.body.append(h('p', { class: 'row' }, addKind, addBank, addNumber, add),
+    h('p', { class: 'hint' }, 'Drag or use arrows to reorder setup items. The first Instrument is the Lead.'),
+    slots);
   page.frame.body.append(items.element);
 
   const splits = h('p', { class: 'hint' });

@@ -76,17 +76,25 @@ describe('split keyboard', () => {
 
   it('highlights Lower and Upper splits with matching bands and omits handle vertical bars', () => {
     const { svg, handle } = setup();
-    expect(svg.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(27);
-    expect(svg.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(24);
+    expect(svg.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(28);
+    expect(svg.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(23);
     expect(svg.querySelectorAll('.split-key[data-region="upper"]')).toHaveLength(37);
     const lowerBand = svg.querySelector('.split-band[data-region="lower"]')!;
     const upperBand = svg.querySelector('.split-band[data-region="upper"]')!;
     expect(lowerBand.getAttribute('x')).toBe(String(PAD));
-    expect(lowerBand.getAttribute('width')).toBe(String(27 * SEMITONE));
+    expect(lowerBand.getAttribute('width')).toBe(String(28 * SEMITONE));
     expect(upperBand.getAttribute('x')).toBe(String(PAD + (72 - KEY_LOW) * SEMITONE));
     expect(upperBand.getAttribute('width')).toBe(String(37 * SEMITONE));
     expect(handle('lower').querySelector('line')).toBeNull();
     expect(handle('upper').querySelector('line')).toBeNull();
+  });
+
+  it('highlights A0 when the lower split is A0 (#138)', () => {
+    const { keyboard, svg } = setup();
+    keyboard.set(KEY_LOW, 72);
+    const lower = [...svg.querySelectorAll('.split-key[data-region="lower"]')];
+    expect(lower.map(key => key.getAttribute('data-midi'))).toEqual([String(KEY_LOW)]);
+    expect(svg.querySelector('.split-band[data-region="lower"]')!.getAttribute('width')).toBe(String(SEMITONE));
   });
 
   it('ignores input while disabled', () => {

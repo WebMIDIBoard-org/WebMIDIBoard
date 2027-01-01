@@ -419,6 +419,17 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
+  it('puts the add controls and instructions above the Setup items (#133)', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    const body = root.querySelector('.slot-list')!.parentElement!;
+    const [controls, hint, slots] = [...body.children];
+    expect(controls.querySelector('[aria-label="Item type"]')).not.toBeNull();
+    expect(controls.textContent).toContain('MIDI/Arp List');
+    expect(hint.textContent).toBe('Drag or use arrows to reorder setup items. The first Instrument is the Lead.');
+    expect(slots.classList.contains('slot-list')).toBe(true);
+    controller.close();
+  }, 20000);
+
   it('holds every arpeggiator parameter in one card', async () => {
     const { controller, root } = await open(createSetupsPage);
     const card = root.querySelector('#setup-P20')!.closest('.module')!;
@@ -441,8 +452,8 @@ describe('editor pages', () => {
     change(p1, '48');
     change(p2, '72');
     expect(handle('lower').getAttribute('aria-valuetext')).toBe('C3');
-    expect(root.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(27);
-    expect(root.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(24);
+    expect(root.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(28);
+    expect(root.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(23);
     expect(root.querySelectorAll('.split-key[data-region="upper"]')).toHaveLength(37);
     handle('upper').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     expect(p2.value).toBe('73');

@@ -96,10 +96,14 @@ describe('Setup editor helpers', () => {
 
   it('renders split regions and rejects reversed split drafts', () => {
     expect(splitPreview(48, 84).map(region => [region.region, region.first, region.last])).toEqual([
-      ['Lower', 21, 47],
-      ['Middle', 48, 83],
+      ['Lower', 21, 48],
+      ['Middle', 49, 83],
       ['Upper', 84, 108],
     ]);
+    // A lower split on A0 still puts A0 in the lower region.
+    expect(splitPreview(21, 84)[0]).toMatchObject({ first: 21, last: 21 });
+    // Equal splits: the shared key is Upper only.
+    expect(splitPreview(48, 48).map(region => region.last)).toEqual([47, 47, 108]);
     expect(splitPreview(84, 48)).toEqual([]);
     expect(() => updateSetupParameter(setup(), 'P1', 20)).toThrow();
   });
