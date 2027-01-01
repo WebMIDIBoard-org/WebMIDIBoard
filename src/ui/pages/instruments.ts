@@ -74,6 +74,16 @@ export function createInstrumentsPage(ctx: PageContext): Page {
       const field = paramField(findDescriptor(INSTRUMENT_DESCRIPTORS, id), 'instrument',
         value => page.edit(draft => updateInstrumentParameter(draft, id, value)), {
           labels: INSTRUMENT_LABELS[id],
+          ...(id === 'P2' ? {
+            formatInput: value => value === 0 ? 'None' : String(value),
+            parseInput: value => {
+              const normalized = value.trim();
+              if (normalized.toLowerCase() === 'none') return 0;
+              if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return null;
+              const parsed = Number(normalized);
+              return Number.isFinite(parsed) ? parsed : null;
+            },
+          } : {}),
         });
       fields.set(id, field);
       module.body.append(field.element);

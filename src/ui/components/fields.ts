@@ -18,6 +18,8 @@ export interface FieldOptions {
   readonly labels?: Readonly<Record<number, string>>;
   /** Extra readout beside a slider, e.g. a note name. */
   readonly format?: (value: number) => string;
+  readonly formatInput?: (value: number) => string;
+  readonly parseInput?: (value: string) => number | null;
   /** Include a range slider alongside the numeric input (default true). */
   readonly slider?: boolean;
 }
@@ -58,25 +60,49 @@ export function selectField(id: string, label: string, choices: readonly { value
 }
 
 function numericField(id: string, label: string, min: number, max: number,
-  onChange: (value: number) => void, options: { format?: (value: number) => string; slider?: boolean } = {}): Field {
+  onChange: (value: number) => void, options: {
+    format?: (value: number) => string;
+    formatInput?: (value: number) => string;
+    parseInput?: (value: string) => number | null;
+    slider?: boolean;
+  } = {}): Field {
   const withSlider = options.slider ?? true;
   const range = withSlider
     ? h('input', { type: 'range', class: 'slider', min: String(min), max: String(max), 'aria-label': `${label} slider` })
     : null;
-  const number = h('input', { type: 'number', class: 'input', id, min: String(min), max: String(max) });
+  const number = h('input', {
+    type: options.formatInput ? 'text' : 'number',
+    class: 'input',
+    id,
+    min: String(min),
+    max: String(max),
+  });
   const readout = h('output', { class: 'readout' });
   readout.hidden = !options.format;
   const show = (value: number): void => { if (options.format) readout.textContent = options.format(value); };
+  let currentValue = min;
   const set = (value: number): void => {
     if (range) range.value = String(value);
-    number.value = String(value);
+    number.value = options.formatInput ? options.formatInput(value) : String(value);
+    currentValue = value;
     show(value);
   };
-  range?.addEventListener('input', () => { number.value = range.value; show(Number(range.value)); });
+  range?.addEventListener('input', () => {
+    const value = Number(range.value);
+    number.value = options.formatInput ? options.formatInput(value) : range.value;
+    show(value);
+  });
   range?.addEventListener('change', () => onChange(Number(range.value)));
   number.addEventListener('change', () => {
     // Clamp typed entries so an out-of-range value never reaches a draft.
-    const value = Math.min(max, Math.max(min, Math.round(Number(number.value) || 0)));
+    const parsed = options.parseInput
+      ? options.parseInput(number.value)
+      : Number(number.value) || 0;
+    if (parsed === null || !Number.isFinite(parsed)) {
+      set(currentValue);
+      return;
+    }
+    const value = Math.min(max, Math.max(min, Math.round(parsed)));
     set(value);
     onChange(value);
   });
@@ -145,7 +171,12 @@ export function paramField(descriptor: Descriptor, prefix: string, onChange: (va
     const choices = Object.entries(labels).map(([value, text]) => ({ value: Number(value), label: text }));
     return selectField(id, label, choices, onChange);
   }
-  return numericField(id, label, min, max, onChange, { format: options.format, slider: options.slider });
+  return numericField(id, label, min, max, onChange, {
+    format: options.format,
+    formatInput: options.formatInput,
+    parseInput: options.parseInput,
+    slider: options.slider,
+  });
 }
 
 /**

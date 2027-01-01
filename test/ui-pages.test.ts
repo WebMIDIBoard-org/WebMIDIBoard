@@ -490,6 +490,36 @@ describe('instruments page layout (#134)', () => {
   }, 20000);
 });
 
+describe('instrument Program number zero (#146)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('displays Program zero as None in the entry box without adding a readout', async () => {
+    const { controller, root } = await open(createInstrumentsPage);
+    const program = root.querySelector<HTMLInputElement>('#instrument-P2')!;
+    change(program, '0');
+    expect(program.value).toBe('None');
+    const control = program.closest('.field-control')!;
+    expect(control.querySelector<HTMLElement>('.readout')!.hidden).toBe(true);
+    expect(control.textContent).toBe('');
+    controller.close();
+  }, 20000);
+
+  it.each(['0', 'None', 'none'])('accepts %s and stores Program number as numeric zero', async entry => {
+    const { controller, root } = await open(createInstrumentsPage);
+    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
+    const program = root.querySelector<HTMLInputElement>('#instrument-P2')!;
+    change(program, entry);
+    expect(program.value).toBe('None');
+    byText(root, 'Save Instrument').click();
+    await vi.waitFor(() => {
+      const instrument = decodeDeviceMemory(controller.snapshot.raw!).instruments
+        .find(item => item.bank === 'main' && item.number === 1)!;
+      expect(instrument.params.P2).toBe(0);
+    });
+    controller.close();
+  }, 20000);
+});
+
 describe('memory browsers', () => {
   beforeEach(() => localStorage.clear());
 
