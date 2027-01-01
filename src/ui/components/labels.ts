@@ -20,3 +20,24 @@ export const INSTRUMENT_LABELS: Readonly<Record<string, Labels>> = {
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const noteName = (midi: number): string => `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+
+const NOTE_OFFSETS: Readonly<Record<string, number>> = {
+  C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11,
+};
+
+/** Parse a note name using the displayed sharp spelling plus enharmonic flats. */
+export function parseNoteName(value: string): number | null {
+  const match = /^([A-G])([#b]?)(-?\d+)$/i.exec(value.trim());
+  if (!match) return null;
+  const letter = match[1]!.toUpperCase();
+  const accidental = match[2] === '#' ? 1 : match[2]?.toLowerCase() === 'b' ? -1 : 0;
+  const midi = (Number(match[3]) + 1) * 12 + NOTE_OFFSETS[letter]! + accidental;
+  return Number.isInteger(midi) && midi >= 0 && midi <= 127 ? midi : null;
+}
+
+/** Parse a numeric MIDI value or note name, restricted to the supplied panel range. */
+export function parseNoteValue(value: string, min: number, max: number): number | null {
+  const text = value.trim();
+  const parsed = /^\d+$/.test(text) ? Number(text) : parseNoteName(text);
+  return Number.isInteger(parsed) && parsed! >= min && parsed! <= max ? parsed : null;
+}

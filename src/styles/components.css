@@ -379,6 +379,16 @@
     font-family: var(--font-mono);
   }
 
+  .field[data-inline='true'] {
+    grid-template-columns: max-content max-content;
+    justify-content: start;
+  }
+
+  .field[data-inline='true'] .input[type='text'] {
+    width: var(--number-width);
+    font-family: var(--font-mono);
+  }
+
   .button:disabled,
   .select:disabled,
   .input:disabled,
@@ -714,7 +724,7 @@
     margin: 0 auto;
     user-select: none;
     font-family: var(--font-mono);
-    font-size: var(--roll-key-font);
+    font-size: var(--split-key-font);
   }
 
   .split-key rect {
@@ -742,7 +752,7 @@
   .split-handle {
     cursor: ew-resize;
     touch-action: none;
-    font-size: var(--text-xs);
+    font-size: var(--split-key-font);
   }
 
   .split-handle rect {

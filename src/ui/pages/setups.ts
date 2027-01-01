@@ -3,7 +3,7 @@ import { findDescriptor } from '../../schema/descriptor';
 import { SETUP_DESCRIPTORS } from '../../schema/setup';
 import { createBrowserDialog } from '../components/browser-dialog';
 import { button, createModule, h, selectBox, setChoices } from '../components/dom';
-import { paramField, tempoField } from '../components/fields';
+import { noteField, paramField, tempoField } from '../components/fields';
 import type { Field } from '../components/fields';
 import { noteName } from '../components/labels';
 import { createSplitKeyboard } from '../components/split-keyboard';
@@ -149,9 +149,11 @@ export function createSetupsPage(ctx: PageContext): Page {
     const descriptor = findDescriptor(SETUP_DESCRIPTORS, id);
     const onChange = (value: number): void => page.edit(draft => updateSetupParameter(draft, id, value));
     const isSplit = id === 'P1' || id === 'P2';
-    const format = isSplit ? noteName
-      : /^P1[0-4]$/.test(id) ? (v: number) => v === 0 ? 'Physical' : 'Fixed' : undefined;
-    const field = id === 'P26' ? tempoField(descriptor, 'setup', onChange)
+    const format = /^P1[0-4]$/.test(id) ? (v: number) => v === 0 ? 'Physical' : 'Fixed' : undefined;
+    const field = isSplit
+      ? noteField(`setup-${id}`, id === 'P1' ? 'Lower split point' : 'Upper split point',
+        descriptor.transform.range.min, descriptor.transform.range.max, onChange)
+      : id === 'P26' ? tempoField(descriptor, 'setup', onChange)
       : paramField(descriptor, 'setup', onChange, { format, slider: !isSplit });
     fields.set(id, field);
     body.append(field.element);

@@ -442,15 +442,27 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
-  it('keeps the split keyboard, numeric fields and draft in step without split sliders', async () => {
+  it('keeps compact split fields and the keyboard in step with numeric or named notes', async () => {
     const { controller, page, root } = await open(createSetupsPage);
     const handle = (which: string): Element => root.querySelector(`[data-handle="${which}"]`)!;
     const p1 = root.querySelector<HTMLInputElement>('#setup-P1')!;
     const p2 = root.querySelector<HTMLInputElement>('#setup-P2')!;
-    expect(p1.closest('.field-control')?.querySelector('.slider')).toBeNull();
-    expect(p2.closest('.field-control')?.querySelector('.slider')).toBeNull();
+    expect(p1.type).toBe('text');
+    expect(p2.type).toBe('text');
+    expect(p1.closest<HTMLElement>('.field')?.dataset.inline).toBe('true');
+    expect(p2.closest<HTMLElement>('.field')?.dataset.inline).toBe('true');
+    expect(p1.closest('.field')?.querySelector('label')?.textContent).toBe('Lower split point');
+    expect(p2.closest('.field')?.querySelector('label')?.textContent).toBe('Upper split point');
     change(p1, '48');
     change(p2, '72');
+    change(p1, 'Db4');
+    expect(p1.value).toBe('61');
+    expect(handle('lower').getAttribute('aria-valuetext')).toBe('C#4');
+    change(p1, '109');
+    expect(p1.getAttribute('aria-invalid')).toBe('true');
+    expect(p1.closest('.field')?.querySelector<HTMLElement>('.field-error')?.hidden).toBe(false);
+    expect(handle('lower').getAttribute('aria-valuetext')).toBe('C#4');
+    change(p1, '48');
     expect(handle('lower').getAttribute('aria-valuetext')).toBe('C3');
     expect(root.querySelectorAll('.split-key[data-region="lower"]')).toHaveLength(28);
     expect(root.querySelectorAll('.split-key[data-region="middle"]')).toHaveLength(23);
