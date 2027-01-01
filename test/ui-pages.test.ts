@@ -354,11 +354,29 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
+  it('places the list type selector below the Lists title row', async () => {
+    const { controller, root } = await open(createListsPage);
+    const header = root.querySelector('.page-header')!;
+    const selector = root.querySelector('fieldset.segmented')!;
+    expect(header.querySelector('fieldset.segmented')).toBeNull();
+    expect(selector.parentElement).toBe(root);
+    expect(selector.previousElementSibling).toBe(header);
+    controller.close();
+  }, 20000);
+
   it('shows the arp piano roll at once and keeps the slot pop-up in step', async () => {
     const { controller, root } = await open(createArpListsPage);
     const roll = root.querySelector('.pianoroll')!;
     const bars = (): string[] => [...roll.querySelectorAll('.pianoroll-note')].map(n => n.textContent!);
     expect(roll.closest('dialog')).toBeNull();
+    expect(root.textContent).toContain('Arp note sequence');
+    expect(root.textContent).not.toContain('of 16 notes. Columns are the order played.');
+    expect(root.querySelector('.hint')?.textContent).toBe(
+      'Click on the grid to add a note, click it again to edit velocity, and double-click it to delete. Keyboard: up and down choose a pitch, Enter adds it, Backspace removes the last note, left and right pick a note and V sets its velocity.');
+    const header = root.querySelector('.page-header')!;
+    expect(header.querySelector('select[aria-label="Arp list bank"]')).not.toBeNull();
+    expect([...header.querySelectorAll('button')].map(button => button.textContent))
+      .toEqual(['Refresh', 'Discard changes', 'Save note list']);
     const dialog = root.querySelector<HTMLDialogElement>('#arp-slot-dialog')!;
     expect(dialog.open).toBe(false);
     byText(root, 'Edit note slots').click();
@@ -370,6 +388,21 @@ describe('editor pages', () => {
     roll.querySelector('.pianoroll-viewport')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }));
     expect(byLabel<HTMLSelectElement>(root, 'Note 4').value).toBe('0');
     expect(bars()).toHaveLength(3);
+    controller.close();
+  }, 20000);
+
+  it('inserts a piano-roll note at an edge and shifts later notes', async () => {
+    const { controller, root } = await open(createArpListsPage);
+    const grid = root.querySelector<HTMLElement>('.pianoroll-roll-page')!;
+    vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 640, 1408));
+    const y = (108 - 60) * 16 + 8;
+    grid.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: y }));
+    const preview = root.querySelector<HTMLElement>('.pianoroll-preview')!;
+    expect(preview.dataset.insertEdge).toBe('left');
+
+    grid.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: y }));
+    expect([...root.querySelectorAll('.pianoroll-note')].map(note => note.textContent))
+      .toEqual(['C3', 'C4', 'E3', 'G3', 'B3']);
     controller.close();
   }, 20000);
 

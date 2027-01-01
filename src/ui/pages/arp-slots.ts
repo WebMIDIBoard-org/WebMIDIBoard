@@ -29,3 +29,10 @@ export function toggleArpNote(slots: readonly ArpSlot[], pitch: number, time: nu
   if (slots.length >= 16) return [...slots];
   return [...slots, { note: pitch, velocity: 9 }];
 }
+
+/** Insert a note at a sequence position, shifting later notes one slot to the right. */
+export function insertArpNote(slots: readonly ArpSlot[], pitch: number, time: number): ArpSlot[] {
+  if (pitch < 21 || pitch > 108 || !Number.isInteger(time) || time < 0 || slots.length >= 16) return [...slots];
+  const index = Math.min(time, slots.length);
+  return [...slots.slice(0, index), { note: pitch, velocity: 9 }, ...slots.slice(index)];
+}

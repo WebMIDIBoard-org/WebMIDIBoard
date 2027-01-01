@@ -6,7 +6,7 @@ import { sliderField } from '../components/fields';
 import { noteName } from '../components/labels';
 import { closeModal, openModal } from '../components/dialog';
 import { createPianoRoll } from '../piano-roll/piano-roll';
-import { readArpSlots, toggleArpNote, writeArpSlots } from './arp-slots';
+import { insertArpNote, readArpSlots, toggleArpNote, writeArpSlots } from './arp-slots';
 import type { ArpSlot } from './arp-slots';
 import { savedText } from './context';
 import type { Page, PageContext } from './context';
@@ -60,7 +60,6 @@ export function createArpListsPage(ctx: PageContext): Page {
         .filter(n => isPlayableArpNote(n.pitch));
       roll.setNotes(notes);
       roll.element.toggleAttribute('inert', view.busy);
-      count.textContent = `${notes.length} of 16 notes. Columns are the order played.`;
       // Centre once per list, and only when the roll is on screen.
       const shownList = `${ctx.controller.snapshot.workspaceId}:${bank}:${number}`;
       if (shownList !== centred && roll.element.clientHeight) {
@@ -71,9 +70,9 @@ export function createArpListsPage(ctx: PageContext): Page {
     },
   });
 
-  let centred = '';
   const save = button('Save note list', () => { roll.finish(); void onSave(); }, 'primary');
   page.frame.actions.append(bankSelect, numberSelect, page.reload, page.discard, save);
+  let centred = '';
 
   const change = (next: (slots: ArpSlot[]) => ArpSlot[]): void =>
     page.edit(draft => writeArpSlots(draft, next(readArpSlots(draft))));
@@ -82,19 +81,19 @@ export function createArpListsPage(ctx: PageContext): Page {
     columns: 16,
     numbered: true,
     onToggle: (pitch, time) => change(slots => toggleArpNote(slots, pitch, time)),
+    onInsert: (pitch, time) => change(slots => insertArpNote(slots, pitch, time)),
     onRemoveLast: () => change(slots => slots.slice(0, -1)),
     onVelocity: (time, velocity) => change(slots => slots.map((s, j) => j === time ? { ...s, velocity } : s)),
   });
 
-  const notes = createModule('Notes in the order played', 'full');
-  const count = h('p');
+  const notes = createModule('Arp note sequence', 'full');
   const open = button('Edit note slots', () => { roll.finish(); openModal(slotDialog); });
   const clear = button('Clear all notes', () => void (async () => {
     roll.finish();
     if (await ctx.confirm({ title: 'Clear all notes?', text: 'The list is emptied in your draft. The unit is unchanged until you save.', ok: 'Clear notes' })) change(() => []);
   })(), 'danger');
-  notes.body.append(count,
-    h('p', { class: 'hint' }, 'Click to add a note; click it again to remove it; double-click it to set velocity. Keyboard: up and down choose a pitch, Enter adds it, Backspace removes the last note, left and right pick a note and V sets its velocity.'),
+  notes.body.append(
+    h('p', { class: 'hint' }, 'Click on the grid to add a note, click it again to edit velocity, and double-click it to delete. Keyboard: up and down choose a pitch, Enter adds it, Backspace removes the last note, left and right pick a note and V sets its velocity.'),
     roll.element,
     h('p', { class: 'row' }, open, clear));
   const slotRows = h('section', { class: 'module-body' }, h('h2', { id: 'arp-slot-title' }, 'Edit note slots'));
