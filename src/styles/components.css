@@ -601,10 +601,9 @@
     content: '▲ ';
   }
 
-  /* Bin banks: a narrow card showing one bank as a numbered column */
+  /* Bin banks: one bank shown as a numbered column */
   .bin-card {
     width: 100%;
-    max-width: var(--bin-card-width);
   }
 
   .bin-banks {
