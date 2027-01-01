@@ -76,7 +76,6 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
   let selected: number | null = null;
   let editor: VelocityEditor | null = null;
   let editing: RollNote | null = null;
-  let pendingClick: { readonly timer: ReturnType<typeof setTimeout>; readonly run: () => void } | null = null;
   let swallowClick = false;
   let pointer: { readonly x: number; readonly y: number } | null = null;
 
@@ -177,16 +176,6 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
     viewport.scrollTop = (HIGH - target + 0.5) * rowHeight - viewport.clientHeight / 2;
   };
 
-  const cancelPendingClick = (): void => {
-    if (pendingClick) clearTimeout(pendingClick.timer);
-    pendingClick = null;
-  };
-  const flushPendingClick = (): void => {
-    const run = pendingClick?.run;
-    cancelPendingClick();
-    run?.();
-  };
-
   const openEditor = (time: number): void => {
     const note = current.find(n => n.time === time);
     if (!note || note.velocity === undefined || !options.onVelocity) return;
@@ -217,6 +206,17 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
     if (row <= EDGE_ROWS) editor.element.dataset.edge = 'top';
     else if (row > ROWS - EDGE_ROWS) editor.element.dataset.edge = 'bottom';
     notes.append(editor.element);
+    // A second quick press lands on the text box, which now covers the bar: treat it as remove.
+    const opened = editor;
+    const openedAt = performance.now();
+    opened.element.querySelector('.pianoroll-velocity-input')!.addEventListener('pointerdown', event => {
+      if (performance.now() - openedAt > DOUBLE_CLICK_DELAY_MS) return;
+      event.preventDefault();
+      swallowClick = true;
+      document.addEventListener('pointerup', () => setTimeout(() => { swallowClick = false; }), { once: true });
+      opened.close(false);
+      options.onToggle?.(note.pitch, time);
+    });
     editor.focus();
     editor.element.querySelector('.pianoroll-velocity-pop')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
@@ -251,7 +251,6 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
       if (swallowClick) { swallowClick = false; return; }
       const target = gridTarget(event.clientX, event.clientY);
       if (target?.edge && event.detail <= 1) {
-        cancelPendingClick();
         hidePreview();
         options.onInsert!(target.pitch, target.time);
         return;
@@ -261,26 +260,12 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
       if (node) {
         const time = Number(node.dataset.col) - 1;
         const notePitch = HIGH + 1 - Number(node.dataset.row);
-        flushPendingClick();
-        if (options.onVelocity && current.some(n => n.time === time && n.pitch === notePitch)) {
-          const run = (): void => openEditor(time);
-          pendingClick = { run, timer: setTimeout(flushPendingClick, DOUBLE_CLICK_DELAY_MS) };
-        }
+        if (options.onVelocity && current.some(n => n.time === time && n.pitch === notePitch)) openEditor(time);
         return;
       }
-      flushPendingClick();
       if (!target) return;
       hidePreview();
       options.onToggle!(target.pitch, target.time);
-    });
-
-    page.addEventListener('dblclick', event => {
-      const target = gridTarget(event.clientX, event.clientY);
-      if (target?.edge || swallowClick) return;
-      const node = noteAt(event.target);
-      if (!node) return;
-      cancelPendingClick();
-      options.onToggle!(HIGH + 1 - Number(node.dataset.row), Number(node.dataset.col) - 1);
     });
 
     const announceCursor = (): void => {
@@ -324,7 +309,6 @@ export function createPianoRoll(options: PianoRollOptions): PianoRoll {
       scrollToPitch(pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 2 : 60);
     },
     finish() {
-      flushPendingClick();
       editor?.close(true);
     },
   };

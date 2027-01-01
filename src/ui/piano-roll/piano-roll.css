@@ -314,8 +314,44 @@
     height: var(--roll-slider-length);
     writing-mode: vertical-lr;
     direction: rtl;
-    accent-color: var(--roll-cursor);
+    appearance: none;
+    background: transparent;
     cursor: pointer;
+    /* Bottom of the track to the thumb's centre, which stops half a thumb short of each end. */
+    --fill-stop: calc(var(--knob-size) / 2 + (100% - var(--knob-size)) * var(--roll-fill, 0));
+    --track-bg: linear-gradient(to top, var(--roll-cursor) var(--fill-stop), var(--roll-bar-line) var(--fill-stop));
+  }
+
+  /* Drawn by us: native range colours shift on hover and press. */
+  .pianoroll-velocity-slider::-webkit-slider-runnable-track {
+    width: var(--space-2);
+    border-radius: var(--radius-lg);
+    background: var(--track-bg);
+  }
+
+  .pianoroll-velocity-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--knob-size);
+    height: var(--knob-size);
+    margin-left: calc((var(--space-2) - var(--knob-size)) / 2);
+    border: var(--focus-width) solid var(--roll-cursor);
+    border-radius: 50%;
+    background: var(--roll-lane-white);
+  }
+
+  .pianoroll-velocity-slider::-moz-range-track {
+    width: var(--space-2);
+    border-radius: var(--radius-lg);
+    background: var(--track-bg);
+  }
+
+  .pianoroll-velocity-slider::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--knob-size);
+    height: var(--knob-size);
+    border: var(--focus-width) solid var(--roll-cursor);
+    border-radius: 50%;
+    background: var(--roll-lane-white);
   }
 
   .pianoroll-velocity[data-edge='top'] .pianoroll-velocity-pop {

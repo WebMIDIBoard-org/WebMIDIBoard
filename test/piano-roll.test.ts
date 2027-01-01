@@ -33,8 +33,7 @@ describe('piano roll', () => {
   };
   const doubleClick = (node: Element) => {
     click(node);
-    click(node, 2);
-    node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+    text().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
   };
   const type = (value: string) => {
     text().value = value;
@@ -74,8 +73,7 @@ describe('piano roll', () => {
   it('opens velocity editing on a single click without removing the note', () => {
     mount();
     click(bar());
-    expect(onToggle).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(DOUBLE_CLICK_DELAY_MS);
+    expect(text()).not.toBeNull();
     expect(onToggle).not.toHaveBeenCalled();
     expect(text().value).toBe(String(levelToMidi(9)));
   });
@@ -94,6 +92,7 @@ describe('piano roll', () => {
     type('999');
     expect(text().value).toBe('127');
     expect(slider().value).toBe('127');
+    expect(slider().dataset.fill).toBe('127');
     expect(bar().dataset.vel).toBe('15');
     expect(text().dataset.vel).toBe('15');
     expect(document.querySelector('.pianoroll-velocity-stored')).toBeNull();
@@ -182,7 +181,7 @@ describe('piano roll', () => {
     expect(styles).toContain('border-left: 3px solid var(--roll-insert-edge);');
     expect(styles).toContain('border-right: 3px solid var(--roll-insert-edge);');
     expect(styles).toContain('.pianoroll-preview:not([data-insert-edge])');
-    expect(tokens).toContain('--roll-insert-edge: #E6D0A0;');
+    expect(tokens).toContain('--roll-insert-edge: var(--roll-note);');
     expect(styles).not.toContain('.pianoroll-cursor');
   });
 
