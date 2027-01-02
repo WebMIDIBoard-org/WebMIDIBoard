@@ -115,7 +115,7 @@ describe('editor pages', () => {
     expect([...header.querySelectorAll('button')].map(button => button.textContent)).toEqual([
       'Save changes', 'Discard changes', 'Refresh',
     ]);
-    expect(root.querySelector('.module .row button')).toBeNull();
+    expect(root.querySelector('.module .row button:not(.icon-button)')).toBeNull();
     expect(byText(root, 'Discard changes').disabled).toBe(true);
     change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 1'), '2');
     expect(byText(root, 'Discard changes').disabled).toBe(false);
@@ -467,6 +467,62 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
+  it('reorders a bin bank with arrows and by dragging, without saving (#166)', async () => {
+    const { controller, root } = await open(createMasterPage);
+    const value = (bin: number): string => byLabel<HTMLSelectElement>(root, `Bank 1, bin ${bin}`).value;
+    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 1'), '11');
+    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 2'), '22');
+    change(byLabel<HTMLSelectElement>(root, 'Bank 1, bin 3'), '33');
+    expect(byLabel<HTMLButtonElement>(root, 'Move Bank 1, bin 1 up').disabled).toBe(true);
+    expect(byLabel<HTMLButtonElement>(root, 'Move Bank 1, bin 10 down').disabled).toBe(true);
+    byLabel<HTMLButtonElement>(root, 'Move Bank 1, bin 1 down').click();
+    expect([value(1), value(2), value(3)]).toEqual(['22', '11', '33']);
+    const rows = root.querySelector('.bin-grid')!.querySelectorAll('.slot');
+    rows[2].dispatchEvent(new Event('dragstart'));
+    rows[0].dispatchEvent(new Event('drop'));
+    expect([value(1), value(2), value(3)]).toEqual(['33', '22', '11']);
+    expect(byText(root, 'Save changes').disabled).toBe(false);
+    controller.close();
+  }, 20000);
+
+  it('adds a browser pick to the first empty slot and replaces on double-click (#171)', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    const pick = (label: string): void => byLabel<HTMLButtonElement>(root, label).click();
+    const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.slot-list .slot')];
+    byText(root, 'Instruments browser').click();
+    pick('Pick Instrument Main 5');
+    expect(rows()[3].querySelector('.slot-name')!.textContent).toBe('Instrument Main 5');
+    rows()[3].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    pick('Pick Instrument Main 6');
+    expect(rows()[3].querySelector('.slot-name')!.textContent).toBe('Instrument Main 6');
+    expect(status(root)).toBe('Item replaced. Choose Save Setup to keep the change.');
+    controller.close();
+  }, 20000);
+
+  it('holds a pick below slot 8 when full, and drops it on save (#171)', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    const pick = (number: number): void => {
+      byText(root, 'Instruments browser').click();
+      byLabel<HTMLButtonElement>(root, `Pick Instrument Main ${number}`).click();
+    };
+    const names = (): string[] => [...root.querySelectorAll('.slot-list .slot-name')].map(n => n.textContent!);
+    for (const number of [10, 11, 12, 13, 14]) pick(number);
+    pick(15);
+    expect(names()).toHaveLength(9);
+    expect(names()[8]).toBe('Instrument Main 15');
+    expect(status(root)).toContain('discarded on save');
+    byLabel<HTMLButtonElement>(root, 'Move Instrument Main 15 up').click();
+    expect(names()[7]).toBe('Instrument Main 15');
+    expect(names()[8]).toBe('Instrument Main 14');
+    byText(root, 'Save Setup').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Setup saved.'));
+    expect(names()).toHaveLength(8);
+    const items = decodeDeviceMemory(controller.snapshot.raw!).setups[0].items;
+    expect(items[7]).toMatchObject({ number: 15 });
+    expect(items).not.toContainEqual({ kind: 'instrument', bank: 'main', number: 14 });
+    controller.close();
+  }, 20000);
+
   it('renders no Select buttons in the bin editor', async () => {
     const { controller, root } = await open(createMasterPage);
     expect(byText(root, 'Select')).toBeUndefined();
@@ -592,7 +648,7 @@ describe('editor pages', () => {
     const [controls, hint, slots] = [...body.children];
     expect(controls.querySelector('[aria-label="Item type"]')).not.toBeNull();
     expect(controls.textContent).toContain('MIDI/Arp List');
-    expect(hint.textContent).toBe('Drag or use arrows to reorder setup items. The first Instrument is the Lead.');
+    expect(hint.textContent).toBe('Drag or use arrows to reorder setup items. Double-click an item to replace it. The first Instrument is the Lead.');
     expect(slots.classList.contains('slot-list')).toBe(true);
     controller.close();
   }, 20000);

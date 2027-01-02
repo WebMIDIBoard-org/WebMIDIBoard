@@ -1,4 +1,4 @@
-import type { Bank, Setup, SetupItem } from '../../model/models';
+import type { Bank, DeviceMemory, Setup, SetupItem } from '../../model/models';
 import { findDescriptor } from '../../schema/descriptor';
 import { SETUP_DESCRIPTORS } from '../../schema/setup';
 import { createBrowserDialog } from '../components/browser-dialog';
@@ -10,10 +10,14 @@ import { createSplitKeyboard } from '../components/split-keyboard';
 import { openArpPreview } from '../piano-roll/dialogs';
 import { draftValuesEqual } from '../drafts';
 import { addSetupItem, buildSetupSlotViews, deleteSetupItem, setupParameterErrors,
-  firstUnreferencedSetup, splitPreview, updateSetupParameter } from '../setup-editor';
+  firstUnreferencedSetup, HELD_INDEX, placeHeldItem, placeSetupItem, removeHeldItem, replaceSetupItem,
+  splitPreview, updateSetupParameter, withoutHeld } from '../setup-editor';
+import type { SetupDraft } from '../setup-editor';
+import { createDragGroup, moveButtons } from '../components/reorder';
 import { memoryView, savedText } from './context';
-import { buildSetupsBrowserRows, SETUPS_BROWSER_COLUMNS,
-  SETUPS_BROWSER_WIDTHS } from '../browsers';
+import { buildInstrumentsBrowserRows, buildListsBrowserRows, buildSetupsBrowserRows,
+  INSTRUMENTS_BROWSER_COLUMNS, INSTRUMENTS_BROWSER_WIDTHS, LISTS_BROWSER_COLUMNS, LISTS_BROWSER_WIDTHS,
+  SETUPS_BROWSER_COLUMNS, SETUPS_BROWSER_WIDTHS } from '../browsers';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
 import { moveSetupItem } from './setup-order';
@@ -40,7 +44,7 @@ export function createSetupsPage(ctx: PageContext): Page {
   const picker = selectBox('Setup number', Array.from({ length: 99 }, (_, i) => ({ value: i + 1, label: `Setup ${i + 1}` })),
     value => { fields.get('P26')?.reset?.(); number = Number(value); page.report(''); });
 
-  const page = createRecordPage<Setup>(ctx, {
+  const page = createRecordPage<SetupDraft>(ctx, {
     title: 'Setups',
     key: () => `setup:${number}`,
     label: () => `Setup ${number}`,
@@ -58,57 +62,13 @@ export function createSetupsPage(ctx: PageContext): Page {
       keyboard.setDisabled(view.busy);
       splits.textContent = splitPreview(P1, P2)
         .map(r => r.last < r.first ? `${r.region}: empty` : `${r.region}: ${noteName(r.first)}–${noteName(r.last)}`).join('. ');
-      slots.replaceChildren(...buildSetupSlotViews(view.draft, view.memory).map(slot => {
-        const item = slot.item;
-        let name = 'Empty';
-        if (item) {
-          const list = item.kind === 'list'
-            ? view.memory.lists.find(l => l.bank === item.bank && l.number === item.number) : null;
-          const kind = item.kind === 'instrument' ? 'Instrument' : list?.kind === 'arp' ? 'Arp note list' : 'MIDI list';
-          name = `${kind} ${bankName(item.bank)} ${item.number}`;
-        }
-        const row = h('li', { class: 'slot', 'data-state': item ? 'filled' : 'empty' },
-          h('span', { class: 'slot-index' }, String(slot.index + 1)),
-          h('span', { class: 'slot-name', title: name }, name),
-          h('span', { class: 'row' },
-            ...(slot.lead ? [h('span', { class: 'badge' }, 'Lead')] : []),
-            ...(slot.conflict ? [h('span', { class: 'badge', 'data-tone': 'warning' }, 'Shared channel')] : [])));
-        row.draggable = !view.busy && item !== null;
-        row.addEventListener('dragstart', event => {
-          dragFrom = slot.index;
-          row.dataset.drag = 'source';
-          event.dataTransfer?.setData('text/plain', String(slot.index)); // Firefox needs data to drag
-        });
-        row.addEventListener('dragend', () => { dragFrom = null; delete row.dataset.drag; });
-        row.addEventListener('dragover', event => {
-          if (dragFrom === null || dragFrom === slot.index) return;
-          event.preventDefault();
-          row.dataset.drag = 'over';
-        });
-        row.addEventListener('dragleave', () => { if (row.dataset.drag === 'over') delete row.dataset.drag; });
-        row.addEventListener('drop', event => {
-          event.preventDefault();
-          if (dragFrom !== null) move(dragFrom, slot.index);
-          dragFrom = null;
-        });
-        if (item) {
-          const actions = h('span', { class: 'row' });
-          for (const [step, symbol, word] of [[-1, '↑', 'up'], [1, '↓', 'down']] as const) {
-            const arrow = button(symbol, () => move(slot.index, slot.index + step));
-            arrow.className = 'button icon-button';
-            arrow.setAttribute('aria-label', `Move ${name} ${word}`);
-            arrow.disabled = view.busy || slot.index + step < 0 || slot.index + step > 7;
-            actions.append(arrow);
-          }
-          const remove = button('Remove', () => changeItems(
-            setup => deleteSetupItem(setup, item, { ...view.memory, setups: [setup] }), 'Item removed.'), 'danger');
-          remove.setAttribute('aria-label', `Remove ${name}`);
-          remove.disabled = view.busy;
-          actions.append(remove);
-          row.append(actions);
-        }
-        return row;
-      }));
+      const rows = buildSetupSlotViews(view.draft, view.memory)
+        .map(slot => itemRow(slot.index, slot.item, view, slot.lead, slot.conflict));
+      if (view.draft.held) rows.push(itemRow(HELD_INDEX, view.draft.held, view, false, false));
+      slots.replaceChildren(...rows);
+      holding.hidden = !view.draft.held;
+      instrumentsButton.disabled = view.busy;
+      listsButton.disabled = view.busy;
       add.disabled = view.busy;
       saveNew.disabled = !view.writable || setupParameterErrors(view.draft, view.memory).length > 0;
       save.disabled = !view.writable || !view.dirty || setupParameterErrors(view.draft, view.memory).length > 0;
@@ -134,7 +94,104 @@ export function createSetupsPage(ctx: PageContext): Page {
   page.frame.actions.append(picker, browseButton, page.reload, page.discard, saveNew, save);
   page.frame.element.append(browser.element);
 
-  let dragFrom: number | null = null;
+  // Which slot a browser pick replaces; null adds it to the first empty slot.
+  let target: number | null = null;
+  const dragRow = createDragGroup((from, to) => move(from, to));
+  const itemPicker = (kind: SetupItem['kind'], title: string): ReturnType<typeof createBrowserDialog> => {
+    const instrument = kind === 'instrument';
+    const dialog = createBrowserDialog(title, instrument ? INSTRUMENTS_BROWSER_COLUMNS : LISTS_BROWSER_COLUMNS, {
+      widths: instrument ? INSTRUMENTS_BROWSER_WIDTHS : LISTS_BROWSER_WIDTHS,
+      fixedColumns: 2,
+      selectLabel: row => `Pick ${instrument ? 'Instrument' : row[2]} ${row[1]} ${row[0]}`,
+      onSelect: row => {
+        dialog.close();
+        pick({ kind, bank: row[1] === 'Main' ? 'main' : 'aux', number: Number(row[0]) });
+      },
+    });
+    page.frame.element.append(dialog.element);
+    return dialog;
+  };
+  const instrumentPicker = itemPicker('instrument', 'Pick an Instrument');
+  const listPicker = itemPicker('list', 'Pick a MIDI or Arp list');
+  function browseItems(kind: SetupItem['kind'], slot: number | null): void {
+    const view = page.view();
+    if (!view || view.busy) return;
+    target = slot;
+    if (kind === 'instrument') instrumentPicker.open(buildInstrumentsBrowserRows(view.memory));
+    else listPicker.open(buildListsBrowserRows(view.memory));
+  }
+  const instrumentsButton = button('Instruments browser', () => browseItems('instrument', null));
+  const listsButton = button('Lists browser', () => browseItems('list', null));
+
+  function pick(item: SetupItem): void {
+    const view = page.view();
+    if (!view || view.busy) return;
+    const slot = target;
+    const result = slot === null ? placeSetupItem(view.draft, item) : replaceSetupItem(view.draft, slot, item);
+    if (result.error) return page.report(result.error, 'danger');
+    if (result.setup === view.draft) return;
+    page.edit(() => result.setup);
+    const held = result.setup.held && result.setup.held !== view.draft.held && slot === null;
+    page.report(held
+      ? 'All eight slots are full. The item is held below slot 8; move it into a slot or it is discarded on save.'
+      : `${slot === null ? 'Item added' : 'Item replaced'}. Choose Save Setup to keep the change.`,
+    held ? 'warning' : 'success');
+  }
+
+  function itemName(item: SetupItem, memory: DeviceMemory): string {
+    const list = item.kind === 'list'
+      ? memory.lists.find(l => l.bank === item.bank && l.number === item.number) : null;
+    const kind = item.kind === 'instrument' ? 'Instrument' : list?.kind === 'arp' ? 'Arp note list' : 'MIDI list';
+    return `${kind} ${bankName(item.bank)} ${item.number}`;
+  }
+
+  function itemRow(index: number, item: SetupItem | null, view: { busy: boolean; memory: DeviceMemory },
+    lead: boolean, conflict: boolean): HTMLLIElement {
+    const held = index === HELD_INDEX;
+    const name = item ? itemName(item, view.memory) : 'Empty';
+    const label = h('span', { class: 'slot-name', title: item ? `${name} (double-click to replace)` : name }, name);
+    const row = h('li', { class: 'slot', 'data-state': item ? 'filled' : 'empty' },
+      h('span', { class: 'slot-index' }, held ? '+' : String(index + 1)), label,
+      h('span', { class: 'row' },
+        ...(held ? [h('span', { class: 'badge', 'data-tone': 'warning' }, 'Holding')] : []),
+        ...(lead ? [h('span', { class: 'badge' }, 'Lead')] : []),
+        ...(conflict ? [h('span', { class: 'badge', 'data-tone': 'warning' }, 'Shared channel')] : [])));
+    if (held) row.classList.add('slot-held');
+    row.draggable = !view.busy && item !== null;
+    dragRow(row, index);
+    if (!item) return row;
+    label.tabIndex = 0;
+    label.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      browseItems(item.kind, index);
+    });
+    row.addEventListener('dblclick', event => {
+      if (!(event.target as Element).closest('button')) browseItems(item.kind, index);
+    });
+    const actions = h('span', { class: 'row' });
+    const [up, down] = moveButtons(name, step => {
+      if (!held) return move(index, index + step);
+      // From holding, up takes the last empty slot, or swaps with slot 8 when all are full.
+      const empty = page.view()?.draft.items.lastIndexOf(null) ?? -1;
+      move(HELD_INDEX, empty >= 0 ? empty : HELD_INDEX - 1);
+    });
+    up.disabled = view.busy || index === 0;
+    down.disabled = view.busy || held || index === HELD_INDEX - 1;
+    const remove = button('Remove', () => {
+      if (held) {
+        page.edit(removeHeldItem);
+        return page.report('Held item removed.');
+      }
+      changeItems(setup => deleteSetupItem(setup, item, { ...view.memory, setups: [setup] }), 'Item removed.');
+    }, 'danger');
+    remove.setAttribute('aria-label', `Remove ${name}`);
+    remove.disabled = view.busy;
+    actions.append(up, down, remove);
+    row.append(actions);
+    return row;
+  }
+
   const items = createModule('Items', 'full');
   const slots = h('ol', { class: 'slot-list' });
   const addKind = selectBox('Item type', [{ value: 'instrument', label: 'Instrument' }, { value: 'list', label: 'MIDI/Arp List' }],
@@ -146,12 +203,18 @@ export function createSetupsPage(ctx: PageContext): Page {
     setChoices(addNumber, Array.from({ length: count }, (_, i) => ({ value: first + i, label: String(first + i) })));
   }
   fillNumbers();
-  const add = button('Add item', () => changeItems(setup => addSetupItem(setup, {
-    kind: addKind.value as SetupItem['kind'], bank: addBank.value as Bank, number: Number(addNumber.value),
-  }, page.view()?.memory), 'Item added.'));
-  items.body.append(h('p', { class: 'row' }, addKind, addBank, addNumber, add),
-    h('p', { class: 'hint' }, 'Drag or use arrows to reorder setup items. The first Instrument is the Lead.'),
-    slots);
+  const add = button('Add item', () => changeItems(setup => {
+    const item: SetupItem = {
+      kind: addKind.value as SetupItem['kind'], bank: addBank.value as Bank, number: Number(addNumber.value),
+    };
+    return addSetupItem(setup, item, page.view()?.memory);
+  }, 'Item added.'));
+  const holding = h('p', { class: 'message', 'data-tone': 'warning' },
+    'The row below slot 8 has no slot. Drag it or use its arrow to move it into a slot, or it is discarded on save.');
+  holding.hidden = true;
+  items.body.append(h('p', { class: 'row' }, addKind, addBank, addNumber, add, instrumentsButton, listsButton),
+    h('p', { class: 'hint' }, 'Drag or use arrows to reorder setup items. Double-click an item to replace it. The first Instrument is the Lead.'),
+    slots, holding);
   page.frame.body.append(items.element);
 
   const splits = h('p', { class: 'hint' });
@@ -194,12 +257,21 @@ export function createSetupsPage(ctx: PageContext): Page {
   // Item changes are draft edits, like parameters; Save Setup writes both.
   function move(from: number, to: number): void {
     const focused = document.activeElement?.getAttribute('aria-label') ?? null;
-    changeItems(setup => ({ setup: moveSetupItem(setup, from, to), errors: [] }), 'Items reordered.');
+    if (from === HELD_INDEX) {
+      changeItems(setup => ({ setup: placeHeldItem(setup, to), errors: [] }), 'Items reordered.');
+    } else if (to === HELD_INDEX) {
+      // Dragging a slot onto the holding row swaps the two.
+      changeItems(setup => ({ setup: placeHeldItem(setup, from), errors: [] }), 'Items reordered.');
+    } else {
+      changeItems(setup => ({ setup: moveSetupItem(setup, from, to), errors: [] }), 'Items reordered.');
+    }
     // The list is rebuilt, so return focus to the same button on the moved item.
     if (focused) slots.querySelector<HTMLButtonElement>(`[aria-label="${focused}"]`)?.focus();
   }
 
-  function changeItems(change: (setup: Setup) => ReturnType<typeof addSetupItem>, done: string): void {
+  function changeItems(change: (setup: SetupDraft) => {
+    setup: SetupDraft; errors: ReturnType<typeof addSetupItem>['errors'];
+  }, done: string): void {
     const view = page.view();
     if (!view || view.busy) return;
     const result = change(view.draft);
@@ -216,7 +288,7 @@ export function createSetupsPage(ctx: PageContext): Page {
     if (!stored) return;
     // Items untouched in this draft keep the stored copy, which may be newer than the draft.
     const items = draftValuesEqual(view.draft.items, view.original.items) ? stored.items : view.draft.items;
-    const setup = { ...view.draft, items };
+    const setup = withoutHeld({ ...view.draft, items });
     if (!await ctx.controller.saveSetup(setup)) {
       return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.', 'danger');
     }
@@ -238,7 +310,7 @@ export function createSetupsPage(ctx: PageContext): Page {
       ok: `Save to ${target}`,
     })) return;
     const sourceKey = `setup:${number}`;
-    const setup = { ...view.draft, number: target };
+    const setup = withoutHeld({ ...view.draft, number: target });
     if (!await ctx.controller.saveSetup(setup)) {
       return page.report(ctx.controller.snapshot.error ?? 'Setup save failed or was blocked.', 'danger');
     }
@@ -255,5 +327,5 @@ export function createSetupsPage(ctx: PageContext): Page {
   ctx.controller.onChange(() => { syncBrowser(); page.refresh(); });
   page.refresh();
   syncBrowser();
-  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts, hidden: () => browser.close() };
+  return { element: page.frame.element, isDirty: page.isDirty, clearDrafts: page.clearDrafts, hidden: () => { browser.close(); instrumentPicker.close(); listPicker.close(); } };
 }

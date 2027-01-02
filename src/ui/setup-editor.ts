@@ -5,6 +5,62 @@ import { findDescriptor } from '../schema/descriptor';
 import { validateSetupAdd, validateSetupDelete, validateSetupRelations } from '../validation/cross-field';
 import { validateControlValue } from './forms';
 
+/** A Setup draft may also carry one browser pick that has no slot yet (#171). It is never stored. */
+export type SetupDraft = Setup & { readonly held?: SetupItem };
+
+/** Index of the holding row, one past the eight stored slots. */
+export const HELD_INDEX = 8;
+
+export function withoutHeld(draft: SetupDraft): Setup {
+  const { held: _held, ...setup } = draft;
+  return setup;
+}
+
+const sameSetupItem = (a: SetupItem, b: SetupItem): boolean =>
+  a.kind === b.kind && a.bank === b.bank && a.number === b.number;
+
+const hasItem = (draft: SetupDraft, item: SetupItem, except: number): boolean =>
+  [...draft.items, draft.held ?? null].some((other, i) =>
+    i !== except && other !== null && sameSetupItem(item, other));
+
+const DUPLICATE = 'This item is already in the Setup';
+
+/** Put a browser pick in the first empty slot, or in the holding row when all eight are full. */
+export function placeSetupItem(draft: SetupDraft, item: SetupItem): { setup: SetupDraft; error: string | null } {
+  if (hasItem(draft, item, -1)) return { setup: draft, error: DUPLICATE };
+  const index = draft.items.findIndex(slot => slot === null);
+  if (index >= 0) return { setup: replaceSetupItem(draft, index, item).setup, error: null };
+  if (draft.held) return { setup: draft, error: 'Move or remove the held item before adding another.' };
+  return { setup: { ...draft, held: item }, error: null };
+}
+
+/** Replace the contents of one slot, or of the holding row. */
+export function replaceSetupItem(draft: SetupDraft, index: number, item: SetupItem):
+  { setup: SetupDraft; error: string | null } {
+  const current = index === HELD_INDEX ? draft.held : draft.items[index];
+  if (current && sameSetupItem(current, item)) return { setup: draft, error: null };
+  if (hasItem(draft, item, index)) return { setup: draft, error: DUPLICATE };
+  if (index === HELD_INDEX) return { setup: { ...draft, held: item }, error: null };
+  const items = [...draft.items] as (SetupItem | null)[];
+  items[index] = item;
+  return { setup: { ...draft, items: items as unknown as Setup['items'] }, error: null };
+}
+
+/** Put the held item in a slot. An item already there moves to the holding row. */
+export function placeHeldItem(draft: SetupDraft, index: number): SetupDraft {
+  const { held } = draft;
+  if (!held || !Number.isInteger(index) || index < 0 || index >= HELD_INDEX) return draft;
+  const items = [...draft.items] as (SetupItem | null)[];
+  const displaced = items[index];
+  items[index] = held;
+  const next = { ...withoutHeld(draft), items: items as unknown as Setup['items'] };
+  return displaced ? { ...next, held: displaced } : next;
+}
+
+export function removeHeldItem(draft: SetupDraft): SetupDraft {
+  return withoutHeld(draft);
+}
+
 export interface SetupSlotView {
   readonly index: number;
   readonly item: SetupItem | null;

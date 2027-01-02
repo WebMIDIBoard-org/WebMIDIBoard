@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Reorder bin bank entries by dragging or with arrow buttons, matching the
+  Setup items table, and remove row banding (#166).
+- Add Instruments and Lists browsers to the Setup Items card, a holding row for
+  picks made when all eight slots are full, and double-click to replace an
+  item (#171).
 - Treat Setup item add, remove and reorder as draft edits, so Save Setup
   becomes available at once and writes items with parameters (#170).
 - Add a slider to the SysEx unit ID control on Master Parameters (#172).
