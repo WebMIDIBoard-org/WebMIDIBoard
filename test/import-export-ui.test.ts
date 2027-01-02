@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { decodeDeviceMemory } from '../src/codec/memory';
 import { CaptureController, MOCK_UNIT_ID, MockBoardTransport } from '../src/ui/diagnostics/capture';
 import { exportRecordSysex } from '../src/import-export';
-import { createImportExportPage } from '../src/ui/import-export';
+import { createImportPanel } from '../src/ui/import-export';
+import { createExportPanel } from '../src/ui/export-panel';
 import { CHECKSUM_COVERED, CHECKSUM_OFFSET, computeNvrsumRange, NVRAM_SIZE } from '../src/sysex';
 
 function validImage(): Uint8Array {
@@ -33,10 +34,11 @@ describe('Import / export page', () => {
       { category: 'setup', number: 1 },
       { category: 'master', number: 1 },
     ], 'master-and-setup').data;
-    const page = createImportExportPage(controller, () => undefined);
-    const input = page.querySelector<HTMLInputElement>('[aria-label="Import SysEx or MIDI file"]')!;
+    const page = createImportPanel(controller);
+    const input = page.querySelector<HTMLInputElement>('[aria-label="Import file"]')!;
     const prepare = Array.from(page.querySelectorAll('button'))
       .find(button => button.textContent === 'Apply import to offline image')!;
+    expect(prepare).toBeDefined();
     Object.defineProperty(input, 'files', {
       configurable: true,
       value: [{ name: 'master.syx', arrayBuffer: async () => data }],
@@ -57,37 +59,49 @@ describe('Import / export page', () => {
     expect(controller.snapshot.offlineChanged).toBe(true);
     expect(controller.snapshot.workspaceMode).toBe('offline');
     expect(board.sent).toEqual([]);
-    expect(page.querySelectorAll('[role="status"]')[1]?.textContent)
-      .toContain('applied to the offline image');
+    expect(page.textContent).toContain('applied to the offline image');
     confirm.mockRestore();
     controller.close();
   });
 
-  it('offers full backup formats and multi-record Setup export controls', () => {
+  it('offers full backup formats and a mixed-record checklist', () => {
     const controller = new CaptureController(new MockBoardTransport());
-    const page = createImportExportPage(controller, () => undefined);
-    const exportType = page.querySelector<HTMLSelectElement>('[aria-label="Export type"]')!;
-    const recordNumber = page.querySelector<HTMLSelectElement>('[aria-label="Record number"]')!;
-    const bank = page.querySelector<HTMLSelectElement>('[aria-label="Record bank"]')!;
+    expect(controller.createNewEditorImage()).toBe(true);
+    const page = createExportPanel(controller);
+    document.body.append(page);
     const format = page.querySelector<HTMLSelectElement>('[aria-label="Export file format"]')!;
+    const values = (): string[] => Array.from(format.options, option => option.value);
+    const pick = (key: string): void => page.querySelector<HTMLInputElement>(`[data-key="${key}"]`)!.click();
 
-    expect(Array.from(format.options, option => option.value)).toEqual(['syx', 'bin', 'json']);
-    expect(page.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+    expect(values()).toEqual(['json', 'syx', 'bin']);
+    page.querySelector<HTMLInputElement>('input[value="records"]')!.click();
+    expect(values()).toEqual(['syx']);
+    pick('setup::1');
+    expect(page.textContent).toContain('1 selected');
+    expect(page.querySelector<HTMLElement>('#export-setup-instruments')!.parentElement!.hidden).toBe(false);
+    pick('instrument:main:1');
+    expect(page.textContent).toContain('Export 2 records');
+    expect(page.querySelector<HTMLInputElement>('[aria-label="Export filename"]')!.value).toBe('midiboard-records');
+    controller.close();
+  });
 
-    exportType.value = 'setup';
-    exportType.dispatchEvent(new Event('change'));
-    expect(recordNumber.multiple).toBe(true);
-    expect(recordNumber.options).toHaveLength(99);
-    expect(bank.hidden).toBe(true);
-    expect(page.querySelector<HTMLInputElement>('#export-setup-instruments')?.hidden).toBe(false);
+  it('detects a full device image and offers a write destination', async () => {
+    const board = new MockBoardTransport();
+    const controller = new CaptureController(board);
+    const page = createImportPanel(controller);
+    const input = page.querySelector<HTMLInputElement>('[aria-label="Import file"]')!;
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [{ name: 'full.bin', arrayBuffer: async () => validImage().buffer }],
+    });
+    input.dispatchEvent(new Event('change'));
+    await new Promise(resolve => setTimeout(resolve, 0));
 
-    exportType.value = 'arp-list';
-    exportType.dispatchEvent(new Event('change'));
-    expect(Array.from(format.options, option => option.value)).toEqual(['mid', 'syx']);
-    expect(bank.hidden).toBe(false);
-    expect(recordNumber.multiple).toBe(true);
-    expect(page.querySelector<HTMLInputElement>('[aria-label="Import SysEx or MIDI file"]')?.accept)
-      .toBe('.syx,.mid');
+    expect(page.textContent).toContain('Full device image detected');
+    expect(controller.snapshot.restoreTargetName).toBe('full.bin');
+    expect(page.querySelector<HTMLInputElement>('input[value="offline"]')!.checked).toBe(true);
+    expect(board.sent).toEqual([]);
+    controller.close();
   });
 
   it('keeps destination mapping available for mixed Master and Setup imports', async () => {
@@ -100,8 +114,8 @@ describe('Import / export page', () => {
       { category: 'master', number: 1 },
       { category: 'setup', number: 1 },
     ], 'master-and-setup').data;
-    const page = createImportExportPage(controller, () => undefined);
-    const input = page.querySelector<HTMLInputElement>('[aria-label="Import SysEx or MIDI file"]')!;
+    const page = createImportPanel(controller);
+    const input = page.querySelector<HTMLInputElement>('[aria-label="Import file"]')!;
     Object.defineProperty(input, 'files', {
       configurable: true,
       value: [{ name: 'records.syx', arrayBuffer: async () => data }],

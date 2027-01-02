@@ -51,12 +51,13 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | --- | --- |
 | `src/main.ts` | Entry: chooses the real or development mock transport and starts the app. |
 | `src/ui/app.ts`, `src/ui/shell.ts` | Top bar, sidebar, hash routes, connection-status helpers and unload guard; the Connect split button creates or closes offline images, and status distinguishes an offline image from a connected or lost device session. |
-| `src/ui/pages/`, `src/ui/components/` | One module per editor page; shared DOM, field and dialog builders, header-level page actions, shared Master/bin save and discard, Save-as-new Setup/List flows, numeric/note-name split entry, the enlarged split keyboard, and browser rows selectable from any cell with a keyboard-accessible number button. |
+| `src/ui/pages/`, `src/ui/components/` | One module per editor page; shared DOM, field and dialog builders, a shared segmented control and download helper, header-level page actions, shared Master/bin save and discard, Save-as-new Setup/List flows, numeric/note-name split entry, the enlarged split keyboard, browser rows selectable from any cell with a keyboard-accessible number button, and the Diagnostic page: a terminal log over Codec, Writes or Both verification checks with guarded master recovery. |
 | `src/ui/piano-roll/` | Piano roll (see `third-party/piano-roll/`), 40px grid columns, editable Arp note sequences with text-free hover previews, note-yellow edge insertion markers, immediate click-to-velocity editing with quick second-press deletion, fixed-color slider fill and velocity-aware text contrast, and arpeggio preview engine. |
 | `src/ui/backup-restore.ts` | Imported offline image, full backup, guarded restore and recovery controls; image creation and closing live in the top-bar Connect split button. |
 | `src/styles/` | Design tokens and layered CSS. Component rules use tokens only; scripts never set `element.style`. |
 | `src/import-export.ts` | Validated full-memory, record SysEx and Arpeggiator Standard MIDI import/export, destination mapping, and memory-image merge helpers. |
-| `src/ui/import-export.ts` | Import/export controls; record imports update an open offline image or are staged into the guarded restore flow. |
+| `src/ui/import-export.ts` | Import panel: one drop zone, file detection and a write destination table; record imports update an open offline image or are staged into the guarded restore flow. |
+| `src/ui/export-panel.ts` | Export panel: a full backup in `.json`, `.syx` or `.bin`, or a checklist of records of any mix exported in one `.syx`, or Arpeggiator lists in a `.mid` file. |
 | `src/sysex/` | MIDIBoard SysEx framing: nibble packing, `NVRCSUM` checksum, read/write/Ack builders, write planner, message reassembler, safe-region constants. |
 | `src/backup-formats.ts` | Validated import/export for raw binary, SysEx and versioned JSON full-memory backups. |
 | `src/transport/` | WebMIDI access (`WebMidiTransport`) with selectable SysEx Unit ID, scripted `MockTransport`, session log + wire tap + replay, per-browser port and unit-ID memory. |
@@ -66,7 +67,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 | `src/codec/` | Setup, Master, Instrument and list record codecs plus full-memory codecs that preserve original bytes, create a synthetic starter image, and validate Setup relationships. |
 | `src/validation/` | Cross-field Setup validation and contextual edit checks. |
 | `src/schema/` | Shared parameter descriptors and Setup, Instrument, Master and list fields, and logical destination conversions. |
-| `src/ui/diagnostics/capture/` | Shared controller and hardware capture/verification page: connect, probe, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, guarded editor writes with optional session staging and undo/redo entries naming changed parameters without values, optional read-×3 stability check and verification report; the scripted mock board behind `?mock`. |
+| `src/ui/diagnostics/capture/` | Shared controller (gated editor saves, undo/redo entries naming changed parameters, verification and recovery state) and hardware capture page: connect, read all with progress + hex view, `.bin`/`.syx`/`.json`/`.log` downloads, optional read-×3 stability check; the scripted mock board behind `?mock`. |
 | `src/version.ts` | Build-stamped `APP_VERSION` / `APP_COMMIT` and the page version footer. |
 | `src/globals.d.ts`, `src/node-shims.d.ts` | Ambient declarations keeping the toolchain free of `@types/node`. |
 | `index.html` | SPA shell: `#app` root, self-contained favicon, build-injected CSP meta tag. |
@@ -80,7 +81,7 @@ CI (`.github/workflows/ci.yml`) runs the Markdown lint, actionlint, typecheck, t
 
 Do not assume these modules exist:
 
-- `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor pages (`src/ui/diagnostics/` already contains capture and verification views).
+- `src/memory` — device memory map · `src/cache` — local mirror of device memory · `src/ui` — the editor pages (`src/ui/diagnostics/` already contains the shared capture controller and page).
 
 ### Root
 

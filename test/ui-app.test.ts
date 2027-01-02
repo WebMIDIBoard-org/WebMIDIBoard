@@ -114,7 +114,7 @@ describe('application shell', () => {
     startApp(document.body, transport, controller, true);
 
     const connectBtn = document.querySelector<HTMLButtonElement>('#connect')!;
-    const diagnosticPage = document.querySelector<HTMLElement>('section.capture')!;
+    const diagnosticPage = document.querySelector<HTMLElement>('section.diag-page')!;
     expect(connectBtn.textContent).toBe('Connect');
     expect(connectBtn.disabled).toBe(false);
     expect(diagnosticPage.querySelector('h1')?.textContent).toBe('Diagnostic');
@@ -211,7 +211,7 @@ describe('application shell', () => {
     expect(statusText.textContent).toBe('Not connected');
     expect(status.dataset.state).toBe('idle');
 
-    const backupButtons = [...document.querySelectorAll<HTMLElement>('.legacy button')].map(button => button.textContent);
+    const backupButtons = [...document.querySelectorAll<HTMLElement>('.io-page button')].map(button => button.textContent);
     expect(backupButtons).not.toContain('Create new memory image');
     expect(backupButtons).not.toContain('Close offline image');
     expect(confirm).toHaveBeenCalledTimes(2);
