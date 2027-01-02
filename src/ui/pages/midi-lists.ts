@@ -6,6 +6,7 @@ import { selectField, sliderField } from '../components/fields';
 import { CHANNEL_1_STATUS_BYTES, channel1StatusLabel, formatHexByte, midiListDraftKey,
   midiListParameterErrors, midiListRecallPreview, parseHexByte, updateMidiListParameter } from '../midi-list-editor';
 import { firstUnreferencedList } from '../list-editor';
+import { changedParameterLabels } from '../history-labels';
 import { savedText } from './context';
 import type { Page, PageContext } from './context';
 import { createRecordPage } from './record-page';
@@ -38,6 +39,10 @@ export function createMidiListsPage(ctx: PageContext, actions?: HTMLElement): Pa
       label: 'Create empty MIDI list in this slot',
       run: () => ctx.controller.saveMidiList({ bank, number, kind: 'midi',
         params: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`P${i + 1}`, 0])) as MidiList['params'] }),
+    },
+    history: {
+      target: () => `List | MIDI ${bank === 'aux' ? 'Aux' : 'Main'} ${number}`,
+      changes: (before, after) => changedParameterLabels(before.params, after.params, LIST_DESCRIPTORS),
     },
     render(view) {
       count.set(view.draft.params.P1);
@@ -104,6 +109,7 @@ export function createMidiListsPage(ctx: PageContext, actions?: HTMLElement): Pa
       return page.report(ctx.controller.snapshot.error ?? 'MIDI list save failed or was blocked.', 'danger');
     }
     page.drafts.commit(key, view.draft);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, 'MIDI list saved.'));
   }
 
@@ -129,6 +135,7 @@ export function createMidiListsPage(ctx: PageContext, actions?: HTMLElement): Pa
     page.drafts.unregister(targetKey);
     number = target;
     numberSelect.value = String(target);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, `Saved as List ${bank === 'main' ? 'Main' : 'Aux'} ${target}.`));
   }
 

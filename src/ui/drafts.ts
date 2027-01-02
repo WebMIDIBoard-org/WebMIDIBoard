@@ -11,6 +11,18 @@ export type DraftTransition =
   | { readonly type: 'committed'; readonly id: string }
   | { readonly type: 'discarded'; readonly id: string };
 
+/** One unsaved draft as held in the undo/redo history. */
+export interface DraftSnapshotEntry {
+  readonly label: string;
+  readonly value: unknown;
+}
+
+/** Anything whose unsaved drafts undo/redo can capture and put back. */
+export interface DraftSource {
+  snapshot(): ReadonlyMap<string, DraftSnapshotEntry>;
+  restore(entries: ReadonlyMap<string, DraftSnapshotEntry>): void;
+}
+
 export interface NavigationGuardDecision {
   readonly allowed: boolean;
   readonly dirtyDraftIds: readonly string[];
@@ -68,11 +80,20 @@ export function draftValuesEqual(a: unknown, b: unknown): boolean {
       draftValuesEqual(left[key], right[key]));
 }
 
-export class DraftRegistry<T> {
+export class DraftRegistry<T> implements DraftSource {
   private readonly drafts = new Map<string, DraftState<T>>();
+  /** Values restored by undo/redo, waiting for their record to be registered again. */
+  private readonly pending = new Map<string, DraftSnapshotEntry>();
 
   register(id: string, label: string, value: T): DraftTransition {
     if (!id.trim()) throw new RangeError('Draft id is required');
+    const restored = this.pending.get(id);
+    if (restored) {
+      this.pending.delete(id);
+      this.drafts.set(id, { id, label, original: cloneDraftValue(value),
+        current: cloneDraftValue(restored.value as T) });
+      return { type: 'registered', id };
+    }
     const existing = this.drafts.get(id);
     if (existing && !draftValuesEqual(existing.original, existing.current)) {
       this.drafts.set(id, { ...existing, label });
@@ -104,10 +125,22 @@ export class DraftRegistry<T> {
 
   unregister(id: string): void {
     this.drafts.delete(id);
+    this.pending.delete(id);
   }
 
   clear(): void {
     this.drafts.clear();
+    this.pending.clear();
+  }
+
+  snapshot(): ReadonlyMap<string, DraftSnapshotEntry> {
+    return new Map(this.dirtyDrafts().map(draft =>
+      [draft.id, { label: draft.label, value: draft.current }]));
+  }
+
+  restore(entries: ReadonlyMap<string, DraftSnapshotEntry>): void {
+    this.clear();
+    for (const [id, entry] of entries) this.pending.set(id, entry);
   }
 
   get(id: string): DraftState<T> | undefined {
@@ -120,6 +153,7 @@ export class DraftRegistry<T> {
   }
 
   isDirty(id: string): boolean {
+    if (this.pending.has(id)) return true;
     const draft = this.drafts.get(id);
     return !!draft && !draftValuesEqual(draft.original, draft.current);
   }
@@ -131,7 +165,13 @@ export class DraftRegistry<T> {
         ...draft,
         original: cloneDraftValue(draft.original),
         current: cloneDraftValue(draft.current),
-      }));
+      }))
+      .concat(Array.from(this.pending, ([id, entry]) => ({
+        id,
+        label: entry.label,
+        original: cloneDraftValue(entry.value as T),
+        current: cloneDraftValue(entry.value as T),
+      })));
   }
 
   private require(id: string): DraftState<T> {

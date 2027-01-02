@@ -153,9 +153,9 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(undoMenu.hidden).toBe(false);
     const undoItems = [...undoMenu.querySelectorAll<HTMLButtonElement>('.history-item')];
     expect(undoItems.map(item => item.textContent)).toEqual([
-      'Instrument | Instrument 5 | Velocity map',
-      'Setup | Setup 1 | Attack velocity slider',
-      'Master Parameters | SysEx Unit ID',
+      'Save | Instrument | Instrument 5 | Velocity map',
+      'Save | Setup | Setup 1 | Attack velocity slider',
+      'Save | Master Parameters | SysEx Unit ID',
     ]);
 
     // Hovering the Setup entry (index 1) highlights both pending edits
@@ -168,10 +168,10 @@ describe('top-bar undo/redo history dropdown integration', () => {
     undoItems[1]!.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img1));
     expect(undoMenu.hidden).toBe(true);
-    expect(controller.snapshot.undoHistory).toEqual(['Master Parameters | SysEx Unit ID']);
+    expect(controller.snapshot.undoHistory).toEqual(['Save | Master Parameters | SysEx Unit ID']);
     expect(controller.snapshot.redoHistory).toEqual([
-      'Setup | Setup 1 | Attack velocity slider',
-      'Instrument | Instrument 5 | Velocity map',
+      'Save | Setup | Setup 1 | Attack velocity slider',
+      'Save | Instrument | Instrument 5 | Velocity map',
     ]);
     expect(redoBtn.disabled).toBe(false);
     expect(redoToggle.disabled).toBe(false);
@@ -181,8 +181,8 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(redoMenu.hidden).toBe(false);
     const redoItems = [...redoMenu.querySelectorAll<HTMLButtonElement>('.history-item')];
     expect(redoItems.map(item => item.textContent)).toEqual([
-      'Setup | Setup 1 | Attack velocity slider',
-      'Instrument | Instrument 5 | Velocity map',
+      'Save | Setup | Setup 1 | Attack velocity slider',
+      'Save | Instrument | Instrument 5 | Velocity map',
     ]);
 
     // Clicking the Instrument entry (index 1) redoes 2 steps -> back to img3
@@ -190,9 +190,9 @@ describe('top-bar undo/redo history dropdown integration', () => {
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img3));
     expect(redoMenu.hidden).toBe(true);
     expect(controller.snapshot.undoHistory).toEqual([
-      'Instrument | Instrument 5 | Velocity map',
-      'Setup | Setup 1 | Attack velocity slider',
-      'Master Parameters | SysEx Unit ID',
+      'Save | Instrument | Instrument 5 | Velocity map',
+      'Save | Setup | Setup 1 | Attack velocity slider',
+      'Save | Master Parameters | SysEx Unit ID',
     ]);
     expect(controller.snapshot.redoHistory).toEqual([]);
     expect(redoBtn.disabled).toBe(true);
@@ -201,7 +201,7 @@ describe('top-bar undo/redo history dropdown integration', () => {
     // Also verify single-step undo via left segment still works
     undoBtn.click();
     await vi.waitFor(() => expect(controller.snapshot.raw).toEqual(img2));
-    expect(controller.snapshot.redoHistory).toEqual(['Instrument | Instrument 5 | Velocity map']);
+    expect(controller.snapshot.redoHistory).toEqual(['Save | Instrument | Instrument 5 | Velocity map']);
 
     // And batch undo all the way to img0 updates Master UI input
     undoToggle.click();
@@ -258,12 +258,12 @@ describe('top-bar undo/redo history dropdown integration', () => {
     const menu = document.querySelector<HTMLElement>('#undo-history-menu')!;
     expect([...menu.querySelectorAll<HTMLButtonElement>('.history-item')].map(item => item.textContent))
       .toEqual([
-        'Master | Bin banks',
-        `List | Arp ${arpList.bank === 'aux' ? 'Aux' : 'Main'} ${arpList.number}`,
-        `List | MIDI ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`,
-        `Instrument | Aux Instrument ${auxInstrument.number} | Program number`,
-        'Setup | Setup 1 | Left split point',
-        'Master Parameters | Receive Program Change mapping',
+        'Save | Master | Bin banks',
+        `Save | List | Arp ${arpList.bank === 'aux' ? 'Aux' : 'Main'} ${arpList.number}`,
+        `Save | List | MIDI ${list.bank === 'aux' ? 'Aux' : 'Main'} ${list.number}`,
+        `Save | Instrument | Aux Instrument ${auxInstrument.number} | Program number`,
+        'Save | Setup | Setup 1 | Left split point',
+        'Save | Master Parameters | Receive Program Change mapping',
       ]);
     controller.close();
   });
@@ -280,7 +280,7 @@ describe('top-bar undo/redo history dropdown integration', () => {
 
     expect(await controller.saveSetup(changed)).toBe(true);
     expect(controller.snapshot.undoHistory).toEqual([
-      'Setup | Setup 1 | Left split point, Attack velocity slider',
+      'Save | Setup | Setup 1 | Left split point, Attack velocity slider',
     ]);
     controller.close();
   });
@@ -306,15 +306,15 @@ describe('top-bar undo/redo history dropdown integration', () => {
     expect(await controller.undo(2)).toBe(true);
     expect(controller.snapshot.raw).toEqual(img0);
     expect(controller.snapshot.redoHistory).toEqual([
-      'Setup | Setup 1 | Left split point',
-      'Instrument | Instrument 1 | Program number',
+      'Save | Setup | Setup 1 | Left split point',
+      'Save | Instrument | Instrument 1 | Program number',
     ]);
 
     expect(await controller.redo(2)).toBe(true);
     expect(controller.snapshot.raw).toEqual(img2);
     expect(controller.snapshot.undoHistory).toEqual([
-      'Instrument | Instrument 1 | Program number',
-      'Setup | Setup 1 | Left split point',
+      'Save | Instrument | Instrument 1 | Program number',
+      'Save | Setup | Setup 1 | Left split point',
     ]);
     controller.close();
   }, 30000);
