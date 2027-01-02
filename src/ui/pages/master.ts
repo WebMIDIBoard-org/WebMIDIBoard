@@ -3,6 +3,7 @@ import { validateMaster } from '../../model/models';
 import { button, createFrame, createModule, h, selectBox, setChoices, setMessage } from '../components/dom';
 import type { Tone } from '../components/dom';
 import { selectField, sliderField } from '../components/fields';
+import { createDragGroup, moveButtons, moveInList } from '../components/reorder';
 import { BIN_BANKS, BINS_PER_BANK, binEditorStatusText, binUnsavedText } from '../bin-banks';
 import { DraftRegistry, draftValuesEqual } from '../drafts';
 import { receiveProgramChangePreview } from '../master-editor';
@@ -49,6 +50,8 @@ export function createMasterPage(ctx: PageContext): Page {
   const bankRadios: HTMLInputElement[] = [];
   const bankLabels: HTMLElement[] = [];
   const bankLists: HTMLElement[] = [];
+  const binRows: HTMLLIElement[] = [];
+  const binArrows: [HTMLButtonElement, HTMLButtonElement][] = [];
   const bankPicker = h('fieldset', { class: 'segmented bin-banks' }, h('legend', { class: 'visually-hidden' }, 'Bin bank shown'));
   for (let bank = 0; bank < BIN_BANKS; bank++) {
     const radio = h('input', { type: 'radio', name: 'bin-bank', value: String(bank) });
@@ -57,13 +60,22 @@ export function createMasterPage(ctx: PageContext): Page {
     bankRadios.push(radio);
     bankLabels.push(label);
     bankPicker.append(h('label', {}, radio, label));
-    const list = h('section', { class: 'bin-grid' });
+    const list = h('ol', { class: 'slot-list bin-grid' });
+    const dragRow = createDragGroup((from, to) => moveBin(bank, from, to));
     for (let bin = 0; bin < BINS_PER_BANK; bin++) {
-      const select = selectBox(`Bank ${bank + 1}, bin ${bin + 1}`, [], value => editBin(bank, bin, Number(value)));
+      const name = `Bank ${bank + 1}, bin ${bin + 1}`;
+      const select = selectBox(name, [], value => editBin(bank, bin, Number(value)));
       select.className = 'select input';
       setChoices(select, setupChoices);
       selects.push(select);
-      list.append(h('label', { class: 'bin-row' }, h('span', {}, String(bin + 1)), select));
+      const arrows = moveButtons(name, step => moveBin(bank, bin, bin + step));
+      binArrows.push(arrows);
+      const row = h('li', { class: 'slot bin-slot' },
+        h('span', { class: 'slot-index' }, String(bin + 1)), select, h('span', {}),
+        h('span', { class: 'row' }, ...arrows));
+      dragRow(row, bin);
+      binRows.push(row);
+      list.append(row);
     }
     bankLists.push(list);
   }
@@ -93,6 +105,24 @@ export function createMasterPage(ctx: PageContext): Page {
       : { ...b, setups: b.setups.map((s, j) => j === bin ? setup : s) }));
     status = { text: '', tone: 'success' };
     render();
+  }
+
+  function moveBin(bank: number, from: number, to: number): void {
+    const draft = bins.get(BINS_KEY);
+    if (!draft || controller.snapshot.busy) return;
+    const next = moveInList(draft.current[bank].setups, from, to);
+    if (next === draft.current[bank].setups) return;
+    const focused = document.activeElement?.getAttribute('aria-label') ?? '';
+    bins.update(BINS_KEY, draft.current.map((b, i) => i !== bank ? b : { ...b, setups: [...next] }));
+    status = { text: '', tone: 'success' };
+    render();
+    // Rows are fixed and values move, so follow the moved value to its new row.
+    const match = /^Move .* (up|down)$/.exec(focused);
+    if (match) {
+      const [up, down] = binArrows[bank * BINS_PER_BANK + to];
+      const wanted = match[1] === 'up' ? up : down;
+      (wanted.disabled ? (match[1] === 'up' ? down : up) : wanted).focus();
+    }
   }
 
   async function onDiscardChanges(): Promise<void> {
@@ -226,6 +256,10 @@ export function createMasterPage(ctx: PageContext): Page {
       selects[i].value = String(setup);
       selects[i].disabled = snapshot.busy;
       selects[i].dataset.changed = String(setup !== saved[i]);
+      const bin = i % BINS_PER_BANK;
+      binRows[i].draggable = !snapshot.busy;
+      binArrows[i][0].disabled = snapshot.busy || bin === 0;
+      binArrows[i][1].disabled = snapshot.busy || bin === BINS_PER_BANK - 1;
       return setup !== saved[i];
     });
     const changedPerBank = bankLabels.map((label, bank) => {
