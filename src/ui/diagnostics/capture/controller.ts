@@ -45,6 +45,8 @@ import { SETUP_DESCRIPTORS } from '../../../schema/setup';
 import { arpListParameterErrors, prepareArpListSave } from '../../arp-list-editor';
 import type { ArpNoteList, BinBank, Instrument, Master, MidiList, Setup } from '../../../model/models';
 import { changedParameterLabels, parameterHistoryLabel } from '../../history-labels';
+import { draftValuesEqual } from '../../drafts';
+import type { DraftSnapshotEntry, DraftSource } from '../../drafts';
 import { type CaptureFile, buildCaptureFiles } from './downloads';
 import {
   comparisonReport,
@@ -191,6 +193,9 @@ export interface CaptureSnapshot {
   readonly comparisonText: string;
 }
 
+/** Every unsaved draft at one moment, per source. */
+export type DraftHistorySnapshot = ReadonlyMap<DraftSource, ReadonlyMap<string, DraftSnapshotEntry>>;
+
 export interface CaptureProgress {
   readonly bytesRead: number;
   readonly totalBytes: number;
@@ -242,6 +247,13 @@ export class CaptureController {
   private historyImages: Uint8Array[] = [];
   private historyRanges: Array<TargetRange | undefined> = [];
   private historyLabels: string[] = [];
+  /** Drafts before and after each entry; entry 0 has neither. */
+  private historyBefore: Array<DraftHistorySnapshot | undefined> = [];
+  private historyAfter: Array<DraftHistorySnapshot | undefined> = [];
+  /** True for a parameter edit, which changes drafts but not the memory image. */
+  private historyDraftOnly: boolean[] = [];
+  private historyMergeKeys: Array<string | undefined> = [];
+  private readonly draftSources = new Set<DraftSource>();
   private historyIndex = -1;
   private historyDeviceKey: string | null = null;
   private historyMasterIdChangeConfirmed = false;
@@ -295,6 +307,39 @@ export class CaptureController {
       this.transport.onPorts(() => this.emit()),
       this.session.onState(() => this.emit()),
     );
+  }
+
+  registerDraftSource(source: DraftSource): void {
+    this.draftSources.add(source);
+  }
+
+  /** Take this before changing a draft, then pass it to `recordDraftEdit`. */
+  captureDrafts(): DraftHistorySnapshot {
+    return new Map([...this.draftSources].map(source => [source, source.snapshot()]));
+  }
+
+  /**
+   * Add one unsaved change to the undo/redo history. Consecutive changes with the
+   * same `mergeKey` (one drag gesture) stay a single entry.
+   */
+  recordDraftEdit(label: string, before: DraftHistorySnapshot, mergeKey?: string): void {
+    const after = this.captureDrafts();
+    if (this.workingImage === null || draftValuesEqual(before, after)) return;
+    const head = this.historyIndex;
+    if (mergeKey !== undefined && head === this.historyImages.length - 1 &&
+        this.historyMergeKeys[head] === mergeKey) {
+      this.historyAfter[head] = after;
+    } else {
+      const image = this.historyImages[head] ?? Uint8Array.from(this.workingImage);
+      this.pushHistory(image, undefined, label, before, after, true, mergeKey);
+    }
+    this.emit();
+  }
+
+  /** Call after a save has committed or dropped its drafts, so redo matches the screen. */
+  syncDraftHistory(): void {
+    if (this.historyIndex > 0) this.historyAfter[this.historyIndex] = this.captureDrafts();
+    this.emit();
   }
 
   /** Open a validated backup as a local editing workspace, without a device connection. */
@@ -749,7 +794,8 @@ export class CaptureController {
       await this.commitEditedImage(next, false, this.targetRange('setup', setup.number),
         parameterHistoryLabel(
           `Setup | Setup ${setup.number}`,
-          changedParameterLabels(previous.params, setup.params, SETUP_DESCRIPTORS),
+          [...changedParameterLabels(previous.params, setup.params, SETUP_DESCRIPTORS),
+            ...(draftValuesEqual(previous.items, setup.items) ? [] : ['Items'])],
         ));
       return true;
     } catch (error) {
@@ -1421,10 +1467,11 @@ export class CaptureController {
     const original = this.workingImage;
     if (original === null) throw new RangeError('Read the device before saving.');
     if (original.every((byte, index) => byte === next[index])) return;
+    const saveLabel = `Save | ${label}`;
 
     if (this.offlineImage !== null) {
       this.offlineImage = Uint8Array.from(next);
-      this.recordEdit(next, confirmedIdChange, targetRange, label);
+      this.recordEdit(next, confirmedIdChange, targetRange, saveLabel);
       return;
     }
 
@@ -1447,7 +1494,7 @@ export class CaptureController {
       this.pendingImage = Uint8Array.from(next);
       this.pendingMasterIdChangeConfirmed ||= hasConfirmedIdChange;
     }
-    this.recordEdit(next, confirmedIdChange, targetRange, label);
+    this.recordEdit(next, confirmedIdChange, targetRange, saveLabel);
   }
 
   private async writeEditedImage(
@@ -1536,41 +1583,68 @@ export class CaptureController {
     label = 'Edit',
   ): void {
     if (this.historyIndex < 0 && this.lastRaw !== null) {
-      this.historyImages = [Uint8Array.from(this.lastRaw)];
-      this.historyRanges = [undefined];
-      this.historyLabels = [''];
-      this.historyIndex = 0;
-      this.historyDeviceKey = activeDeviceKey(this.transport);
+      this.resetHistoryEntries(this.lastRaw);
     }
-    this.historyImages = this.historyImages.slice(0, this.historyIndex + 1);
-    this.historyRanges = this.historyRanges.slice(0, this.historyIndex + 1);
-    this.historyLabels = this.historyLabels.slice(0, this.historyIndex + 1);
-    this.historyImages.push(Uint8Array.from(image));
-    this.historyRanges.push(targetRange);
-    this.historyLabels.push(label);
-    this.historyIndex = this.historyImages.length - 1;
+    const drafts = this.captureDrafts();
+    this.pushHistory(Uint8Array.from(image), targetRange, label, drafts, drafts, false);
     this.historyMasterIdChangeConfirmed ||= confirmedIdChange;
+  }
+
+  /** Append after the current position, dropping anything that could have been redone. */
+  private pushHistory(
+    image: Uint8Array,
+    range: TargetRange | undefined,
+    label: string,
+    before: DraftHistorySnapshot,
+    after: DraftHistorySnapshot,
+    draftOnly: boolean,
+    mergeKey?: string,
+  ): void {
+    if (this.historyIndex < 0) this.resetHistoryEntries(image);
+    const end = this.historyIndex + 1;
+    this.historyImages.splice(end, Infinity, image);
+    this.historyRanges.splice(end, Infinity, range);
+    this.historyLabels.splice(end, Infinity, label);
+    this.historyBefore.splice(end, Infinity, before);
+    this.historyAfter.splice(end, Infinity, after);
+    this.historyDraftOnly.splice(end, Infinity, draftOnly);
+    this.historyMergeKeys.splice(end, Infinity, mergeKey);
+    this.historyIndex = end;
+  }
+
+  private resetHistoryEntries(image: Uint8Array | null): void {
+    this.historyImages = image ? [Uint8Array.from(image)] : [];
+    this.historyRanges = image ? [undefined] : [];
+    this.historyLabels = image ? [''] : [];
+    this.historyBefore = image ? [undefined] : [];
+    this.historyAfter = image ? [undefined] : [];
+    this.historyDraftOnly = image ? [false] : [];
+    this.historyMergeKeys = image ? [undefined] : [];
+    this.historyIndex = image ? 0 : -1;
+    this.historyDeviceKey = image ? activeDeviceKey(this.transport) : null;
   }
 
   private resetEditHistory(image: Uint8Array | null): void {
     this.pendingImage = null;
     this.pendingDeviceKey = null;
     this.pendingMasterIdChangeConfirmed = false;
-    this.historyImages = image ? [Uint8Array.from(image)] : [];
-    this.historyRanges = image ? [undefined] : [];
-    this.historyLabels = image ? [''] : [];
-    this.historyIndex = image ? 0 : -1;
-    this.historyDeviceKey = image ? activeDeviceKey(this.transport) : null;
+    this.resetHistoryEntries(image);
     this.historyMasterIdChangeConfirmed = false;
+  }
+
+  private restoreDrafts(drafts: DraftHistorySnapshot | undefined): void {
+    for (const source of this.draftSources) source.restore(drafts?.get(source) ?? new Map());
   }
 
   private commonHistoryRange(fromIndex: number, toIndex: number): TargetRange | undefined {
     const start = Math.min(fromIndex, toIndex) + 1;
     const end = Math.max(fromIndex, toIndex);
-    const first = this.historyRanges[start];
+    // Parameter edits leave the image alone, so only saves decide the range.
+    const ranges = this.historyRanges.slice(start, end + 1)
+      .filter((_, i) => !this.historyDraftOnly[start + i]);
+    const first = ranges[0];
     if (!first) return undefined;
-    for (let i = start + 1; i <= end; i += 1) {
-      const range = this.historyRanges[i];
+    for (const range of ranges) {
       if (!range || range.address !== first.address || range.length !== first.length) {
         return undefined;
       }
@@ -1583,9 +1657,13 @@ export class CaptureController {
     const nextIndex = this.historyIndex + delta;
     const target = this.historyImages[nextIndex];
     if (!target || nextIndex < 0 || nextIndex >= this.historyImages.length) return false;
-    if (this.offlineImage !== null) {
-      this.offlineImage = Uint8Array.from(target);
+    const drafts = delta < 0 ? this.historyBefore[nextIndex + 1] : this.historyAfter[nextIndex];
+    // Steps made only of parameter edits never touch the image or the unit.
+    const draftsOnly = sameImage(target, this.historyImages[this.historyIndex]!);
+    if (this.offlineImage !== null || draftsOnly) {
+      if (this.offlineImage !== null) this.offlineImage = Uint8Array.from(target);
       this.historyIndex = nextIndex;
+      this.restoreDrafts(drafts);
       this.lastError = null;
       this.emit();
       return true;
@@ -1613,6 +1691,7 @@ export class CaptureController {
         this.pendingMasterIdChangeConfirmed = !!this.pendingImage && this.historyMasterIdChangeConfirmed;
       }
       this.historyIndex = nextIndex;
+      this.restoreDrafts(drafts);
       this.lastError = null;
       return true;
     } catch (error) {

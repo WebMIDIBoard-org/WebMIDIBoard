@@ -76,7 +76,9 @@ export function createListsPage(ctx: PageContext): ListsPage {
       });
       switching = false;
       if (!confirmed || ctx.controller.snapshot.busy) return show();
+      const before = ctx.controller.captureDrafts();
       leaving.clearDrafts();
+      ctx.controller.recordDraftEdit('Discard changes | Lists', before);
     }
     mode = next;
     show();

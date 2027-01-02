@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Record every unsaved parameter change as its own undo/redo step, keep undo
+  and redo working across saves, and list each save as a separate `Save` entry
+  (#168).
 - Reorder bin bank entries by dragging or with arrow buttons, matching the
   Setup items table, and remove row banding (#166).
 - Add Instruments and Lists browsers to the Setup Items card, a holding row for

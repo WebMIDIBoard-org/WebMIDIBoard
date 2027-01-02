@@ -9,6 +9,7 @@ import { noteName } from '../components/labels';
 import { createSplitKeyboard } from '../components/split-keyboard';
 import { openArpPreview } from '../piano-roll/dialogs';
 import { draftValuesEqual } from '../drafts';
+import { changedParameterLabels } from '../history-labels';
 import { addSetupItem, buildSetupSlotViews, deleteSetupItem, setupParameterErrors,
   firstUnreferencedSetup, HELD_INDEX, placeHeldItem, placeSetupItem, removeHeldItem, replaceSetupItem,
   splitPreview, updateSetupParameter, withoutHeld } from '../setup-editor';
@@ -52,6 +53,14 @@ export function createSetupsPage(ctx: PageContext): Page {
     unavailable: () => 'This Setup is unavailable.',
     errors: (draft, memory) => setupParameterErrors(draft, memory),
     record: () => ({ kind: 'setup', number }),
+    history: {
+      target: () => `Setup | Setup ${number}`,
+      changes: (before, after) => [
+        ...changedParameterLabels(before.params, after.params, SETUP_DESCRIPTORS),
+        ...(draftValuesEqual(before.items, after.items) ? [] : ['Items']),
+        ...(draftValuesEqual(before.held, after.held) ? [] : ['Holding slot']),
+      ],
+    },
     render(view) {
       for (const [id, field] of fields) {
         field.set(view.draft.params[id as keyof Setup['params']]);
@@ -218,8 +227,11 @@ export function createSetupsPage(ctx: PageContext): Page {
   page.frame.body.append(items.element);
 
   const splits = h('p', { class: 'hint' });
-  const keyboard = createSplitKeyboard((handle, note) =>
-    page.edit(draft => updateSetupParameter(draft, handle === 'lower' ? 'P1' : 'P2', note)));
+  const keyboard = createSplitKeyboard((handle, note) => {
+    const gesture = keyboard.gesture();
+    page.edit(draft => updateSetupParameter(draft, handle === 'lower' ? 'P1' : 'P2', note),
+      gesture === undefined ? undefined : `split:${number}:${handle}:${gesture}`);
+  });
 
   function addField(body: HTMLElement, id: string): void {
     const descriptor = findDescriptor(SETUP_DESCRIPTORS, id);
@@ -293,6 +305,7 @@ export function createSetupsPage(ctx: PageContext): Page {
       return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.', 'danger');
     }
     page.drafts.commit(`setup:${setup.number}`, setup);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, 'Setup saved.'));
   }
 
@@ -318,6 +331,7 @@ export function createSetupsPage(ctx: PageContext): Page {
     page.drafts.unregister(targetKey);
     number = target;
     picker.value = String(target);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, `Saved as Setup ${target}.`));
   }
 

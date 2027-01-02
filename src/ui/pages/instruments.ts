@@ -8,6 +8,7 @@ import type { Field } from '../components/fields';
 import { INSTRUMENT_LABELS } from '../components/labels';
 import { affectedInstrumentSetups, buildInstrumentPickerOptions, firstUnreferencedInstrument,
   instrumentDraftKey, instrumentParameterErrors, updateInstrumentParameter } from '../instrument-editor';
+import { changedParameterLabels } from '../history-labels';
 import { memoryView, savedText } from './context';
 import { buildInstrumentsBrowserRows, INSTRUMENTS_BROWSER_COLUMNS,
   INSTRUMENTS_BROWSER_WIDTHS } from '../browsers';
@@ -48,6 +49,10 @@ export function createInstrumentsPage(ctx: PageContext): Page {
     unavailable: () => 'This Instrument is unavailable.',
     errors: draft => instrumentParameterErrors(draft),
     record: () => ({ kind: 'instrument', number, bank }),
+    history: {
+      target: () => `Instrument | ${bank === 'aux' ? 'Aux Instrument' : 'Instrument'} ${number}`,
+      changes: (before, after) => changedParameterLabels(before.params, after.params, INSTRUMENT_DESCRIPTORS),
+    },
     render(view) {
       for (const [id, field] of fields) {
         field.set(view.draft.params[id as keyof Instrument['params']]);
@@ -126,6 +131,7 @@ export function createInstrumentsPage(ctx: PageContext): Page {
     page.drafts.unregister(instrumentDraftKey(bank, target));
     number = target;
     numberSelect.value = String(target);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, `Saved as ${name()}.`));
   }
 
@@ -139,6 +145,7 @@ export function createInstrumentsPage(ctx: PageContext): Page {
       return page.report(ctx.controller.snapshot.error ?? 'Instrument save failed or was blocked.', 'danger');
     }
     page.drafts.commit(key, view.draft);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, 'Instrument saved.'));
   }
 

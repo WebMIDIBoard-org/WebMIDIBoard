@@ -6,6 +6,8 @@ import { selectField, sliderField } from '../components/fields';
 import { createDragGroup, moveButtons, moveInList } from '../components/reorder';
 import { BIN_BANKS, BINS_PER_BANK, binEditorStatusText, binUnsavedText } from '../bin-banks';
 import { DraftRegistry, draftValuesEqual } from '../drafts';
+import { changedParameterLabels, parameterHistoryLabel } from '../history-labels';
+import { MASTER_DESCRIPTORS } from '../../schema/master-list';
 import { receiveProgramChangePreview } from '../master-editor';
 import { EMPTY_TEXT, canWrite, memoryView, savedText, writeWarning } from './context';
 import type { Page, PageContext } from './context';
@@ -17,6 +19,8 @@ export function createMasterPage(ctx: PageContext): Page {
   const { controller } = ctx;
   const master = new DraftRegistry<Master>();
   const bins = new DraftRegistry<readonly BinBank[]>();
+  controller.registerDraftSource(master);
+  controller.registerDraftSource(bins);
   const frame = createFrame('Master Parameters');
   let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
   let workspaceId = controller.snapshot.workspaceId;
@@ -93,17 +97,23 @@ export function createMasterPage(ctx: PageContext): Page {
   function edit(id: 'MP1' | 'MP2', value: number): void {
     const draft = master.get(MASTER_KEY);
     if (!draft) return;
-    master.update(MASTER_KEY, { params: { ...draft.current.params, [id]: value } });
+    const before = controller.captureDrafts();
+    const params = { ...draft.current.params, [id]: value };
+    master.update(MASTER_KEY, { params });
     status = { text: '', tone: 'success' };
+    controller.recordDraftEdit(parameterHistoryLabel('Master Parameters',
+      changedParameterLabels(draft.current.params, params, MASTER_DESCRIPTORS)), before);
     render();
   }
 
   function editBin(bank: number, bin: number, setup: number): void {
     const draft = bins.get(BINS_KEY);
     if (!draft) return;
+    const before = controller.captureDrafts();
     bins.update(BINS_KEY, draft.current.map((b, i) => i !== bank ? b
       : { ...b, setups: b.setups.map((s, j) => j === bin ? setup : s) }));
     status = { text: '', tone: 'success' };
+    controller.recordDraftEdit(`Master | Bank ${bank + 1}, bin ${bin + 1}`, before);
     render();
   }
 
@@ -113,8 +123,10 @@ export function createMasterPage(ctx: PageContext): Page {
     const next = moveInList(draft.current[bank].setups, from, to);
     if (next === draft.current[bank].setups) return;
     const focused = document.activeElement?.getAttribute('aria-label') ?? '';
+    const before = controller.captureDrafts();
     bins.update(BINS_KEY, draft.current.map((b, i) => i !== bank ? b : { ...b, setups: [...next] }));
     status = { text: '', tone: 'success' };
+    controller.recordDraftEdit(`Master | Bank ${bank + 1} order`, before);
     render();
     // Rows are fixed and values move, so follow the moved value to its new row.
     const match = /^Move .* (up|down)$/.exec(focused);
@@ -131,8 +143,10 @@ export function createMasterPage(ctx: PageContext): Page {
       text: 'The values last read from the unit will be restored.',
       ok: 'Discard changes',
     })) return;
+    const before = controller.captureDrafts();
     master.unregister(MASTER_KEY);
     bins.unregister(BINS_KEY);
+    controller.recordDraftEdit('Discard changes | Master Parameters', before);
     render();
   }
 
@@ -159,12 +173,14 @@ export function createMasterPage(ctx: PageContext): Page {
         return;
       }
       bins.commit(BINS_KEY, binsDraft!.current);
+      controller.syncDraftHistory();
       binsSaved = true;
     }
 
     if (masterCanSave) {
       if (await controller.saveMaster(masterDraft!.current, changesId)) {
         master.commit(MASTER_KEY, masterDraft!.current);
+        controller.syncDraftHistory();
       } else {
         const error = controller.snapshot.error ?? 'Master save failed or was blocked.';
         status = {

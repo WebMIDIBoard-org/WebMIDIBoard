@@ -120,7 +120,8 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
       return;
     }
     const busy = controller.snapshot.busy;
-    const hasUnsavedDrafts = [...pages.values()].some(page => page.isDirty());
+    // Only the page being left matters: undo/redo may hold drafts on other pages.
+    const hasUnsavedDrafts = pages.get(active)!.isDirty();
     const decision = shellNavigationGuard(active, requested, busy, hasUnsavedDrafts);
     if (!decision.allowed) {
       window.history.replaceState(null, '', decision.replaceHash ?? SHELL_NAVIGATION.find(i => i.route === active)!.href);
@@ -134,7 +135,10 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
       }).then(confirmed => {
         confirmingNavigation = false;
         if (!confirmed || controller.snapshot.busy) return;
-        clearDrafts();
+        const before = controller.captureDrafts();
+        pages.get(active)!.clearDrafts();
+        controller.recordDraftEdit('Discard changes', before);
+        dirtyChanged();
         window.history.replaceState(null, '', destination.href);
         applyRoute(requested);
         if (legacy) void lists.setMode(legacy);

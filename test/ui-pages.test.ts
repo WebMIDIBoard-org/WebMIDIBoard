@@ -179,7 +179,8 @@ describe('editor pages', () => {
     byText(root, 'Add item').click();
     byText(root, 'Save Setup').click();
     await vi.waitFor(() => expect(status(root)).toContain('Setup saved.'));
-    expect(await controller.undo()).toBe(true);
+    // Undo the save, then the add itself.
+    expect(await controller.undo(2)).toBe(true);
     change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
     byText(root, 'Save Setup').click();
     await vi.waitFor(() => {
@@ -187,6 +188,46 @@ describe('editor pages', () => {
       expect(setup.params.P25).toBe(-5);
       expect(setup.items).not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
     });
+    controller.close();
+  }, 20000);
+
+  it('undoes and redoes single edits across a save (#168)', async () => {
+    const { controller, root } = await open(createSetupsPage);
+    const field = (): HTMLInputElement => root.querySelector<HTMLInputElement>('#setup-P25')!;
+    const stored = (): number => decodeDeviceMemory(controller.snapshot.raw!).setups[0].params.P25;
+    const start = stored();
+    change(field(), '-5');
+    change(field(), '-7');
+    expect(controller.snapshot.undoHistory).toHaveLength(2);
+    byText(root, 'Save Setup').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Setup saved.'));
+    change(field(), '3');
+    expect(controller.snapshot.undoHistory.map(label => label.startsWith('Save | '))).toEqual(
+      [false, true, false, false]);
+
+    await controller.undo();
+    expect([stored(), field().value]).toEqual([-7, '-7']);
+    await controller.undo(); // the save: memory reverts, the edit is unsaved again
+    expect([stored(), field().value]).toEqual([start, '-7']);
+    expect(byText(root, 'Save Setup').disabled).toBe(false);
+    await controller.undo();
+    expect([stored(), field().value]).toEqual([start, '-5']);
+    await controller.undo();
+    expect(field().value).toBe(String(start));
+    expect(byText(root, 'Save Setup').disabled).toBe(true);
+    await controller.redo(4);
+    expect([stored(), field().value]).toEqual([-7, '3']);
+    controller.close();
+  }, 20000);
+
+  it('makes Discard changes undoable (#168)', async () => {
+    const { controller, root } = await open(createMasterPage);
+    const bin = (): string => byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3').value;
+    change(byLabel<HTMLSelectElement>(root, 'Bank 2, bin 3'), '44');
+    byText(root, 'Discard changes').click();
+    await vi.waitFor(() => expect(bin()).not.toBe('44'));
+    await controller.undo();
+    expect(bin()).toBe('44');
     controller.close();
   }, 20000);
 

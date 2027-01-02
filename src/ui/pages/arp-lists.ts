@@ -46,6 +46,17 @@ export function createArpListsPage(ctx: PageContext, actions?: HTMLElement): Pag
         return ctx.controller.saveArpList({ bank, number, kind: 'arp', params: params as ArpNoteList['params'] });
       },
     },
+    history: {
+      target: () => `List | Arp ${bank === 'aux' ? 'Aux' : 'Main'} ${number}`,
+      changes: (before, after) => {
+        const keys = Object.keys(after.params) as (keyof ArpNoteList['params'])[];
+        const changed = keys.filter(key => before.params[key] !== after.params[key]);
+        return [
+          ...(changed.some(key => key !== 'P19') ? ['Notes'] : []),
+          ...(changed.includes('P19') ? ['Most recent velocity'] : []),
+        ];
+      },
+    },
     render(view) {
       const slots = readArpSlots(view.draft);
       rows.forEach((row, i) => {
@@ -137,6 +148,7 @@ export function createArpListsPage(ctx: PageContext, actions?: HTMLElement): Pag
       return page.report(ctx.controller.snapshot.error ?? 'Note list save failed or was blocked.', 'danger');
     }
     page.drafts.commit(key, view.draft);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, 'Note list saved.'));
   }
 
@@ -162,6 +174,7 @@ export function createArpListsPage(ctx: PageContext, actions?: HTMLElement): Pag
     page.drafts.unregister(targetKey);
     number = target;
     numberSelect.value = String(target);
+    ctx.controller.syncDraftHistory();
     page.report(savedText(ctx.controller.snapshot, `Saved as List ${bank === 'main' ? 'Main' : 'Aux'} ${target}.`));
   }
 

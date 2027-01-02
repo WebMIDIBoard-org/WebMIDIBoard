@@ -5,6 +5,7 @@ import { button, createFrame, setMessage } from '../components/dom';
 import type { Frame, Tone } from '../components/dom';
 import { DraftRegistry, draftValuesEqual } from '../drafts';
 import type { CaptureSnapshot } from '../diagnostics/capture';
+import { parameterHistoryLabel } from '../history-labels';
 import { EMPTY_TEXT, canWrite, memoryView, writeWarning } from './context';
 import type { PageContext } from './context';
 
@@ -30,6 +31,8 @@ export interface RecordOptions<T> {
   /** Explains a null `read`. */
   readonly unavailable: () => string;
   readonly render: (view: RecordView<T>) => void;
+  /** How one unsaved change reads in the undo/redo menu. */
+  readonly history: { target: () => string; changes: (before: T, after: T) => readonly string[] };
   readonly errors: (draft: T, memory: DeviceMemory) => readonly string[];
   /** The record that Refresh reads again. */
   readonly record: () => { kind: MemoryRecordKind; number: number; bank?: Bank };
@@ -44,7 +47,8 @@ export interface RecordPage<T> {
   readonly discard: HTMLButtonElement;
   readonly reload: HTMLButtonElement;
   view(): RecordView<T> | null;
-  edit(change: (draft: T) => T): void;
+  /** Change the draft as one undo step; equal `mergeKey`s in a row share the step. */
+  edit(change: (draft: T) => T, mergeKey?: string): void;
   report(text: string, tone?: Tone): void;
   refresh(): void;
   isDirty(): boolean;
@@ -55,13 +59,16 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
   const frame = createFrame(options.title, options.heading);
   const actions = options.actions ?? frame.actions;
   const drafts = new DraftRegistry<T>();
+  ctx.controller.registerDraftSource(drafts);
   let status: { text: string; tone: Tone } = { text: '', tone: 'success' };
   let workspaceId = ctx.controller.snapshot.workspaceId;
 
   const discard = button('Discard changes', () => void (async () => {
     const key = options.key();
     if (!await ctx.confirm({ title: 'Discard unsaved changes?', text: `Edits to ${options.label()} will be lost.`, ok: 'Discard changes' })) return;
+    const before = ctx.controller.captureDrafts();
     drafts.unregister(key);
+    ctx.controller.recordDraftEdit(`Discard changes | ${options.label()}`, before);
     refresh();
   })());
 
@@ -140,12 +147,17 @@ export function createRecordPage<T>(ctx: PageContext, options: RecordOptions<T>)
   return {
     frame, actions, drafts, discard, reload, refresh,
     view: () => view(),
-    edit(change) {
+    edit(change, mergeKey) {
       const current = view();
       if (!current) return;
       try {
-        drafts.update(options.key(), change(current.draft));
+        const next = change(current.draft);
+        const before = ctx.controller.captureDrafts();
+        drafts.update(options.key(), next);
         status = { text: '', tone: 'success' };
+        ctx.controller.recordDraftEdit(
+          parameterHistoryLabel(options.history.target(), options.history.changes(current.draft, next)),
+          before, mergeKey);
       } catch (error) {
         status = { text: error instanceof Error ? error.message : 'Invalid value', tone: 'danger' };
       }

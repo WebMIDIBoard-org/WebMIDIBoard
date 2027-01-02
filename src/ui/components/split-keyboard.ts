@@ -56,6 +56,8 @@ export type SplitHandle = 'lower' | 'upper';
 export interface SplitKeyboard {
   readonly element: HTMLElement;
   /** `lower` is the last key of the lower region (P1); `upper` is the first key of the upper region (P2). */
+  /** Identifies the pointer drag in progress; undefined for keyboard steps. */
+  gesture(): number | undefined;
   set(lower: number, upper: number): void;
   setDisabled(disabled: boolean): void;
 }
@@ -145,6 +147,7 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
   };
 
   let drag: { which: SplitHandle; offset: number; pointer: number } | null = null;
+  let gestures = 0;
 
   svg.addEventListener('pointerdown', event => {
     if (disabled || event.button !== 0) return;
@@ -156,6 +159,7 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
     const which = grabbed ?? (x < middle ? 'lower' : 'upper');
     // Dragging a name tag keeps its distance from the pointer; a press on the rail jumps there.
     drag = { which, offset: grabbed ? x - laneCentre(values[which]) : 0, pointer: event.pointerId };
+    gestures += 1;
     // Capture keeps the drag alive outside the drawing; it can refuse a pointer that has already gone.
     try { svg.setPointerCapture?.(event.pointerId); } catch { /* drag without capture */ }
     handles[which].node.focus?.();
@@ -191,6 +195,7 @@ export function createSplitKeyboard(onChange: (handle: SplitHandle, note: number
   return {
     element,
     set,
+    gesture: () => drag ? gestures : undefined,
     setDisabled(next) {
       disabled = next;
       if (next) release();

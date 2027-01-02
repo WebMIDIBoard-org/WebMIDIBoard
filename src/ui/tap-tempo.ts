@@ -1,7 +1,7 @@
 // Tap tempo for the arpeggiator's fixed-rate tempo source (Setup P26, 40–999 bpm).
 // The user taps a button in time; the BPM derives from the intervals between taps.
-// Each tap updates the tempo draft only — undo/redo history is created when the
-// Setup is saved, so rapid tapping never spams the edit history.
+// Each tap updates the tempo draft only. A tap that changes the value is one
+// undo step; nothing is written until the Setup is saved.
 
 export interface TapTempoConfig {
   readonly minBpm: number;
