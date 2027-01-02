@@ -153,8 +153,9 @@ export function noteField(id: string, label: string, min: number, max: number,
 }
 
 export function sliderField(id: string, label: string, min: number, max: number,
-  onChange: (value: number) => void, format?: (value: number) => string): Field {
-  return numericField(id, label, min, max, onChange, { format, slider: true });
+  onChange: (value: number) => void, format?: (value: number) => string,
+  parseInput?: (value: string) => number | null): Field {
+  return numericField(id, label, min, max, onChange, { format, parseInput, slider: true });
 }
 
 /** Pick toggle, select or slider from the schema descriptor. */

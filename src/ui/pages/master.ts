@@ -26,8 +26,10 @@ export function createMasterPage(ctx: PageContext): Page {
     ...Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `Channel ${i + 1}` })),
     { value: 99, label: 'All channels' },
   ], v => edit('MP1', v));
-  const unitId = h('input', { type: 'number', class: 'input', id: 'master-MP2', min: '0', max: '127' });
-  unitId.addEventListener('change', () => edit('MP2', unitId.value.trim() === '' ? -1 : Number(unitId.value)));
+  // An emptied box restores the previous ID instead of silently becoming 0.
+  const unitIdField = sliderField('master-MP2', 'SysEx unit ID', 0, 127, v => edit('MP2', v), undefined,
+    value => value.trim() === '' ? null : Number(value));
+  const unitId = unitIdField.element.querySelector<HTMLInputElement>('#master-MP2')!;
   const program = sliderField('master-preview', 'Preview Program Change', 0, 98, () => render());
   program.set(0);
   const preview = h('p', { class: 'hint' });
@@ -36,7 +38,7 @@ export function createMasterPage(ctx: PageContext): Page {
   const refresh = button('Refresh', () => void controller.refreshMaster());
   const recovery = h('p');
   global.body.append(channel.element,
-    h('p', { class: 'field' }, h('label', { for: 'master-MP2' }, 'SysEx unit ID'), unitId),
+    unitIdField.element,
     program.element, preview, recovery);
 
   const binModule = createModule('Bin banks');
@@ -209,8 +211,8 @@ export function createMasterPage(ctx: PageContext): Page {
     const invalid = validateMaster(m.current).length > 0;
     channel.set(MP1);
     channel.setDisabled(snapshot.busy);
-    unitId.value = MP2 < 0 ? '' : String(MP2);
-    unitId.disabled = snapshot.busy;
+    unitIdField.set(MP2);
+    unitIdField.setDisabled(snapshot.busy);
     unitId.setAttribute('aria-invalid', String(invalid));
     preview.textContent = receiveProgramChangePreview(MP1, Number((frame.element.querySelector('#master-preview') as HTMLInputElement).value));
     const masterDirty = master.isDirty(MASTER_KEY);
