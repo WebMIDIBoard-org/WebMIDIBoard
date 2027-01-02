@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Redesign Import/Export as Import and Export cards: one drop zone that
+  recognizes full images, records and arpeggiator MIDI files, a write
+  destination for full images, and a mixed-record export checklist.
+- Redesign Diagnostic around a timestamped terminal log with a Codec, Writes
+  or Both selector.
 - Record every unsaved parameter change as its own undo/redo step, keep undo
   and redo working across saves, and list each save as a separate `Save` entry
   (#168).
