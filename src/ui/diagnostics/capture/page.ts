@@ -4,8 +4,6 @@
 // product surface.
 
 import type { MidiPortInfo } from '../../../transport';
-import { reportFile, type ScratchSlots, type VerificationReport } from '../../../verification/runner';
-import { diagnosticFileName } from '../../../verification/report-name';
 import {
   type CaptureSnapshot,
   type CaptureTransport,
@@ -17,7 +15,6 @@ export interface CapturePageOptions {
   /** `true` when the page runs against the dev mock board (`?mock`). */
   readonly isMock?: boolean;
   readonly controller?: CaptureController;
-  readonly verification?: boolean;
 }
 
 /**
@@ -35,13 +32,11 @@ export function createCapturePage(
   const el = document.createElement('section');
   el.className = 'capture';
 
-  const title = element('h1', { text: options.verification ? 'Diagnostic' : 'WebMIDIBoard' });
+  const title = element('h1', { text: 'WebMIDIBoard' });
   const caption = element('p', {
     className: 'capture-caption',
     text:
-      options.verification
-        ? 'Automated storage checks for editor records and global master settings. Keep one isolated unit connected.'
-        : 'Connect to read and export the unit’s memory, or open Diagnostic above. The editor is under construction.',
+      'Connect to read and export the unit’s memory, or open Diagnostic above. The editor is under construction.',
   });
   const mockBadge = element('p', {
     className: 'capture-mock',
@@ -105,93 +100,19 @@ export function createCapturePage(
     ...downloadButtons,
   );
 
-  const testSection = element('section', { className: 'capture-test' });
-  const prepareButton = element('button', { text: 'Prepare backup' });
-  const backupButton = element('button', { text: 'Download test backup .bin' });
-  const slotInputs = {
-    setup: slotInput('setup', 99, 99),
-    instrument: slotInput('instrument', 89, 89),
-    list: slotInput('list', 10, 9),
-    arp: slotInput('arp', 10, 10),
-  };
-  const firmwareInput = element('input', { attrs: {
-    id: 'test-firmware', type: 'text', placeholder: 'e.g. 3.01', maxlength: '12',
-  } });
-  const codecCheck = element('input', { attrs: { id: 'test-codec', type: 'checkbox' } });
-  codecCheck.checked = true;
-  const writeCheck = element('input', { attrs: { id: 'test-production-write', type: 'checkbox' } });
-  writeCheck.checked = true;
-  const coverageSelect = element('select', { attrs: { id: 'test-coverage' } });
-  coverageSelect.append(
-    element('option', { text: 'Boundary samples (recommended)', attrs: { value: 'boundaries' } }),
-    element('option', { text: 'All samples (long-running)', attrs: { value: 'all' } }),
-  );
-  const savedInput = element('input', { attrs: { id: 'test-saved', type: 'checkbox' } });
-  const globalInput = element('input', { attrs: { id: 'test-global', type: 'checkbox' } });
-  const runButton = element('button', { text: 'Run verification' });
-  const reportButton = element('button', { text: 'Download verification report' });
-  const testStatus = element('p', { className: 'capture-status' });
-  const results = element('pre');
-  testStatus.setAttribute('role', 'status');
-  testSection.append(
-    element('h2', { text: 'Combined diagnostic' }),
-    element('p', { text: 'Choose either or both checks. Codec comparisons do not write to the device. Production-write checks use the production write path on selected scratch records, then test global master settings including the SysEx unit ID. Keep one isolated unit connected and idle. MIDI writes may bypass Memory Protect.' }),
-    prepareButton, backupButton,
-    labelFor('Setup', 'slot-setup'), slotInputs.setup,
-    labelFor('Instrument', 'slot-instrument'), slotInputs.instrument,
-    labelFor('MIDI list', 'slot-list'), slotInputs.list,
-    labelFor('Arpeggiator list', 'slot-arp'), slotInputs.arp,
-    labelFor('Firmware version (optional)', 'test-firmware'), firmwareInput,
-    codecCheck, labelFor('Compare codecs with independent expected bytes', 'test-codec'),
-    writeCheck, labelFor('Exercise production writes and guarded master transitions', 'test-production-write'),
-    labelFor('Production-write coverage', 'test-coverage'), coverageSelect,
-    savedInput, labelFor('I saved the backup', 'test-saved'),
-    globalInput, labelFor('One isolated unit is connected and production writes plus global changes are acceptable', 'test-global'),
-    runButton, reportButton, testStatus, results,
-  );
-  const recoveryInput = element('input', { attrs: { id: 'recovery-file', type: 'file', accept: '.bin,application/octet-stream' } });
-  const recoveryConfirm = element('input', { attrs: { id: 'recovery-confirm', type: 'checkbox' } });
-  const recoverButton = element('button', { text: 'Recover master settings' });
-  const receiptButton = element('button', { text: 'Download recovery receipt' });
-  const recoverySection = element('section', { className: 'capture-test' });
-  recoverySection.append(
-    element('h2', { text: 'Guarded master recovery' }),
-    element('p', { text: 'After a master-test failure, reconnect the same isolated unit and select its saved test backup. Recovery checks the full image before restoring master bytes. Other memory changes require manual recovery.' }),
-    labelFor('Saved backup', 'recovery-file'), recoveryInput,
-    recoveryConfirm, labelFor('This is the same isolated unit and its matching backup', 'recovery-confirm'),
-    recoverButton, receiptButton,
-  );
-  testSection.append(recoverySection);
-  const historyList = element('ul');
-  const historySection = element('section', { className: 'capture-test' });
-  historySection.append(
-    element('h2', { text: 'Downloads this session' }),
-    element('p', { text: 'Completed reports and recovery receipts remain available until this page closes. Save them before leaving.' }),
-    historyList,
-  );
-  testSection.append(historySection);
-  testSection.hidden = !options.verification;
-
-  if (options.verification) {
-    readRow.hidden = true;
-    hexPre.hidden = true;
-    comparisonLine.hidden = true;
-    sessionStatus.hidden = true;
-  }
   el.append(
     style(),
     title,
     caption,
     mockBadge,
-    ...(options.verification ? [] : [connectRow]),
+    connectRow,
     transportStatus,
     readRow,
     progressLine,
     comparisonLine,
     sessionStatus,
     hexPre,
-    testSection,
-    ...(options.verification ? [] : [closeButton]),
+    closeButton,
   );
 
   // The selects are rebuilt only when something actually changed, so the view
@@ -200,64 +121,10 @@ export function createCapturePage(
   const outputKey: { current: string } = { current: '' };
   let lastHexRaw: Uint8Array | null = null;
 
-  const readSlots = (): ScratchSlots => ({
-    setup: Number(slotInputs.setup.value), instrument: Number(slotInputs.instrument.value),
-    list: Number(slotInputs.list.value), arp: Number(slotInputs.arp.value),
-  });
-  let lastReport: VerificationReport | null = null;
-  let historyCount = 0;
-  function renderTestControls(snapshot: CaptureSnapshot): void {
-    if (historyCount !== snapshot.diagnosticFiles.length) {
-      historyCount = snapshot.diagnosticFiles.length;
-      historyList.replaceChildren(...snapshot.diagnosticFiles.map((file) => {
-        const item = element('li');
-        const button = element('button', { text: 'Download ' + file.name });
-        button.addEventListener('click', () => triggerDownload(file));
-        item.append(button);
-        return item;
-      }));
-    }
-    historySection.hidden = historyCount === 0;
-    prepareButton.disabled = snapshot.busy || snapshot.transportState !== 'ready';
-    backupButton.disabled = !snapshot.verificationReady;
-    for (const input of Object.values(slotInputs)) input.disabled = snapshot.busy;
-    firmwareInput.disabled = snapshot.busy;
-    savedInput.disabled = !snapshot.verificationReady;
-    codecCheck.disabled = snapshot.busy;
-    writeCheck.disabled = snapshot.busy;
-    coverageSelect.disabled = snapshot.busy || !writeCheck.checked;
-    globalInput.disabled = !snapshot.verificationReady || !writeCheck.checked;
-    recoveryInput.disabled = snapshot.busy;
-    recoveryConfirm.disabled = snapshot.busy || snapshot.transportState !== 'ready';
-    recoverButton.disabled = snapshot.busy || snapshot.transportState !== 'ready' ||
-      !recoveryConfirm.checked || !recoveryInput.files?.length;
-    receiptButton.disabled = snapshot.busy || !snapshot.recoveryReceipt;
-    const slots = readSlots();
-    const valid = Object.entries(slots).every(([key, value]) => Number.isInteger(value) &&
-      value >= 1 && value <= (key === 'setup' ? 99 : key === 'instrument' ? 89 : 10)) &&
-      slots.list !== slots.arp;
-    const checksSelected = codecCheck.checked || writeCheck.checked;
-    runButton.disabled = !snapshot.verificationReady || !savedInput.checked ||
-      (writeCheck.checked && !globalInput.checked) || !checksSelected || !valid;
-    reportButton.disabled = !snapshot.verificationReport || snapshot.busy;
-    testStatus.textContent = snapshot.verificationStatus;
-    if (lastReport !== snapshot.verificationReport) {
-      lastReport = snapshot.verificationReport;
-      results.textContent = lastReport ? lastReport.outcome + '\n' +
-        lastReport.results.map((r) => r.check + ' / ' + r.id +
-          (r.sample === undefined ? '' : ' [' + r.sample + ']') + ' ' + r.phase + ' ' + r.status +
-          (r.detail ? ' — ' + r.detail : '')).join('\n') : '';
-    }
-    results.hidden = !lastReport;
-  }
-
   function render(snapshot: CaptureSnapshot): void {
-    renderTestControls(snapshot);
     const connected = snapshot.transportState === 'ready';
     el.dataset.connected = String(connected);
-    transportStatus.textContent = options.verification && !connected
-      ? 'No unit connected. Use Connect in the top bar to connect a MIDIBoard before running diagnostics.'
-      : snapshot.transportStatus;
+    transportStatus.textContent = snapshot.transportStatus;
     renderSelect(
       inputSelect,
       snapshot.inputPorts,
@@ -286,7 +153,7 @@ export function createCapturePage(
       lastHexRaw = snapshot.raw;
       if (snapshot.hexView !== null) {
         hexPre.replaceChildren(snapshot.hexView);
-        hexPre.hidden = !!options.verification;
+        hexPre.hidden = false;
       } else {
         hexPre.replaceChildren();
         hexPre.hidden = true;
@@ -340,60 +207,6 @@ export function createCapturePage(
       .find((candidate) => candidate.name.endsWith(`.${extension}`));
     if (file !== undefined) triggerDownload(file);
   };
-  prepareButton.addEventListener('click', () => {
-    savedInput.checked = false;
-    globalInput.checked = false;
-    void controller.prepareVerification();
-  });
-  backupButton.addEventListener('click', () => {
-    const file = controller.verificationBackupFile();
-    if (file) triggerDownload(file);
-  });
-  for (const input of Object.values(slotInputs)) {
-    input.addEventListener('input', () => renderTestControls(controller.snapshot));
-  }
-  for (const input of [codecCheck, writeCheck, coverageSelect, savedInput, globalInput, recoveryInput, recoveryConfirm]) {
-    input.addEventListener('change', () => renderTestControls(controller.snapshot));
-  }
-  recoverButton.addEventListener('click', async () => {
-    const file = recoveryInput.files?.[0];
-    if (!file || recoverButton.disabled) return;
-    if (file.size !== 8192) {
-      testStatus.textContent = 'Select the 8192-byte saved backup.';
-      return;
-    }
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      await controller.recoverMasterSettings(bytes, recoveryConfirm.checked, file.name);
-    } catch {
-      testStatus.textContent = 'Could not read the local backup file.';
-    } finally {
-      recoveryConfirm.checked = false;
-      renderTestControls(controller.snapshot);
-    }
-  });
-  receiptButton.addEventListener('click', () => {
-    const receipt = controller.snapshot.recoveryReceipt;
-    if (receipt) triggerDownload(receipt);
-  });
-  runButton.addEventListener('click', () => {
-    if (runButton.disabled) return;
-    void controller.runVerification(readSlots(), savedInput.checked, globalInput.checked, firmwareInput.value.trim(), {
-      checks: [
-        ...(codecCheck.checked ? ['codec' as const] : []),
-        ...(writeCheck.checked ? ['production-write' as const] : []),
-      ],
-      coverage: coverageSelect.value === 'all' ? 'all' : 'boundaries',
-    });
-    savedInput.checked = false;
-    globalInput.checked = false;
-  });
-  reportButton.addEventListener('click', () => {
-    const report = controller.snapshot.verificationReport;
-    if (report) triggerDownload({
-      name: diagnosticFileName('verification', report.runId), mime: 'application/json', data: reportFile(report),
-    });
-  });
   binButton.addEventListener('click', () => downloadFile('bin'));
   syxButton.addEventListener('click', () => downloadFile('syx'));
   jsonButton.addEventListener('click', () => downloadFile('json'));
@@ -402,11 +215,6 @@ export function createCapturePage(
     controller.close();
   });
 
-  if (options.verification) {
-    // Both views share a controller and document, so label targets must be unique.
-    for (const node of el.querySelectorAll<HTMLElement>('[id]')) node.id = 'diagnostics-' + node.id;
-    for (const label of el.querySelectorAll<HTMLLabelElement>('label[for]')) label.htmlFor = 'diagnostics-' + label.htmlFor;
-  }
   return el;
 }
 
@@ -442,14 +250,6 @@ const style = (): HTMLStyleElement => {
   ].join('\n');
   return node;
 };
-
-function slotInput(name: string, max: number, initial: number): HTMLInputElement {
-  const input = element('input', { attrs: {
-    id: 'slot-' + name, type: 'number', min: '1', max: String(max), step: '1',
-  } });
-  input.value = String(initial);
-  return input;
-}
 
 function labelFor(text: string, forId: string): HTMLLabelElement {
   const label = document.createElement('label');

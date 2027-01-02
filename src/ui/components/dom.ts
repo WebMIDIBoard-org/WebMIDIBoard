@@ -77,3 +77,39 @@ export function createFrame(title: string, heading: 'h1' | 'h2' = 'h1'): Frame {
     },
   };
 }
+
+export interface Segmented {
+  readonly element: HTMLFieldSetElement;
+  readonly inputs: readonly HTMLInputElement[];
+  readonly value: string;
+  set(value: string): void;
+  label(value: string, text: string): void;
+}
+
+/** Radios drawn as one segmented control (the List type control's markup). */
+export function segmented(
+  name: string,
+  legend: string,
+  choices: readonly Choice[],
+  onChange: (value: string) => void,
+): Segmented {
+  const element = h('fieldset', { class: 'segmented' }, h('legend', { class: 'visually-hidden' }, legend));
+  const inputs: HTMLInputElement[] = [];
+  const texts: HTMLElement[] = [];
+  for (const choice of choices) {
+    const input = h('input', { type: 'radio', name, value: String(choice.value) });
+    input.addEventListener('change', () => onChange(input.value));
+    const text = h('span', {}, choice.label);
+    inputs.push(input);
+    texts.push(text);
+    element.append(h('label', {}, input, text));
+  }
+  inputs[0]!.checked = true;
+  return {
+    element,
+    inputs,
+    get value() { return inputs.find(input => input.checked)!.value; },
+    set(value) { for (const input of inputs) input.checked = input.value === value; },
+    label(value, text) { texts[inputs.findIndex(input => input.value === value)]!.textContent = text; },
+  };
+}

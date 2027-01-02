@@ -82,6 +82,11 @@
     --table-height: 28rem;
     --opacity-disabled: 0.5;
 
+    /* Diagnostic terminal (on --bg-inverse; lines also say PASS or FAIL) */
+    --log-pass: #7fe3b5;
+    --log-fail: #ffb08a;
+    --terminal-height: 22rem;
+
     /* Piano roll */
     --roll-key-white: #f6f9f7;
     --roll-key-black: #11201e;

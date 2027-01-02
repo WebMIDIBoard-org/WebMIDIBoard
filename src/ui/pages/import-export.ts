@@ -1,16 +1,28 @@
-// The Import/Export page hosts the two existing screens as modules.
-import { createBackupPage } from '../backup-restore';
-import { createFrame, createModule } from '../components/dom';
-import { createImportExportPage as createRecordTransfer } from '../import-export';
+// Import/Export: an Import module, then an Export module, side by side.
+import { button, createFrame, createModule } from '../components/dom';
+import { createExportPanel } from '../export-panel';
+import { createImportPanel } from '../import-export';
 import type { Page, PageContext } from './context';
 
 export function createImportExportPage(ctx: PageContext): Page {
+  const { controller } = ctx;
   const frame = createFrame('Import/Export');
   frame.setEmpty(null);
-  const full = createModule('Full device backup and restore', 'full');
-  full.body.append(createBackupPage(ctx.controller, ctx.clearDrafts));
-  const records = createModule('Records: export and import', 'full');
-  records.body.append(createRecordTransfer(ctx.controller, () => full.element.scrollIntoView?.()));
-  frame.body.append(full.element, records.element);
+  frame.element.classList.add('io-page');
+  const refresh = button('Refresh from device', () => void controller.readAll());
+  frame.actions.append(refresh);
+  const update = (): void => {
+    const snapshot = controller.snapshot;
+    refresh.disabled = snapshot.busy || snapshot.workspaceMode === 'offline' || snapshot.transportState !== 'ready';
+  };
+  controller.onChange(update);
+  update();
+
+  const exports = createModule('Export');
+  exports.body.append(createExportPanel(controller));
+  const imports = createModule('Import');
+  imports.body.append(createImportPanel(controller, ctx.clearDrafts));
+  frame.body.classList.add('io-grid');
+  frame.body.append(imports.element, exports.element);
   return { element: frame.element, isDirty: () => false, clearDrafts: () => {} };
 }

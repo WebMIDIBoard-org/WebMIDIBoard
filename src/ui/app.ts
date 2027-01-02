@@ -3,9 +3,9 @@ import { versionFooterText } from '../version';
 import { createConfirm, openModal } from './components/dialog';
 import { h, setChoices } from './components/dom';
 import { createHistorySplitButton } from './history-dropdown';
-import { createCapturePage } from './diagnostics/capture';
 import type { CaptureController, CaptureSnapshot, CaptureTransport } from './diagnostics/capture';
 import type { Page, PageContext } from './pages/context';
+import { createDiagnosticsPage } from './pages/diagnostics';
 import { createImportExportPage } from './pages/import-export';
 import { createInstrumentsPage } from './pages/instruments';
 import { createMasterPage } from './pages/master';
@@ -89,7 +89,7 @@ export function startApp(root: HTMLElement, transport: CaptureTransport, control
   const lists = createListsPage(context);
   pages.set('lists', lists);
   pages.set('import-export', createImportExportPage(context));
-  const diagnostics = createCapturePage(transport, { isMock, controller, verification: true });
+  const diagnostics = createDiagnosticsPage(controller, isMock);
   pages.set('diagnostics', { element: diagnostics, isDirty: () => false, clearDrafts: () => {} });
   workspace.replaceChildren(...[...pages.values()].map(page => page.element));
 
