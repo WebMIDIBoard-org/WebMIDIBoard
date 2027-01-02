@@ -8,6 +8,7 @@ import type { Field } from '../components/fields';
 import { noteName } from '../components/labels';
 import { createSplitKeyboard } from '../components/split-keyboard';
 import { openArpPreview } from '../piano-roll/dialogs';
+import { draftValuesEqual } from '../drafts';
 import { addSetupItem, buildSetupSlotViews, deleteSetupItem, setupParameterErrors,
   firstUnreferencedSetup, splitPreview, updateSetupParameter } from '../setup-editor';
 import { memoryView, savedText } from './context';
@@ -57,8 +58,7 @@ export function createSetupsPage(ctx: PageContext): Page {
       keyboard.setDisabled(view.busy);
       splits.textContent = splitPreview(P1, P2)
         .map(r => r.last < r.first ? `${r.region}: empty` : `${r.region}: ${noteName(r.first)}–${noteName(r.last)}`).join('. ');
-      const stored = view.memory.setups.find(setup => setup.number === number)!;
-      slots.replaceChildren(...buildSetupSlotViews(stored, view.memory).map(slot => {
+      slots.replaceChildren(...buildSetupSlotViews(view.draft, view.memory).map(slot => {
         const item = slot.item;
         let name = 'Empty';
         if (item) {
@@ -73,7 +73,7 @@ export function createSetupsPage(ctx: PageContext): Page {
           h('span', { class: 'row' },
             ...(slot.lead ? [h('span', { class: 'badge' }, 'Lead')] : []),
             ...(slot.conflict ? [h('span', { class: 'badge', 'data-tone': 'warning' }, 'Shared channel')] : [])));
-        row.draggable = view.writable && item !== null;
+        row.draggable = !view.busy && item !== null;
         row.addEventListener('dragstart', event => {
           dragFrom = slot.index;
           row.dataset.drag = 'source';
@@ -88,27 +88,28 @@ export function createSetupsPage(ctx: PageContext): Page {
         row.addEventListener('dragleave', () => { if (row.dataset.drag === 'over') delete row.dataset.drag; });
         row.addEventListener('drop', event => {
           event.preventDefault();
-          if (dragFrom !== null) void move(dragFrom, slot.index);
+          if (dragFrom !== null) move(dragFrom, slot.index);
           dragFrom = null;
         });
         if (item) {
           const actions = h('span', { class: 'row' });
           for (const [step, symbol, word] of [[-1, '↑', 'up'], [1, '↓', 'down']] as const) {
-            const arrow = button(symbol, () => void move(slot.index, slot.index + step));
+            const arrow = button(symbol, () => move(slot.index, slot.index + step));
             arrow.className = 'button icon-button';
             arrow.setAttribute('aria-label', `Move ${name} ${word}`);
-            arrow.disabled = !view.writable || slot.index + step < 0 || slot.index + step > 7;
+            arrow.disabled = view.busy || slot.index + step < 0 || slot.index + step > 7;
             actions.append(arrow);
           }
-          const remove = button('Remove', () => void changeItems(setup => deleteSetupItem(setup, item, view.memory), 'Item removed.'), 'danger');
+          const remove = button('Remove', () => changeItems(
+            setup => deleteSetupItem(setup, item, { ...view.memory, setups: [setup] }), 'Item removed.'), 'danger');
           remove.setAttribute('aria-label', `Remove ${name}`);
-          remove.disabled = !view.writable;
+          remove.disabled = view.busy;
           actions.append(remove);
           row.append(actions);
         }
         return row;
       }));
-      add.disabled = !view.writable;
+      add.disabled = view.busy;
       saveNew.disabled = !view.writable || setupParameterErrors(view.draft, view.memory).length > 0;
       save.disabled = !view.writable || !view.dirty || setupParameterErrors(view.draft, view.memory).length > 0;
     },
@@ -145,7 +146,7 @@ export function createSetupsPage(ctx: PageContext): Page {
     setChoices(addNumber, Array.from({ length: count }, (_, i) => ({ value: first + i, label: String(first + i) })));
   }
   fillNumbers();
-  const add = button('Add item', () => void changeItems(setup => addSetupItem(setup, {
+  const add = button('Add item', () => changeItems(setup => addSetupItem(setup, {
     kind: addKind.value as SetupItem['kind'], bank: addBank.value as Bank, number: Number(addNumber.value),
   }, page.view()?.memory), 'Item added.'));
   items.body.append(h('p', { class: 'row' }, addKind, addBank, addNumber, add),
@@ -190,34 +191,22 @@ export function createSetupsPage(ctx: PageContext): Page {
     page.frame.body.append(module.element);
   }
 
-  // Item changes use current stored items while preserving only parameter edits made in this draft.
-  async function move(from: number, to: number): Promise<void> {
+  // Item changes are draft edits, like parameters; Save Setup writes both.
+  function move(from: number, to: number): void {
     const focused = document.activeElement?.getAttribute('aria-label') ?? null;
-    await changeItems(setup => ({ setup: moveSetupItem(setup, from, to), errors: [] }), 'Items reordered.');
+    changeItems(setup => ({ setup: moveSetupItem(setup, from, to), errors: [] }), 'Items reordered.');
     // The list is rebuilt, so return focus to the same button on the moved item.
     if (focused) slots.querySelector<HTMLButtonElement>(`[aria-label="${focused}"]`)?.focus();
   }
 
-  async function changeItems(change: (setup: Setup) => ReturnType<typeof addSetupItem>, done: string): Promise<void> {
+  function changeItems(change: (setup: Setup) => ReturnType<typeof addSetupItem>, done: string): void {
     const view = page.view();
-    if (!view) return;
-    const stored = view.memory.setups.find(setup => setup.number === number);
-    if (!stored) return;
-    const result = change(stored);
+    if (!view || view.busy) return;
+    const result = change(view.draft);
     if (result.errors.length) return page.report(result.errors.map(e => e.message).join('; '), 'danger');
-    if (result.setup === stored) return;
-    const params = { ...result.setup.params };
-    for (const key of Object.keys(view.draft.params) as (keyof Setup['params'])[]) {
-      if (view.draft.params[key] !== view.original.params[key]) params[key] = view.draft.params[key];
-    }
-    const key = `setup:${number}`;
-    if (!await ctx.controller.saveSetup(result.setup)) {
-      return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.', 'danger');
-    }
-    page.drafts.unregister(key);
-    page.drafts.register(key, `Setup ${result.setup.number}`, result.setup);
-    page.drafts.update(key, { ...result.setup, params });
-    page.report(savedText(ctx.controller.snapshot, done));
+    if (result.setup === view.draft) return;
+    page.edit(() => result.setup);
+    page.report(`${done} Choose Save Setup to keep the change.`);
   }
 
   async function onSave(): Promise<void> {
@@ -225,7 +214,9 @@ export function createSetupsPage(ctx: PageContext): Page {
     if (!view) return;
     const stored = view.memory.setups.find(setup => setup.number === number);
     if (!stored) return;
-    const setup = { ...view.draft, items: stored.items };
+    // Items untouched in this draft keep the stored copy, which may be newer than the draft.
+    const items = draftValuesEqual(view.draft.items, view.original.items) ? stored.items : view.draft.items;
+    const setup = { ...view.draft, items };
     if (!await ctx.controller.saveSetup(setup)) {
       return page.report(ctx.controller.snapshot.error ?? 'Save failed or was blocked.', 'danger');
     }

@@ -137,16 +137,21 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
-  it('keeps unsaved Setup parameters when an item is added', async () => {
+  it('enables Save Setup after adding an item and saves items with parameters (#170)', async () => {
     const { controller, root } = await open(createSetupsPage);
-    change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
+    const original = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
+    expect(byText(root, 'Save Setup').disabled).toBe(true);
     change(byLabel<HTMLSelectElement>(root, 'Item number'), '3');
     byText(root, 'Add item').click();
-    await vi.waitFor(() => expect(status(root)).toBe('Item added.'));
+    expect(status(root)).toBe('Item added. Choose Save Setup to keep the change.');
+    expect(byText(root, 'Save Setup').disabled).toBe(false);
+    expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0].items).toEqual(original.items);
+    change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
+    byText(root, 'Save Setup').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Setup saved.'));
     const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
     expect(setup.items[3]).toMatchObject({ kind: 'instrument', number: 3 });
-    expect(setup.params.P25).toBe(12);
-    expect(root.querySelector<HTMLInputElement>('#setup-P25')!.value).toBe('-5');
+    expect(setup.params.P25).toBe(-5);
     controller.close();
   }, 20000);
 
@@ -167,46 +172,21 @@ describe('editor pages', () => {
     controller.close();
   }, 20000);
 
-  it('moves stored Setup items after undo without restoring the undone item', async () => {
-    const { controller, root } = await open(createSetupsPage);
-    expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
-    change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
-    change(byLabel<HTMLSelectElement>(root, 'Item number'), '3');
-    byText(root, 'Add item').click();
-    await vi.waitFor(() => expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0].items)
-      .toContainEqual({ kind: 'instrument', bank: 'main', number: 3 }));
-
-    expect(await controller.undo()).toBe(true);
-    expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0].items)
-      .not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
-    const stored = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
-    const newerTempo = stored.params.P26 === 240 ? 120 : 240;
-    expect(await controller.saveSetup({ ...stored, params: { ...stored.params, P26: newerTempo } })).toBe(true);
-    byLabel<HTMLButtonElement>(root, 'Move Instrument Main 1 down').click();
-    await vi.waitFor(() => expect(status(root)).toBe('Items reordered. It is in the offline image; export it to keep it.'));
-
-    const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
-    expect(setup.items).not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
-    expect(setup.params.P25).toBe(12);
-    expect(setup.params.P26).toBe(newerTempo);
-    expect(root.querySelector<HTMLInputElement>('#setup-P25')!.value).toBe('-5');
-    controller.close();
-  }, 20000);
-
   it('does not restore stale Setup items when saving parameters after undo', async () => {
     const { controller, root } = await open(createSetupsPage);
     expect(controller.openEditorImage(createDemoImage(), 'copy.bin')).toBe(true);
     change(byLabel<HTMLSelectElement>(root, 'Item number'), '3');
     byText(root, 'Add item').click();
-    await vi.waitFor(() => expect(status(root)).toContain('Item added.'));
+    byText(root, 'Save Setup').click();
+    await vi.waitFor(() => expect(status(root)).toContain('Setup saved.'));
     expect(await controller.undo()).toBe(true);
     change(root.querySelector<HTMLInputElement>('#setup-P25')!, '-5');
     byText(root, 'Save Setup').click();
-    await vi.waitFor(() => expect(status(root)).toContain('Setup saved.'));
-
-    const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
-    expect(setup.items).not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
-    expect(setup.params.P25).toBe(-5);
+    await vi.waitFor(() => {
+      const setup = decodeDeviceMemory(controller.snapshot.raw!).setups[0];
+      expect(setup.params.P25).toBe(-5);
+      expect(setup.items).not.toContainEqual({ kind: 'instrument', bank: 'main', number: 3 });
+    });
     controller.close();
   }, 20000);
 
@@ -342,10 +322,12 @@ describe('editor pages', () => {
     const down = byLabel<HTMLButtonElement>(root, 'Move Instrument Main 1 down');
     down.focus();
     down.click();
-    await vi.waitFor(() => expect(status(root)).toBe('Items reordered.'));
+    expect(status(root)).toBe('Items reordered. Choose Save Setup to keep the change.');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Instrument Main 1 down');
+    byText(root, 'Save Setup').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Setup saved.'));
     const after = decodeDeviceMemory(controller.snapshot.raw!).setups[0].items;
     expect(after.slice(0, 2)).toEqual([before[1], before[0]]);
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Instrument Main 1 down');
     controller.close();
   }, 20000);
 
@@ -354,7 +336,9 @@ describe('editor pages', () => {
     const rows = root.querySelectorAll('.slot');
     rows[2].dispatchEvent(new Event('dragstart'));
     rows[0].dispatchEvent(new Event('drop'));
-    await vi.waitFor(() => expect(status(root)).toBe('Items reordered.'));
+    expect(status(root)).toBe('Items reordered. Choose Save Setup to keep the change.');
+    byText(root, 'Save Setup').click();
+    await vi.waitFor(() => expect(status(root)).toBe('Setup saved.'));
     expect(decodeDeviceMemory(controller.snapshot.raw!).setups[0].items[0]).toMatchObject({ kind: 'list', number: 90 });
     controller.close();
   }, 20000);
@@ -465,6 +449,21 @@ describe('editor pages', () => {
     byText(root, 'Save as new number').click();
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
     expect(confirm.mock.calls[0]?.[0].text).toContain(`Any unsaved edits to Instrument ${target} will be lost.`);
+    controller.close();
+  }, 20000);
+
+  it('gives the SysEx unit ID a slider that matches the number box (#172)', async () => {
+    const { controller, root } = await open(createMasterPage);
+    const number = root.querySelector<HTMLInputElement>('#master-MP2')!;
+    const slider = byLabel<HTMLInputElement>(root, 'SysEx unit ID slider');
+    expect(slider.value).toBe(number.value);
+    expect(slider.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    change(slider, '21');
+    expect(number.value).toBe('21');
+    change(number, '');
+    expect(number.value).toBe('21');
+    change(number, '200');
+    expect(number.value).toBe('127');
     controller.close();
   }, 20000);
 
