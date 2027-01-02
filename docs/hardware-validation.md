@@ -87,8 +87,9 @@ changes global settings, including the SysEx unit ID.
 3. Click **Prepare backup**. The page reads the full image twice and checks
    the marker and checksum.
 4. Download **test backup .bin** and save it for recovery.
-   Select **codec** to compare model encodings against independent expected
-   bytes without device writes. Select **production-write** to exercise
+   Open **Options** to change the scratch slots, coverage or firmware version.
+   Select **Codec** to compare model encodings against independent expected
+   bytes without device writes. Select **Writes** (or **Both**) to exercise
    selected scratch records and guarded master transitions. Boundary coverage
    is recommended; all-sample production coverage can take substantially
    longer. Confirm the backup and, for production writes, the isolated unit
